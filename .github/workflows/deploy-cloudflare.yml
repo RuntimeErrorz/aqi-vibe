@@ -30,6 +30,7 @@ jobs:
         env:
           NEXT_EXPORT: "true"
           NEXT_PUBLIC_WAQI_TOKEN: ${{ secrets.NEXT_PUBLIC_WAQI_TOKEN || 'REDACTED_WAQI_TOKEN_1' }}
+          NEXT_PUBLIC_CARTO_KEY: ${{ secrets.NEXT_PUBLIC_CARTO_KEY || 'REDACTED_CARTO_KEY' }}
         run: npm run build
 
       - name: 发布至 Cloudflare Pages
