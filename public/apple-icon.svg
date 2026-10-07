@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- 品牌纯正天蓝底板 #0284c7，大厂极简扁平规范 -->
+  <rect width="128" height="128" rx="28" fill="#0284c7" />
+
+  <!-- 居中高对比纯白气流风纹：精准黄金比例（占画布 64% 适度留白），既饱满醒目又舒展呼吸 -->
+  <g transform="translate(15.4, 15.4) scale(4.05)" fill="none" stroke="#ffffff" stroke-width="2.65" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12.8 19.6A2 2 0 1 0 14 16H2" />
+    <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" />
+    <path d="M9.8 4.4A2 2 0 1 1 11 8H2" />
+  </g>
+</svg>
