@@ -47,14 +47,14 @@ export interface RankingApiResponse {
   };
 }
 
-const WAQI_TOKENS: string[] = [
-  process.env.NEXT_PUBLIC_WAQI_TOKEN || 'REDACTED_WAQI_TOKEN_1',
-  'REDACTED_WAQI_TOKEN_4',
-  'REDACTED_WAQI_TOKEN_5',
-  'REDACTED_WAQI_TOKEN_3',
-  'REDACTED_WAQI_TOKEN_2',
-].filter(Boolean);
-const WAQI_TOKEN = WAQI_TOKENS[0];
+const WAQI_TOKENS: string[] = (
+  process.env.WAQI_TOKENS ||
+  process.env.NEXT_PUBLIC_WAQI_TOKEN ||
+  ''
+)
+  .split(/[,\s]+/)
+  .map((t) => t.trim())
+  .filter(Boolean);
 
 interface CoreCityPM25Snapshot {
   pm25IaqiUS: number;
