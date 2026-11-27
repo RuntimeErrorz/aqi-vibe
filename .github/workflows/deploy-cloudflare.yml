@@ -33,8 +33,8 @@ jobs:
 
       - name: 构建静态资源 (Static HTML Export)
         env:
-          NEXT_PUBLIC_WAQI_TOKEN: ${{ secrets.NEXT_PUBLIC_WAQI_TOKEN || 'REDACTED_WAQI_TOKEN_1' }}
-          NEXT_PUBLIC_CARTO_KEY: ${{ secrets.NEXT_PUBLIC_CARTO_KEY || 'REDACTED_CARTO_KEY' }}
+          NEXT_PUBLIC_WAQI_TOKEN: ${{ secrets.NEXT_PUBLIC_WAQI_TOKEN || '' }}
+          NEXT_PUBLIC_CARTO_KEY: ${{ secrets.NEXT_PUBLIC_CARTO_KEY || '' }}
         run: npm run build
 
       - name: 发布至 Cloudflare Workers (Assets + KV + Cron)

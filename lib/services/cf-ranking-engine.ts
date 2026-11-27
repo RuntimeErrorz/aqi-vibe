@@ -28,13 +28,8 @@ const MAX_EXTRA_RETRIES = 4;
 const FETCH_TIMEOUT_MS = 8500;
 const MAX_CITY_RADIUS_KM = 35.0; // 与城市实况 (cf-city-realtime / geo-filter) 严格统一 35km 物理边界红线
 
-export const DEFAULT_WAQI_TOKENS: readonly string[] = [
-  'REDACTED_WAQI_TOKEN_1',
-  'REDACTED_WAQI_TOKEN_4',
-  'REDACTED_WAQI_TOKEN_5',
-  'REDACTED_WAQI_TOKEN_3',
-  'REDACTED_WAQI_TOKEN_2',
-];
+// 零源码硬编码 Token：所有 WAQI Token 均由 Cloudflare Workers Secret (`WAQI_TOKENS`) 或本地 `.env.local` 注入
+export const DEFAULT_WAQI_TOKENS: readonly string[] = [];
 
 export function parseWaqiTokens(raw?: string): string[] {
   if (raw && raw.trim().length > 0) {
