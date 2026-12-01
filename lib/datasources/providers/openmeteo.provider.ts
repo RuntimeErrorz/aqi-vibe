@@ -1,5 +1,6 @@
 import type { ForecastDay } from '../../types';
 import { createTimeoutSignal } from '../units';
+import { createHttpError } from '../../utils/common';
 import type { AirQualityProvider } from '../types';
 
 /**
@@ -26,6 +27,9 @@ export const openMeteoProvider: AirQualityProvider = {
       const res = await ctx.fetchImpl(url, {
         signal: createTimeoutSignal(ctx.timeoutMs ?? 4500, ctx.signal),
       });
+      if (res.status === 429) {
+        throw createHttpError(429, 'Open-Meteo HTTP 429');
+      }
       if (!res.ok) return null;
 
       const data = (await res.json()) as any;

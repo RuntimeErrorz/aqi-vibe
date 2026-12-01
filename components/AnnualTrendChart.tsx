@@ -53,8 +53,8 @@ export const AnnualTrendChart: React.FC<AnnualTrendChartProps> = ({ data, cityNa
           let html = `<div class="font-bold text-slate-900 border-b border-slate-100 pb-1 mb-1.5">${escapeHtml(cityName)} · ${cur.year} 年度</div>`;
           params.forEach((p: any) => {
             html += `<div class="flex items-center justify-between gap-4 py-0.5 text-xs">
-              <span class="flex items-center gap-1.5">${p.marker} <span class="text-slate-600">${p.seriesName}</span></span>
-              <span class="font-bold text-slate-900">${p.value}</span>
+              <span class="flex items-center gap-1.5">${p.marker} <span class="text-slate-600">${escapeHtml(String(p.seriesName ?? ''))}</span></span>
+              <span class="font-bold text-slate-900">${escapeHtml(String(p.value ?? '--'))}</span>
             </div>`;
           });
           if (cur.heavyPollutionDays !== undefined) {

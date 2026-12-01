@@ -11,6 +11,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { StandardType, CalendarHeatmapDay } from '@/lib/types';
+import { escapeHtml } from '@/lib/utils/common';
 import { PaginationJumper } from './PaginationJumper';
 
 interface CalendarHeatmapProps {
@@ -359,19 +360,23 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
           const [x, y] = point;
           const [boxWidth, boxHeight] = size?.contentSize || [220, 135];
 
-          // 1. 水平居中于鼠标悬停的方格
+          // 1. 水平居中于鼠标悬停的方格，并在视口左右边界内安全夹紧（防止移动端左右边缘截断）
           let posX = x - boxWidth / 2;
 
-          // 2. 垂直方向：按用户要求整体往上移动，浮于方格正上方 12px，彻底避免遮挡鼠标与方格
+          // 2. 垂直方向：浮于方格正上方 12px，彻底避免遮挡鼠标与方格
           let posY = y - boxHeight - 12;
 
-          // 若页面滚动至极端顶部（上方视口空间不足），则平滑降级至方格下方 22px
           if (typeof window !== 'undefined') {
             try {
               const chartDom = echartsRef.current?.getEchartsInstance()?.getDom();
               if (chartDom) {
-                const chartTop = chartDom.getBoundingClientRect().top;
-                if (chartTop + posY < 8) {
+                const chartRect = chartDom.getBoundingClientRect();
+                const minPosX = 8 - chartRect.left;
+                const maxPosX = window.innerWidth - boxWidth - 8 - chartRect.left;
+                if (maxPosX >= minPosX) {
+                  posX = Math.max(minPosX, Math.min(maxPosX, posX));
+                }
+                if (chartRect.top + posY < 8) {
                   posY = y + 22;
                 }
               }
@@ -401,9 +406,9 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
           return `
             <div style="font-size: 12px; line-height: 1.5; padding: 10px 12px; min-width: 220px; font-family: system-ui, -apple-system, sans-serif;">
               <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 6px; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #0f172a; font-size: 13px;">${item.date}</span>
+                <span style="font-weight: 700; color: #0f172a; font-size: 13px;">${escapeHtml(item.date)}</span>
                 <span style="font-size: 11px; padding: 1px 6px; border-radius: 9999px; background: ${item.color}20; color: ${item.color}; font-weight: 600;">
-                  ${item.level}
+                  ${escapeHtml(item.level)}
                 </span>
               </div>
 
@@ -414,7 +419,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
 
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 11px;">
                 <span style="color: #64748b;">${onlyPm25 ? '关注指标' : '首要污染物'}</span>
-                <span style="font-weight: 600; color: #334155;">${onlyPm25 ? 'PM2.5 (细颗粒物)' : primaryText}</span>
+                <span style="font-weight: 600; color: #334155;">${onlyPm25 ? 'PM2.5 (细颗粒物)' : escapeHtml(primaryText)}</span>
               </div>
 
               <div style="background: #f8fafc; border-radius: 8px; padding: 6px 8px; border: 1px solid #f1f5f9;">
@@ -711,11 +716,11 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
           </div>
         </div>
 
-        {/* 右列：天数统计徽标 (靠右对齐，固定最小宽度与等宽数字，彻底消除宽度抖动) */}
-        <div className="flex items-center justify-self-end text-xs shrink-0">
+        {/* 右列：天数统计徽标 (桌面靠右对齐，移动端居中满宽不交错) */}
+        <div className="flex items-center justify-self-center lg:justify-self-end text-xs shrink-0 w-full sm:w-auto justify-center">
           {totalDays > 0 &&
             (isFiltered ? (
-              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/80 font-medium transition-all shadow-2xs min-w-[220px] justify-between">
+              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/80 font-medium transition-all shadow-2xs w-full sm:w-auto sm:min-w-[220px] justify-between">
                 <span className="text-slate-500 font-mono text-[11px] tabular-nums shrink-0">{rangeLabel}:</span>
                 <span className="font-extrabold text-sky-800 font-mono tabular-nums shrink-0">{matchedDays} 天</span>
                 <span className="text-slate-400 text-[11px] font-mono tabular-nums shrink-0">/ {totalDays} 天</span>
@@ -732,7 +737,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-100/90 text-slate-600 font-medium min-w-[220px] justify-between">
+              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-100/90 text-slate-600 font-medium w-full sm:w-auto sm:min-w-[220px] justify-between">
                 <span className="text-slate-500 font-mono text-[11px] shrink-0">全年在册:</span>
                 <span className="font-extrabold text-slate-800 font-mono tabular-nums shrink-0">{totalDays} 天</span>
                 <span className="text-slate-400 text-[11px] font-mono tabular-nums shrink-0">/ {totalDays} 天</span>

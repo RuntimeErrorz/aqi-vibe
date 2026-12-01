@@ -10911,6 +10911,16 @@ export function searchCities(
   return scored.slice(0, limit).map((s) => s.city);
 }
 
+export type PopulationTier = 'all' | '1000w' | '500w' | '100w' | '10w';
+
+export const POPULATION_THRESHOLDS: Record<PopulationTier, number> = {
+  all: 0,
+  '1000w': 10_000_000,
+  '500w': 5_000_000,
+  '100w': 1_000_000,
+  '10w': 100_000,
+};
+
 /**
  * 格式化人口数值为精炼中文表达 (如 2189万、1.2亿、85万、8.5万)
  */

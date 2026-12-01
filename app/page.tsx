@@ -114,10 +114,11 @@ function DashboardPageContent() {
   const [trendResult, setTrendResult] = useState<HourlyTrendResult | null>(null);
   const [baseTrendResult, setBaseTrendResult] = useState<HourlyTrendResult | null>(null);
 
-  // 竞态防线：单调递增请求版本号 + 当前模式 ref + 微站补齐中止控制器 + 切回标签页自动保鲜时间戳
+  // 竞态防线：单调递增请求版本号 + 当前模式/标准 ref + 微站补齐中止控制器 + 切回标签页自动保鲜时间戳
   const requestIdRef = useRef<number>(0);
   const selectedStationModeRef = useRef<string>(selectedStationMode);
   const selectedCityRef = useRef<CityMeta>(selectedCity);
+  const standardRef = useRef(standard);
   const lastLoadedAtRef = useRef<number>(0);
   const enrichAbortRef = useRef<AbortController | null>(null);
 
@@ -128,6 +129,10 @@ function DashboardPageContent() {
   useEffect(() => {
     selectedCityRef.current = selectedCity;
   }, [selectedCity]);
+
+  useEffect(() => {
+    standardRef.current = standard;
+  }, [standard]);
 
   // URL 深度链接同步 (?city=...&station=...)：仅在参数确实变化时调用 replaceState
   useEffect(() => {
@@ -147,14 +152,24 @@ function DashboardPageContent() {
   }, [selectedCity.id, selectedStationMode, mounted]);
 
   useEffect(() => {
+    if (!isStationDropdownOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsStationDropdownOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsStationDropdownOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isStationDropdownOpen]);
 
   useEffect(() => {
     return () => {
@@ -164,13 +179,15 @@ function DashboardPageContent() {
 
   /**
    * 基于已采样官方测站的全 6 项污染物 + 4 项气象空间均值聚合（与 Worker 边缘接口同源）
+   * 注意：始终以全项综合口径 (onlyPm25 = false) 沉淀 evaluationCN/evaluationUS，
+   * 避免将「只看 PM2.5」态污染写入全局 cityCompositeRecords；UI 展示层按 onlyPm25 动态重算。
    */
   const buildCompositeRecord = (
     targetRecord: AirQualityRecord,
     targetStations: WaqiBoundStation[],
     targetCity: CityMeta
   ): AirQualityRecord =>
-    aggregateCompositeRecord(targetRecord, targetStations, targetCity, standard, onlyPm25);
+    aggregateCompositeRecord(targetRecord, targetStations, targetCity, standardRef.current, false);
 
   const handleStationChange = async (
     mode: string,
@@ -196,11 +213,7 @@ function DashboardPageContent() {
         const trend = await fetch24HourHourlyTrend(
           targetCity.latitude,
           targetCity.longitude,
-          standard,
-          0,
-          0,
-          0,
-          targetRecord.updateTime,
+          standardRef.current,
           targetRecord.stationIdx,
           { cityId: targetCity.id, providerId: targetRecord.provenance?.providerId }
         );
@@ -223,11 +236,7 @@ function DashboardPageContent() {
         const baseTrend = await fetch24HourHourlyTrend(
           targetCity.latitude,
           targetCity.longitude,
-          standard,
-          0,
-          0,
-          0,
-          targetRecord.updateTime,
+          standardRef.current,
           targetRecord.stationIdx,
           { cityId: targetCity.id, providerId: targetRecord.provenance?.providerId }
         );
@@ -302,11 +311,7 @@ function DashboardPageContent() {
         let trend = await fetch24HourHourlyTrend(
           stationData.latitude || targetCity.latitude,
           stationData.longitude || targetCity.longitude,
-          standard,
-          0,
-          0,
-          0,
-          stationData.updateTime,
+          standardRef.current,
           stationData.stationIdx || (stationProviderId && stationProviderId !== 'waqi' ? undefined : uidNum),
           {
             cityId: targetCity.id,
@@ -327,11 +332,7 @@ function DashboardPageContent() {
             const fallbackTrend = await fetch24HourHourlyTrend(
               targetCity.latitude,
               targetCity.longitude,
-              standard,
-              0,
-              0,
-              0,
-              stationData.updateTime,
+              standardRef.current,
               targetRecord.stationIdx,
               { cityId: targetCity.id, providerId: targetRecord.provenance?.providerId }
             );
@@ -437,11 +438,7 @@ function DashboardPageContent() {
             ? fetch24HourHourlyTrend(
                 city.latitude,
                 city.longitude,
-                standard,
-                0,
-                0,
-                0,
-                '',
+                standardRef.current,
                 centerStation.uid
               ).catch((): HourlyTrendResult => ({ points: [], isReal: false, source: '暂无官方小时流' }))
             : null;
@@ -554,11 +551,7 @@ function DashboardPageContent() {
           fetch24HourHourlyTrend(
             city.latitude,
             city.longitude,
-            standard,
-            0,
-            0,
-            0,
-            data.updateTime,
+            standardRef.current,
             data.stationIdx,
             { cityId: city.id, providerId: data.provenance?.providerId }
           ).catch((): HourlyTrendResult => ({ points: [], isReal: false, source: '暂无官方小时流' }));
@@ -658,15 +651,7 @@ function DashboardPageContent() {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [mounted]);
 
-  // 标准或「只看 PM2.5」切换时同步重算当前视图（纯本地计算，零网络开销）
-  useEffect(() => {
-    if (!baseCityRecord) return;
-    if (selectedStationMode === 'composite') {
-      setRecord(buildCompositeRecord(baseCityRecord, cityStations, selectedCity));
-    }
-  }, [standard, onlyPm25]);
-
-  // 仅当国标/美标切换时重拉 24~72h 逐小时曲线（onlyPm25 由 TrendChart 本地基于物理浓度即时重算，无需发请求）
+  // 仅当国标/美标切换时重拉 24~72h 逐小时曲线（onlyPm25 与主卡片评分由本地基于物理浓度即时重算，无需发请求）
   useEffect(() => {
     if (!baseCityRecord) return;
     if (baseCityRecord.stationIdx || baseCityRecord.provenance?.providerId) {
@@ -684,10 +669,6 @@ function DashboardPageContent() {
         selectedCity.latitude,
         selectedCity.longitude,
         standard,
-        0,
-        0,
-        0,
-        baseCityRecord.updateTime,
         isSingleStation
           ? Number(selectedStationMode) || baseCityRecord.stationIdx
           : baseCityRecord.stationIdx,
@@ -989,14 +970,14 @@ function DashboardPageContent() {
                     {isStationDropdownOpen && (
                       <>
                         <div
-                          className="fixed inset-0 bg-slate-900/25 backdrop-blur-sm z-40 sm:hidden"
+                          className="fixed inset-0 top-16 bg-slate-900/25 backdrop-blur-sm z-40 sm:hidden"
                           onClick={() => setIsStationDropdownOpen(false)}
                           aria-hidden="true"
                         />
                         <div
                           role="listbox"
                           aria-label="选择监测站点"
-                          className="fixed inset-x-4 top-28 sm:absolute sm:inset-x-auto sm:left-0 sm:top-full mt-1.5 z-50 w-auto sm:w-80 max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 p-2 text-xs transition-all"
+                          className="fixed inset-x-4 mx-auto top-24 sm:absolute sm:inset-x-auto sm:mx-0 sm:left-0 sm:top-full mt-1.5 z-50 w-auto sm:w-80 max-w-sm max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-slate-200 p-2 text-xs transition-all"
                         >
                           <button
                             type="button"
@@ -1503,7 +1484,7 @@ function DashboardPageContent() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
           {loading || forecastLoading ? (
             [1, 2, 3, 4, 5].map((i) => (
               <div

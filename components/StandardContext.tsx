@@ -1,7 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { StandardType, AirQualityRecord } from '../lib/types';
+import { StandardType, AirQualityRecord, AQIEvaluation } from '../lib/types';
+import { evaluateAQI, getCNEvaluation, getUSEvaluation } from '../lib/aqi-calculator';
 
 export interface CachedCityAqiSummary {
   aqiCN: number;
@@ -13,11 +14,63 @@ export interface CachedCityAqiSummary {
 
 export const DEFAULT_FAVORITE_CITY_ID = 'cn-chengdu';
 export const CITY_COMPOSITE_TTL_MS = 10 * 60 * 1000; // 10 分钟客户端内存保鲜上限
+const MAX_CITY_COMPOSITE_CACHE = 100; // 客户端内存缓存容量上限 (AGENTS.md §10.2)
 const RANKING_CACHE_TTL_MS = 5 * 60 * 1000; // 5 分钟搜索框排行索引保鲜上限
 const STORAGE_KEY_FAVORITE_CITY = 'aqi_favorite_city_id_v1';
 const STORAGE_KEY_WATCHLIST = 'aqi_watchlist_city_ids_v1';
 const DEFAULT_WATCHLIST = ['cn-chengdu', 'cn-beijing', 'cn-shanghai', 'gl-tokyo', 'gl-london'];
 const MAX_WATCHLIST = 8;
+
+/**
+ * 单一事实源：从前端内存缓存中按当前标准与「只看 PM2.5」口径读取城市实时评估结果
+ * 优先精确多站实测缓存 (fresh cityCompositeRecords)，其次边缘排行快照 (rankingAqiMap)。
+ */
+export function resolveCachedCityEvaluation(params: {
+  cityId: string;
+  standard: StandardType;
+  onlyPm25: boolean;
+  cityCompositeRecords: Record<string, AirQualityRecord>;
+  isCityCompositeFresh: (cityId: string) => boolean;
+  rankingAqiMap?: Record<string, CachedCityAqiSummary>;
+  allowRankingFallback?: boolean;
+}): AQIEvaluation | null {
+  const {
+    cityId,
+    standard,
+    onlyPm25,
+    cityCompositeRecords,
+    isCityCompositeFresh,
+    rankingAqiMap,
+    allowRankingFallback = true,
+  } = params;
+
+  const rec = isCityCompositeFresh(cityId) ? cityCompositeRecords[cityId] : undefined;
+  if (rec) {
+    if (onlyPm25) {
+      const ev = evaluateAQI({ pm25: rec.pollutants.pm25 }, standard, true);
+      if (rec.isOffline) {
+        return { ...ev, color: '#64748b', textColor: '#ffffff', isOffline: true };
+      }
+      if (ev.aqi > 0 || !allowRankingFallback) return ev;
+    } else {
+      const ev = standard === 'CN' ? rec.evaluationCN : rec.evaluationUS;
+      if (ev.aqi > 0 || !allowRankingFallback) return ev;
+    }
+  }
+
+  if (!allowRankingFallback || !rankingAqiMap) return null;
+  const snap = rankingAqiMap[cityId];
+  if (!snap) return null;
+  const val = onlyPm25
+    ? standard === 'CN'
+      ? (snap.pm25AqiCN ?? snap.aqiCN)
+      : (snap.pm25AqiUS ?? snap.aqiUS)
+    : standard === 'CN'
+    ? snap.aqiCN
+    : snap.aqiUS;
+  if (!val || val <= 0) return null;
+  return standard === 'CN' ? getCNEvaluation(val) : getUSEvaluation(val);
+}
 
 interface StandardContextProps {
   standard: StandardType;
@@ -105,9 +158,37 @@ export const StandardProvider: React.FC<{
   const reportCityCompositeRecord = useCallback((cityId: string, record: AirQualityRecord) => {
     if (!cityId || !record) return;
     const now = Date.now();
-    cityCompositeTimestampsRef.current = { ...cityCompositeTimestampsRef.current, [cityId]: now };
-    setCityCompositeRecords((prev) => ({ ...prev, [cityId]: record }));
-    setCityCompositeTimestamps((prev) => ({ ...prev, [cityId]: now }));
+    const nextTimestamps: Record<string, number> = {
+      ...cityCompositeTimestampsRef.current,
+      [cityId]: now,
+    };
+
+    const evictedKeys: string[] = [];
+    const entries = Object.entries(nextTimestamps);
+    if (entries.length > MAX_CITY_COMPOSITE_CACHE) {
+      // 先淘汰超期条目，再按时间戳最旧淘汰至容量上限
+      for (const [key, ts] of entries) {
+        if (key !== cityId && now - ts >= CITY_COMPOSITE_TTL_MS) {
+          delete nextTimestamps[key];
+          evictedKeys.push(key);
+        }
+      }
+      const remaining = Object.entries(nextTimestamps).sort((a, b) => a[1] - b[1]);
+      while (remaining.length > MAX_CITY_COMPOSITE_CACHE) {
+        const oldest = remaining.shift();
+        if (!oldest || oldest[0] === cityId) break;
+        delete nextTimestamps[oldest[0]];
+        evictedKeys.push(oldest[0]);
+      }
+    }
+
+    cityCompositeTimestampsRef.current = nextTimestamps;
+    setCityCompositeRecords((prev) => {
+      const next = { ...prev, [cityId]: record };
+      for (const k of evictedKeys) delete next[k];
+      return next;
+    });
+    setCityCompositeTimestamps(nextTimestamps);
   }, []);
 
   const reportRankingCities = useCallback(
@@ -176,10 +257,8 @@ export const StandardProvider: React.FC<{
         if (savedStd !== standard) {
           setStandardState(savedStd);
         }
-        document.cookie = `aqi_standard=${savedStd}; path=/; max-age=31536000; SameSite=Lax`;
       } else {
         localStorage.setItem('aqi_standard_v2', initialStandard);
-        document.cookie = `aqi_standard=${initialStandard}; path=/; max-age=31536000; SameSite=Lax`;
       }
 
       const savedOnlyPm25 = localStorage.getItem('aqi_only_pm25_v2');
@@ -214,8 +293,6 @@ export const StandardProvider: React.FC<{
     setStandardState(std);
     try {
       localStorage.setItem('aqi_standard_v2', std);
-      localStorage.setItem('aqi_standard', std);
-      document.cookie = `aqi_standard=${std}; path=/; max-age=31536000; SameSite=Lax`;
     } catch {}
   }, []);
 
@@ -224,8 +301,6 @@ export const StandardProvider: React.FC<{
       const next: StandardType = prev === 'US' ? 'CN' : 'US';
       try {
         localStorage.setItem('aqi_standard_v2', next);
-        localStorage.setItem('aqi_standard', next);
-        document.cookie = `aqi_standard=${next}; path=/; max-age=31536000; SameSite=Lax`;
       } catch {}
       return next;
     });
@@ -235,7 +310,6 @@ export const StandardProvider: React.FC<{
     setOnlyPm25State(val);
     try {
       localStorage.setItem('aqi_only_pm25_v2', String(val));
-      localStorage.setItem('aqi_only_pm25', String(val));
     } catch {}
   }, []);
 
@@ -244,7 +318,6 @@ export const StandardProvider: React.FC<{
       const next = !prev;
       try {
         localStorage.setItem('aqi_only_pm25_v2', String(next));
-        localStorage.setItem('aqi_only_pm25', String(next));
       } catch {}
       return next;
     });

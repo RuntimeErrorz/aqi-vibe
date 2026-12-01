@@ -232,6 +232,9 @@ export const openaqProvider: AirQualityProvider = {
             headers,
             signal: createTimeoutSignal(timeoutMs, ctx.signal),
           });
+          if (singleRes.status === 401 || singleRes.status === 403 || singleRes.status === 429) {
+            throw createHttpError(singleRes.status, `OpenAQ location HTTP ${singleRes.status}`);
+          }
           if (singleRes.ok) {
             const singleJson = (await singleRes.json()) as any;
             const loc = Array.isArray(singleJson?.results) ? singleJson.results[0] : null;
@@ -245,7 +248,8 @@ export const openaqProvider: AirQualityProvider = {
               stationLon = Number(loc?.coordinates?.longitude ?? stationLon);
             }
           }
-        } catch {
+        } catch (err: any) {
+          if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
           // Fall through to coordinate search
         }
       }

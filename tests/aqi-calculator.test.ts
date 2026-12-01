@@ -66,6 +66,10 @@ describe('AQI Calculator (US EPA 2024 & CN HJ 633-2012 Hourly/Daily)', () => {
     const res = evaluateAQI({}, 'CN');
     expect(res.aqi).toBe(0);
     expect(res.level).toBe('暂无数据');
+  });
+
+  it('exposes WHO 2021 AQG reference guidelines from shared config', () => {
     expect(WHO_2021_GUIDELINES.pm25Annual).toBe(5);
+    expect(WHO_2021_GUIDELINES.pm25Daily).toBe(15);
   });
 });

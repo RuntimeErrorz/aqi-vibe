@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Search,
@@ -12,7 +12,7 @@ import {
   Globe,
   ChevronRight,
 } from 'lucide-react';
-import { useStandard } from './StandardContext';
+import { useStandard, resolveCachedCityEvaluation } from './StandardContext';
 import {
   CITIES_REGISTRY,
   findCity,
@@ -24,14 +24,17 @@ import {
 } from '@/lib/constants/cities';
 import { getCountryInfo } from '@/lib/constants/countries';
 import { fetchWAQICityCompositeData } from '@/lib/services/waqi';
-import { evaluateAQI, getCNEvaluation, getUSEvaluation } from '@/lib/aqi-calculator';
 import { CityMeta } from '@/lib/types';
 
 interface HeaderCitySwitcherProps {
-  compact?: boolean;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact = false }) => {
+export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
+  isOpen: controlledOpen,
+  onOpenChange,
+}) => {
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -52,11 +55,24 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
     mounted,
   } = useStandard();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
+  const setIsOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(isOpen) : next;
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(resolved);
+      }
+      onOpenChange?.(resolved);
+    },
+    [controlledOpen, isOpen, onOpenChange]
+  );
+
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   // 失败记录带 60s 冷却时间，避免单次网络抖动导致整场会话永久锁死 "--"
   const [failedAtMap, setFailedAtMap] = useState<Record<string, number>>({});
+  const failedAtRef = useRef<Record<string, number>>({});
   const inFlightIdsRef = useRef<Set<string>>(new Set());
   const FAILED_RETRY_TTL_MS = 60_000;
 
@@ -85,13 +101,13 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsOpen((prev) => !prev);
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' && isOpen) {
         setIsOpen(false);
       }
     };
     window.addEventListener('keydown', handleGlobalKey);
     return () => window.removeEventListener('keydown', handleGlobalKey);
-  }, []);
+  }, [isOpen, setIsOpen]);
 
   // 打开面板时自动聚焦输入框，并按需静默预载边缘排行快照用于搜索结果即时显示已缓存 AQI
   useEffect(() => {
@@ -104,16 +120,22 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
     }
   }, [isOpen, ensureRankingAqiLoaded]);
 
-  // 点击外部关闭
+  // 点击外部关闭（忽略顶栏互斥触发器如汉堡按钮，交由其直接原子切换至菜单）
   useEffect(() => {
+    if (!isOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (target instanceof Element && target.closest('[data-navbar-overlay-trigger]')) {
+        return;
+      }
+      if (containerRef.current && !containerRef.current.contains(target)) {
         setIsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [isOpen, setIsOpen]);
 
   // 统一采用「全城多站实测均值」口径：
   // 1. 若首页已计算并上报 cityCompositeRecords[id]，直接 0 请求复用，100% 与页面大字对齐；
@@ -130,7 +152,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
     const now = Date.now();
     const missing = idsToFetch.filter((id) => {
       if (isCityCompositeFresh(id)) return false;
-      const failedAt = failedAtMap[id];
+      const failedAt = failedAtRef.current[id];
       if (failedAt && now - failedAt < FAILED_RETRY_TTL_MS) return false;
       return !inFlightIdsRef.current.has(id);
     });
@@ -150,14 +172,19 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
         inFlightIdsRef.current.delete(cid);
         if (r.status === 'fulfilled') {
           reportCityCompositeRecord(cid, r.value.data);
-          setFailedAtMap((prev) => {
-            if (!(cid in prev)) return prev;
-            const next = { ...prev };
-            delete next[cid];
-            return next;
-          });
+          if (cid in failedAtRef.current) {
+            delete failedAtRef.current[cid];
+            setFailedAtMap((prev) => {
+              if (!(cid in prev)) return prev;
+              const next = { ...prev };
+              delete next[cid];
+              return next;
+            });
+          }
         } else {
-          setFailedAtMap((prev) => ({ ...prev, [cid]: Date.now() }));
+          const ts = Date.now();
+          failedAtRef.current[cid] = ts;
+          setFailedAtMap((prev) => ({ ...prev, [cid]: ts }));
         }
       });
     });
@@ -166,36 +193,34 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
       controller.abort();
       missing.forEach((id) => inFlightIdsRef.current.delete(id));
     };
-  }, [mounted, activeCity.id, watchlistIds, isOpen, pathname, isCityCompositeFresh, failedAtMap, reportCityCompositeRecord]);
+  }, [mounted, activeCity.id, watchlistIds, isOpen, pathname, isCityCompositeFresh, reportCityCompositeRecord]);
 
-  const getCityEval = (cid: string) => {
-    const rec = cityCompositeRecords[cid];
-    if (!rec) return null;
-    if (onlyPm25) {
-      const ev = evaluateAQI({ pm25: rec.pollutants.pm25 }, standard, true);
-      return rec.isOffline ? { ...ev, color: '#64748b', textColor: '#ffffff', isOffline: true } : ev;
-    }
-    return standard === 'CN' ? rec.evaluationCN : rec.evaluationUS;
-  };
+  const getCityEval = (cid: string) =>
+    resolveCachedCityEvaluation({
+      cityId: cid,
+      standard,
+      onlyPm25,
+      cityCompositeRecords,
+      isCityCompositeFresh,
+      allowRankingFallback: false,
+    });
 
   // 搜索结果即时读取已缓存 AQI：优先精确多站实测缓存 (cityCompositeRecords)，其次 Cloudflare 排行快照 (rankingAqiMap)
-  const getSearchCachedEval = (cid: string) => {
-    const exact = getCityEval(cid);
-    if (exact && exact.aqi > 0) return exact;
-    const snap = rankingAqiMap[cid];
-    if (!snap) return null;
-    const val = onlyPm25
-      ? standard === 'CN'
-        ? (snap.pm25AqiCN ?? snap.aqiCN)
-        : (snap.pm25AqiUS ?? snap.aqiUS)
-      : standard === 'CN'
-      ? snap.aqiCN
-      : snap.aqiUS;
-    if (!val || val <= 0) return null;
-    return standard === 'CN' ? getCNEvaluation(val) : getUSEvaluation(val);
-  };
+  const getSearchCachedEval = (cid: string) =>
+    resolveCachedCityEvaluation({
+      cityId: cid,
+      standard,
+      onlyPm25,
+      cityCompositeRecords,
+      isCityCompositeFresh,
+      rankingAqiMap,
+      allowRankingFallback: true,
+    });
 
   const activeEval = getCityEval(activeCity.id);
+  const isActiveFailed = Boolean(
+    failedAtMap[activeCity.id] && Date.now() - failedAtMap[activeCity.id] < FAILED_RETRY_TTL_MS
+  );
   const isCurrentWatched = watchlistIds.includes(activeCity.id);
   const isCurrentFavorite = favoriteCityId === activeCity.id;
 
@@ -226,7 +251,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative min-w-0">
       {/* Header 触发胶囊：融合当前城市、实测 AQI 徽章、快捷搜索入口 */}
       <button
         type="button"
@@ -234,11 +259,11 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         title={`当前城市: ${activeCity.nameZh} (${activeCity.nameEn}) — 点击搜索城市或管理关注列表 (Ctrl+K)`}
-        className={`group flex items-center space-x-1.5 rounded-xl border transition-all cursor-pointer select-none shadow-2xs text-xs ${
+        className={`group flex items-center space-x-1 sm:space-x-1.5 rounded-xl border transition-all cursor-pointer select-none shadow-2xs text-xs px-2 lg:px-2.5 py-1.5 max-w-[146px] sm:max-w-[200px] lg:max-w-none ${
           isOpen
             ? 'bg-white border-sky-400 ring-2 ring-sky-500/15 text-slate-900'
             : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-slate-300 text-slate-800'
-        } ${compact ? 'px-2 py-1.5 max-w-[148px]' : 'px-2 lg:px-2.5 py-1.5 max-w-[148px] lg:max-w-none'}`}
+        }`}
       >
         <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600 transition-colors shrink-0" />
 
@@ -246,7 +271,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
           {mounted && isCurrentFavorite && (
             <Heart className="w-2.5 h-2.5 fill-rose-500 text-rose-500 shrink-0" />
           )}
-          <span className="font-bold text-slate-900 truncate max-w-[68px] sm:max-w-[96px]">
+          <span className="font-bold text-slate-900 truncate max-w-[56px] xs:max-w-[76px] sm:max-w-[100px]">
             {mounted ? activeCity.nameZh : '成都'}
           </span>
         </span>
@@ -258,15 +283,17 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
           >
             {activeEval.aqi}
           </span>
+        ) : mounted && (activeEval?.isOffline || activeEval?.aqi === 0 || isActiveFailed) ? (
+          <span className="px-1 py-0.5 rounded-md text-[10px] font-mono font-bold bg-slate-200/80 text-slate-500 leading-none shrink-0">
+            --
+          </span>
         ) : (
           <span className="w-5 h-3.5 rounded bg-slate-200/70 animate-pulse inline-block shrink-0" />
         )}
 
-        {!compact && (
-          <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 bg-white border border-slate-200 rounded-md leading-none shrink-0">
-            ⌘K
-          </kbd>
-        )}
+        <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-semibold text-slate-400 bg-white border border-slate-200 rounded-md leading-none shrink-0">
+          ⌘K
+        </kbd>
 
         <ChevronDown
           className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
@@ -275,21 +302,21 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
         />
       </button>
 
-      {/* 下拉弹出面板：桌面吸附于触发胶囊下方，移动端居中全宽优雅浮层 */}
+      {/* 下拉弹出面板：桌面吸附于触发胶囊下方，移动端居中全宽优雅浮层（适配软键盘与短屏滚动） */}
       {isOpen && (
         <>
           <div
-            className="fixed inset-0 top-16 bg-slate-900/25 backdrop-blur-sm z-40 sm:hidden"
+            className="fixed inset-0 top-16 bg-slate-900/30 backdrop-blur-sm z-40 sm:hidden"
             onClick={() => setIsOpen(false)}
             aria-hidden="true"
           />
           <div
             role="dialog"
             aria-label="城市检索与关注城市看板"
-            className="fixed inset-x-3 top-[4.5rem] sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 z-50 w-auto sm:w-[440px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white border border-slate-200 shadow-2xl shadow-slate-900/15 overflow-hidden"
+            className="fixed inset-x-3 top-[4.5rem] sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 z-50 w-auto sm:w-[440px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5.25rem)] flex flex-col rounded-2xl bg-white border border-slate-200 shadow-2xl shadow-slate-900/15 overflow-hidden"
           >
             {/* 顶部搜索框 */}
-            <div className="p-2.5 border-b border-slate-100 bg-slate-50/60">
+            <div className="p-2.5 border-b border-slate-100 bg-slate-50/60 shrink-0">
               <div className="relative flex items-center">
                 <Search className="absolute left-3 w-4 h-4 text-slate-400 pointer-events-none" />
                 <input
@@ -319,7 +346,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
 
             {/* 若正在输入关键词：展示即时匹配列表 */}
             {query.trim() ? (
-              <div className="max-h-72 overflow-y-auto py-1 divide-y divide-slate-50">
+              <div className="flex-1 min-h-0 max-h-72 overflow-y-auto py-1 divide-y divide-slate-50">
                 {searchResults.length > 0 ? (
                   searchResults.map((c, idx) => {
                     const isSelected = idx === activeIndex;
@@ -393,7 +420,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({ compact 
               </div>
             ) : (
               /* 默认态：当前城市快捷操作 + 我的关注城市实时看板 */
-              <div className="p-3 space-y-3">
+              <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
                 {/* 当前城市快捷控制行 */}
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
                   <div className="min-w-0">

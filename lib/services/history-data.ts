@@ -3,14 +3,6 @@ import { evaluateAQI, calculatePM25AQI } from '../aqi-calculator';
 import { CITIES_REGISTRY } from '@/lib/constants/cities';
 import { getCountryInfo } from '@/lib/constants/countries';
 
-// 重新导出实时趋势与预报接口，保持向后兼容（首页和地图页应直接导入 realtime-trend 避免加载历史逻辑）
-export {
-  fetch24HourHourlyTrend,
-  fetch5DayForecast,
-  type HourlyTrendPoint,
-  type HourlyTrendResult,
-} from './realtime-trend';
-
 // 运行时异步加载的 history_summary.json 内存单例缓存（彻底避免将 1.8MB 静态打入客户端 JS 包！）
 let summaryCache: Record<string, any[]> | null = null;
 let summaryPromise: Promise<Record<string, any[]>> | null = null;
@@ -112,12 +104,30 @@ export function getAnnualTrends(cityId: string, standard: StandardType = 'US', o
         pollutedDays,
         heavyPollutionDays: standard === 'CN' ? t.heavyPollutionDaysCN : t.heavyPollutionDaysUS,
         aqiAvg: onlyPm25
-          ? (t.pm25Avg > 0 ? calculatePM25AQI(t.pm25Avg, standard) : 0)
+          ? (t.pm25Avg > 0 ? calculatePM25AQI(t.pm25Avg, standard, 'daily') : 0)
           : (standard === 'CN' ? t.aqiAvgCN : t.aqiAvgUS),
         daysCount: t.daysCount,
       };
     })
     .sort((a, b) => a.year - b.year);
+}
+
+/**
+ * 获取全局历史归档库中实际覆盖的全部年份（降序，覆盖 2014~最新年度）
+ */
+export function getAllAvailableHistoryYears(): number[] {
+  const summaryMap = getSummarySync();
+  const years = new Set<number>();
+  for (const list of Object.values(summaryMap)) {
+    if (!Array.isArray(list)) continue;
+    for (const row of list) {
+      if (row && typeof row.year === 'number' && row.daysCount >= 15) {
+        years.add(row.year);
+      }
+    }
+  }
+  const sorted = Array.from(years).sort((a, b) => b - a);
+  return sorted.length > 0 ? sorted : [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014];
 }
 
 /**
@@ -429,7 +439,7 @@ export function getAllCitiesRanking(
     }
 
     const calculatedAqi = onlyPm25
-      ? (yearObj.pm25Avg > 0 ? calculatePM25AQI(yearObj.pm25Avg, standard) : 0)
+      ? (yearObj.pm25Avg > 0 ? calculatePM25AQI(yearObj.pm25Avg, standard, 'daily') : 0)
       : (standard === 'CN' ? yearObj.aqiAvgCN : yearObj.aqiAvgUS);
 
     if (!calculatedAqi || calculatedAqi <= 0) continue;

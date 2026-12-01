@@ -131,7 +131,7 @@ function MapPageContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch flex-1 min-h-0 lg:h-[700px]">
         {/* 左侧：全景地图工作台（与右侧实时排行保持对称的头部节奏与图标语言） */}
         <div className="lg:col-span-6 glass-panel rounded-2xl flex flex-col min-w-0 min-h-0 h-auto lg:h-full">
-          <div className="p-4 sm:p-5 space-y-3 border-b border-slate-100 shrink-0">
+          <div className="relative z-20 p-4 sm:p-5 space-y-3 border-b border-slate-100 shrink-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center space-x-2.5 shrink-0">
                 <div className="w-8 h-8 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 flex items-center justify-center shrink-0">

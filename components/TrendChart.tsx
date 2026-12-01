@@ -10,6 +10,7 @@ import {
   formatBrowserLocalChartTime,
   parseUtcOffsetLabelMinutes,
 } from '@/lib/datasources/freshness';
+import { escapeHtml } from '@/lib/utils/common';
 
 interface TrendChartProps {
   data: HourlyTrendPoint[];
@@ -219,7 +220,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
           const timeDisplay = item?.fullTime || params[0].name;
 
           let html = `<div style="font-weight: bold; margin-bottom: 6px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <span>${timeDisplay}</span>
+            <span>${escapeHtml(String(timeDisplay ?? ''))}</span>
             ${
               isLatest
                 ? '<span style="color:#0284c7; font-size:11px; background:#f0f9ff; padding:1px 6px; border-radius:4px; border:1px solid #bae6fd;">当前最新实测</span>'

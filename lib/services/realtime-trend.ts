@@ -45,18 +45,9 @@ export async function fetch24HourHourlyTrend(
   lat: number,
   lng: number,
   standard: StandardType = 'US',
-  _legacyCurrentAQI = 0,
-  _legacyCurrentPM25 = 0,
-  _legacyCurrentO3 = 0,
-  _legacyUpdateTime?: string,
   stationIdx?: number,
   options?: { cityId?: string; providerId?: ProviderId; stationRawId?: string }
 ): Promise<HourlyTrendResult> {
-  void _legacyCurrentAQI;
-  void _legacyCurrentPM25;
-  void _legacyCurrentO3;
-  void _legacyUpdateTime;
-
   // 通道 0：当存在非 WAQI 活跃数据源或已传 cityId 时，优先走 Worker 多源小时流接口 (/api/hourly-trend)
   if (typeof window !== 'undefined' && window.location.origin && options?.cityId) {
     try {
