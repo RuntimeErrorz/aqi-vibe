@@ -3,6 +3,7 @@ import {
   AirQualityRecord,
   PollutantValues,
   CityMeta,
+  ForecastDay,
   WeatherInfo,
   DataProvenance,
   FreshnessMeta,
@@ -176,6 +177,8 @@ export interface EdgeCityRealtimePayload {
   waqiStationIdx?: number;
   hourlyTrend?: HourlyTrendResult;
   hourlyTrendUpdatedAtMs?: number;
+  forecast5Day?: { list: ForecastDay[]; source: string };
+  forecast5DayUpdatedAtMs?: number;
 }
 
 interface StationDetailEntry {

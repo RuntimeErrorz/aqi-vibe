@@ -747,4 +747,58 @@ describe('Codebase Audit Regression Guards', () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it('strips expired (>6h) or past-day forecast5Day in readHotCityFromKV while serving valid future forecasts', async () => {
+    const nowMs = Date.parse('2026-11-27T10:00:00Z');
+    const beijing = findCity('cn-beijing')!;
+    const kvStore = new Map<string, string>();
+    const kv: KVNamespaceLike = {
+      get: async (k) => kvStore.get(k) ?? null,
+      put: async (k, v) => {
+        kvStore.set(k, v);
+      },
+    };
+    const packKey = getHotPackKey(8);
+    const putPack = async (forecastUpdatedAtMs: number, days: string[]) => {
+      await kv.put(
+        packKey,
+        JSON.stringify({
+          packIndex: 8,
+          updatedAt: new Date(nowMs - 5 * 60_000).toISOString(),
+          updatedAtMs: nowMs - 5 * 60_000,
+          cities: {
+            'cn-beijing': {
+              success: true,
+              cityId: 'cn-beijing',
+              baseRecord: { id: 'cn-beijing', name: beijing.nameZh },
+              stations: [],
+              compositeRecord: { id: 'cn-beijing-composite', name: beijing.nameZh },
+              totalOfficialStations: 1,
+              sampledStations: 1,
+              updatedAt: new Date(nowMs - 5 * 60_000).toISOString(),
+              forecast5Day: {
+                list: days.map((day) => ({ day, min: 15, max: 35, avg: 24 })),
+                source: 'WAQI 官方站点扩散模型',
+              },
+              forecast5DayUpdatedAtMs: forecastUpdatedAtMs,
+            },
+          },
+        })
+      );
+    };
+
+    // Valid future forecast within 6h -> preserved (with past day trimmed out)
+    await putPack(nowMs - 2 * 60 * 60_000, ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29']);
+    const fresh = await readHotCityFromKV(kv, 'cn-beijing', nowMs);
+    expect(fresh?.forecast5Day?.list.map((d) => d.day)).toEqual([
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+    ]);
+
+    // Expired >6h -> stripped
+    await putPack(nowMs - 7 * 60 * 60_000, ['2026-11-27', '2026-11-28', '2026-11-29']);
+    const stale = await readHotCityFromKV(kv, 'cn-beijing', nowMs);
+    expect(stale?.forecast5Day).toBeUndefined();
+  });
 });
