@@ -35,10 +35,57 @@ export interface HourlyTrendResult {
   forecast?: ForecastDay[];
 }
 
+const HEDGE_DELAY_MS = 2500;
+const WORKER_HOURLY_TIMEOUT_MS = 8500;
+
+function linkAbortSignal(parent: AbortSignal | undefined, child: AbortController): () => void {
+  if (!parent) return () => {};
+  if (parent.aborted) {
+    child.abort();
+    return () => {};
+  }
+  const onAbort = () => child.abort();
+  parent.addEventListener('abort', onAbort, { once: true });
+  return () => parent.removeEventListener('abort', onAbort);
+}
+
 /**
- * 过去 24~72 小时逐小时走势分析（已接入多数据源网关）：
- * 1. 优先请求同源 Cloudflare Worker `/api/hourly-trend` 多源网关（自动路由 WAQI / OpenAQ 72h 实测流）
- * 2. 若本地 dev 无 Worker 或未命中，平滑并行竞速 WAQI 官方逐小时时序流
+ * 仅使用浏览器直连 WAQI 官方底层双步握手获取过去 24~72h 实测（用于错峰对冲与热兜底）
+ */
+export async function fetchWaqiHourlyFallback(
+  lat: number,
+  lng: number,
+  stationIdx: number,
+  standard: StandardType = 'US',
+  options?: { cityId?: string; signal?: AbortSignal }
+): Promise<HourlyTrendResult | null> {
+  const cityMeta = options?.cityId ? findCity(options.cityId) : undefined;
+  const cityOffsetMin = getCityUtcOffsetMinutes(
+    Date.now(),
+    cityMeta?.country,
+    cityMeta?.longitude ?? lng,
+    cityMeta?.latitude ?? lat
+  );
+  const directPoints = await fetchWaqiHourlyDirect(stationIdx, standard, cityOffsetMin, {
+    signal: options?.signal,
+    tokenTimeoutMs: 4000,
+    feedTimeoutMs: 5000,
+  });
+  if (!directPoints || directPoints.length < 3) return null;
+  return {
+    points: directPoints,
+    isReal: true,
+    providerId: 'waqi',
+    providerName: 'WAQI',
+    source: 'WAQI 官方测站逐小时实测',
+  };
+}
+
+/**
+ * 过去 24~72 小时逐小时走势分析（已接入多数据源网关 + 2.5s 错峰对冲自救）：
+ * 1. 优先请求同源 Cloudflare Worker `/api/hourly-trend` 多源网关（热城直读 KV，冷城 0 跳复用 ranking:draft，8.5s 超时）
+ * 2. 若手头已有有效 WAQI stationIdx（含和风/OpenAQ 城透传的 waqiStationIdx），当 Worker 超过 2.5s 未返回或提前报错时，
+ *    自动错峰起跑浏览器直连 `api2.waqi.info` 对冲竞速，谁先到用谁并立即取消慢路；命中边缘缓存时 0 浪费。
  * 绝不注入虚构或 CAMS 数值模拟曲线冒充地面实测。
  */
 export async function fetch24HourHourlyTrend(
@@ -46,38 +93,141 @@ export async function fetch24HourHourlyTrend(
   lng: number,
   standard: StandardType = 'US',
   stationIdx?: number,
-  options?: { cityId?: string; providerId?: ProviderId; stationRawId?: string }
+  options?: {
+    cityId?: string;
+    providerId?: ProviderId;
+    stationRawId?: string;
+    waqiStationIdx?: number;
+    signal?: AbortSignal;
+  }
 ): Promise<HourlyTrendResult> {
-  // 通道 0：当存在非 WAQI 活跃数据源或已传 cityId 时，优先走 Worker 多源小时流接口 (/api/hourly-trend)
-  if (typeof window !== 'undefined' && window.location.origin && options?.cityId) {
-    try {
-      const params = new URLSearchParams({
-        city: options.cityId,
-        standard,
-      });
-      if (options.providerId) params.set('provider', options.providerId);
-      if (options.stationRawId) {
-        params.set('station', options.stationRawId);
-      } else if (stationIdx) {
-        params.set('station', String(stationIdx));
-      }
+  const emptyResult: HourlyTrendResult = {
+    points: [],
+    isReal: false,
+    source: '该站点暂无逐小时实测发布',
+  };
 
-      const res = await fetch(`${window.location.origin}/api/hourly-trend?${params.toString()}`, {
-        cache: 'no-store',
-        signal: createTimeoutSignal(5000),
-      });
-      if (res.ok) {
+  if (options?.signal?.aborted) return emptyResult;
+
+  const isExplicitNonWaqiStation = Boolean(
+    options?.stationRawId && options?.providerId && options.providerId !== 'waqi'
+  );
+  const hedgeWaqiIdx = isExplicitNonWaqiStation
+    ? undefined
+    : stationIdx || options?.waqiStationIdx;
+
+  // 通道 0：同源 Cloudflare Worker 多源小时流接口 (/api/hourly-trend) + 可选 2.5s 错峰直连对冲
+  if (typeof window !== 'undefined' && window.location.origin && options?.cityId) {
+    const params = new URLSearchParams({ city: options.cityId });
+    if (options.stationRawId) {
+      params.set('station', options.stationRawId);
+      if (options.providerId) params.set('provider', options.providerId);
+    } else if (stationIdx) {
+      params.set('station', String(stationIdx));
+      if (options.providerId) params.set('provider', options.providerId);
+    } else if (options.waqiStationIdx) {
+      // 城市级查询传 waqiIdx 提速提示（不进入 Edge Cache Key）
+      params.set('waqiIdx', String(options.waqiStationIdx));
+    }
+
+    const channel0Ctrl = new AbortController();
+    const hedgeCtrl = new AbortController();
+    const unlink0 = linkAbortSignal(options.signal, channel0Ctrl);
+    const unlinkHedge = linkAbortSignal(options.signal, hedgeCtrl);
+
+    const runChannel0 = async (): Promise<HourlyTrendResult | null> => {
+      try {
+        const res = await fetch(`${window.location.origin}/api/hourly-trend?${params.toString()}`, {
+          cache: 'no-store',
+          signal: createTimeoutSignal(WORKER_HOURLY_TIMEOUT_MS, channel0Ctrl.signal),
+        });
+        if (!res.ok) return null;
         const json = (await res.json()) as HourlyTrendResult;
         if (json && json.isReal && Array.isArray(json.points) && json.points.length >= 3) {
           return json;
         }
+        return null;
+      } catch {
+        return null;
       }
-    } catch {
-      // 无 Worker 或网络波动时回落 WAQI 双通道
+    };
+
+    try {
+      if (!hedgeWaqiIdx) {
+        const res = await runChannel0();
+        return res ?? emptyResult;
+      }
+
+      // 错峰对冲：Channel 0 先跑；若在 2.5s 内成功直接返回（0 浪费），
+      // 若提前失败或超过 2.5s 仍未返回，立即并发启动浏览器直连竞速，谁先返回有效实测即刻终止另一路。
+      return await new Promise<HourlyTrendResult>((resolve) => {
+        let settled = false;
+        let ch0Done = false;
+        let hedgeStarted = false;
+        let hedgeDone = false;
+        let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
+
+        const finish = (result: HourlyTrendResult) => {
+          if (settled) return;
+          settled = true;
+          if (hedgeTimer) {
+            clearTimeout(hedgeTimer);
+            hedgeTimer = null;
+          }
+          channel0Ctrl.abort();
+          hedgeCtrl.abort();
+          resolve(result);
+        };
+
+        const startHedge = () => {
+          if (settled || hedgeStarted || options.signal?.aborted) return;
+          hedgeStarted = true;
+          if (hedgeTimer) {
+            clearTimeout(hedgeTimer);
+            hedgeTimer = null;
+          }
+          fetchWaqiHourlyFallback(lat, lng, hedgeWaqiIdx, standard, {
+            cityId: options.cityId,
+            signal: hedgeCtrl.signal,
+          })
+            .then((directRes) => {
+              hedgeDone = true;
+              if (directRes) {
+                finish(directRes);
+              } else if (ch0Done) {
+                finish(emptyResult);
+              }
+            })
+            .catch(() => {
+              hedgeDone = true;
+              if (ch0Done) finish(emptyResult);
+            });
+        };
+
+        hedgeTimer = setTimeout(startHedge, HEDGE_DELAY_MS);
+
+        runChannel0().then((ch0Res) => {
+          ch0Done = true;
+          if (ch0Res) {
+            finish(ch0Res);
+            return;
+          }
+          if (!hedgeStarted) {
+            // Channel 0 提前失败（如本地 next dev 404 或 Worker 502），立即 0ms 触发直连兜底
+            startHedge();
+          } else if (hedgeDone) {
+            finish(emptyResult);
+          }
+        });
+      });
+    } finally {
+      unlink0();
+      unlinkHedge();
     }
   }
 
-  if (stationIdx) {
+  // 无 cityId 或非同源浏览器环境时，若持有 WAQI stationIdx 直接走 Edge 代理 + 直连竞速
+  if (hedgeWaqiIdx) {
     const cityMeta = options?.cityId ? findCity(options.cityId) : undefined;
     const cityOffsetMin = getCityUtcOffsetMinutes(
       Date.now(),
@@ -87,13 +237,12 @@ export async function fetch24HourHourlyTrend(
     );
     const racers: Promise<HourlyTrendResult>[] = [];
 
-    // 通道 1：同源 Cloudflare Worker 边缘缓存专线网关 (10分钟缓存)
     if (typeof window !== 'undefined' && window.location.origin) {
       racers.push(
         (async () => {
-          const edgeRes = await fetch(`${window.location.origin}/api/waqi-hourly?idx=${stationIdx}`, {
+          const edgeRes = await fetch(`${window.location.origin}/api/waqi-hourly?idx=${hedgeWaqiIdx}`, {
             cache: 'no-store',
-            signal: createTimeoutSignal(4500),
+            signal: createTimeoutSignal(6000, options?.signal),
           });
           if (!edgeRes.ok) throw new Error(`Edge HTTP ${edgeRes.status}`);
           const waqiJson = await edgeRes.json();
@@ -112,10 +261,11 @@ export async function fetch24HourHourlyTrend(
       );
     }
 
-    // 通道 2：前端直连 WAQI 官方底层双步鉴权与差分解码协议
     racers.push(
       (async () => {
-        const directPoints = await fetchWaqiHourlyDirect(stationIdx, standard, cityOffsetMin);
+        const directPoints = await fetchWaqiHourlyDirect(hedgeWaqiIdx, standard, cityOffsetMin, {
+          signal: options?.signal,
+        });
         if (!directPoints || directPoints.length < 3) {
           throw new Error('Insufficient direct points');
         }
@@ -136,11 +286,7 @@ export async function fetch24HourHourlyTrend(
     }
   }
 
-  return {
-    points: [],
-    isReal: false,
-    source: '该站点暂无逐小时实测发布',
-  };
+  return emptyResult;
 }
 
 /**

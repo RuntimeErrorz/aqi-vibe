@@ -5,6 +5,7 @@ import type {
   DataProvenance,
   FreshnessMeta,
 } from '../types';
+import type { HourlyTrendResult } from './realtime-trend';
 import {
   parseWaqiStationResponse,
   preferOfficialStations,
@@ -39,6 +40,12 @@ export interface EdgeCityRealtimeResult {
   updatedAt: string;
   provenance?: DataProvenance;
   freshness?: FreshnessMeta;
+  /** 活跃 WAQI 官方站 UID（0 跳小时流与前端错峰兜底，和风/OpenAQ 主源城也会透传） */
+  waqiStationIdx?: number;
+  /** 热城 KV 预热的过去 72 小时真实逐小时实测轨迹（按物理浓度存储，前端本地即时切国标/美标） */
+  hourlyTrend?: HourlyTrendResult;
+  /** 预热小时流抓取时间戳，用于 50 分钟复用与 90 分钟过期剔除 */
+  hourlyTrendUpdatedAtMs?: number;
 }
 
 /**

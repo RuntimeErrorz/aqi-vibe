@@ -1,3 +1,4 @@
+import type { HourlyTrendResult } from './realtime-trend';
 import {
   AirQualityRecord,
   PollutantValues,
@@ -172,6 +173,9 @@ export interface EdgeCityRealtimePayload {
   updatedAt: string;
   provenance?: DataProvenance;
   freshness?: FreshnessMeta;
+  waqiStationIdx?: number;
+  hourlyTrend?: HourlyTrendResult;
+  hourlyTrendUpdatedAtMs?: number;
 }
 
 interface StationDetailEntry {

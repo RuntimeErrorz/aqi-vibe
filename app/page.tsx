@@ -10,6 +10,7 @@ import {
   findCity,
   getHotCities,
 } from '@/lib/constants/cities';
+import { isPrewarmedHotCity } from '@/lib/constants/hot-cities';
 import {
   fetchWAQICityData,
   fetchWAQIStationByUid,
@@ -23,6 +24,7 @@ import {
 import { aggregateCompositeRecord } from '@/lib/services/composite-aggregator';
 import {
   fetch24HourHourlyTrend,
+  fetchWaqiHourlyFallback,
   fetch5DayForecast,
   HourlyTrendResult,
 } from '@/lib/services/realtime-trend';
@@ -121,6 +123,7 @@ function DashboardPageContent() {
   const standardRef = useRef(standard);
   const lastLoadedAtRef = useRef<number>(0);
   const enrichAbortRef = useRef<AbortController | null>(null);
+  const cityWaqiIdxRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     selectedStationModeRef.current = selectedStationMode;
@@ -317,6 +320,7 @@ function DashboardPageContent() {
             cityId: targetCity.id,
             providerId: stationProviderId,
             stationRawId: (found as any)?.stationId?.split(':')[1],
+            signal: enrichAbortRef.current?.signal,
           }
         );
         if (requestIdRef.current !== activeReqId) return;
@@ -328,13 +332,18 @@ function DashboardPageContent() {
               ...baseTrendResult,
               source: `${cleanName || '该子站'}无独立小时流 · 展示${baseTrendResult.source}`,
             };
-          } else if (targetRecord.stationIdx) {
+          } else {
+            const fallbackWaqiIdx = targetRecord.stationIdx ?? cityWaqiIdxRef.current;
             const fallbackTrend = await fetch24HourHourlyTrend(
               targetCity.latitude,
               targetCity.longitude,
               standardRef.current,
-              targetRecord.stationIdx,
-              { cityId: targetCity.id, providerId: targetRecord.provenance?.providerId }
+              undefined,
+              {
+                cityId: targetCity.id,
+                waqiStationIdx: fallbackWaqiIdx,
+                signal: enrichAbortRef.current?.signal,
+              }
             );
             if (requestIdRef.current !== activeReqId) return;
             if (fallbackTrend.points.length > 0) {
@@ -387,6 +396,20 @@ function DashboardPageContent() {
       let enriched: WaqiBoundStation[];
       let targetMode: string;
       let earlyTrendPromise: Promise<HourlyTrendResult> | null = null;
+      let prewarmedTrend: HourlyTrendResult | null = null;
+      let resolvedCityWaqiIdx: number | undefined;
+
+      // 非 40 热城且非指定单站时，/api/hourly-trend 与 /api/city-realtime 在 t=0 并行起跑，省去一整个串行 RTT
+      // （40 座热城已由 Cron #2 在 /api/city-realtime 中随 KV 一并下发预热小时轨迹，无需多发第二个请求）
+      const shouldParallelHourly =
+        (preferredMode === 'composite' || preferredMode === 'default') &&
+        !isPrewarmedHotCity(city.id);
+      const parallelColdTrendPromise = shouldParallelHourly
+        ? fetch24HourHourlyTrend(city.latitude, city.longitude, standardRef.current, undefined, {
+            cityId: city.id,
+            signal: enrichController.signal,
+          }).catch((): HourlyTrendResult => ({ points: [], isReal: false, source: '暂无官方小时流' }))
+        : null;
 
       const edgePayload = await fetchEdgeCityRealtime(city.id, enrichController.signal);
       if (requestIdRef.current !== reqId || enrichController.signal.aborted) return;
@@ -394,6 +417,11 @@ function DashboardPageContent() {
       if (edgePayload?.baseRecord) {
         data = edgePayload.baseRecord;
         enriched = edgePayload.stations || [];
+        resolvedCityWaqiIdx = data.stationIdx ?? edgePayload.waqiStationIdx;
+        cityWaqiIdxRef.current = resolvedCityWaqiIdx;
+        if (edgePayload.hourlyTrend?.isReal && edgePayload.hourlyTrend.points.length >= 3) {
+          prewarmedTrend = edgePayload.hourlyTrend;
+        }
         targetMode =
           preferredMode !== 'composite' &&
           preferredMode !== 'default' &&
@@ -402,6 +430,24 @@ function DashboardPageContent() {
             : 'composite';
         setSelectedStationMode(targetMode);
         selectedStationModeRef.current = targetMode;
+
+        if (!prewarmedTrend && parallelColdTrendPromise && (targetMode === 'composite' || targetMode === 'default')) {
+          const fallbackIdx = resolvedCityWaqiIdx;
+          earlyTrendPromise = parallelColdTrendPromise.then(async (res) => {
+            if (res.isReal && res.points.length >= 3) return res;
+            if (fallbackIdx && !enrichController.signal.aborted) {
+              const direct = await fetchWaqiHourlyFallback(
+                city.latitude,
+                city.longitude,
+                fallbackIdx,
+                standardRef.current,
+                { cityId: city.id, signal: enrichController.signal }
+              );
+              if (direct) return direct;
+            }
+            return res;
+          });
+        }
       } else {
         // Wave 1: 仅请求一次官方测站列表（内置同城并发去重，不再重复拉取 map/bounds）
         const stations = await fetchWAQICityStations(city).catch(() => [] as WaqiBoundStation[]);
@@ -418,6 +464,8 @@ function DashboardPageContent() {
         selectedStationModeRef.current = targetMode;
 
         const centerStation = stations.length > 0 && stations[0].uid ? stations[0] : null;
+        resolvedCityWaqiIdx = centerStation?.uid;
+        cityWaqiIdxRef.current = resolvedCityWaqiIdx;
 
         // Wave 2: 市中心基准站详情 + 其余微站完整分项/气象 (5-Token 10并发) + 24小时趋势 全部同时起跑
         const baseRecordPromise = centerStation
@@ -439,7 +487,12 @@ function DashboardPageContent() {
                 city.latitude,
                 city.longitude,
                 standardRef.current,
-                centerStation.uid
+                undefined,
+                {
+                  cityId: city.id,
+                  waqiStationIdx: centerStation.uid,
+                  signal: enrichController.signal,
+                }
               ).catch((): HourlyTrendResult => ({ points: [], isReal: false, source: '暂无官方小时流' }))
             : null;
 
@@ -447,6 +500,8 @@ function DashboardPageContent() {
         if (requestIdRef.current !== reqId || enrichController.signal.aborted) return;
 
         data = fetchedData;
+        resolvedCityWaqiIdx = data.stationIdx ?? resolvedCityWaqiIdx;
+        cityWaqiIdxRef.current = resolvedCityWaqiIdx;
         enriched = centerStation
           ? [
               {
@@ -544,24 +599,34 @@ function DashboardPageContent() {
       lastLoadedAtRef.current = Date.now();
       setLoading(false);
 
-      // 挂载已并行起跑的 24 小时逐小时走势结果（通常与主卡片同时到达）
+      // 挂载 24~72 小时逐小时走势结果：40 热城命中 KV 预热直接同帧秒出，其余城市挂载并行/错峰对冲任务
       if (targetMode === 'composite' || targetMode === 'default') {
-        const trendTask =
-          earlyTrendPromise ||
-          fetch24HourHourlyTrend(
-            city.latitude,
-            city.longitude,
-            standardRef.current,
-            data.stationIdx,
-            { cityId: city.id, providerId: data.provenance?.providerId }
-          ).catch((): HourlyTrendResult => ({ points: [], isReal: false, source: '暂无官方小时流' }));
-
-        trendTask.then((trend) => {
-          if (requestIdRef.current !== reqId) return;
-          setBaseTrendResult(trend);
-          setTrendResult(trend);
+        if (prewarmedTrend) {
+          setBaseTrendResult(prewarmedTrend);
+          setTrendResult(prewarmedTrend);
           setTrendLoading(false);
-        });
+        } else {
+          const trendTask =
+            earlyTrendPromise ||
+            fetch24HourHourlyTrend(
+              city.latitude,
+              city.longitude,
+              standardRef.current,
+              undefined,
+              {
+                cityId: city.id,
+                waqiStationIdx: resolvedCityWaqiIdx,
+                signal: enrichController.signal,
+              }
+            ).catch((): HourlyTrendResult => ({ points: [], isReal: false, source: '暂无官方小时流' }));
+
+          trendTask.then((trend) => {
+            if (requestIdRef.current !== reqId) return;
+            setBaseTrendResult(trend);
+            setTrendResult(trend);
+            setTrendLoading(false);
+          });
+        }
       } else {
         setTrendLoading(false);
       }
@@ -651,43 +716,7 @@ function DashboardPageContent() {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [mounted]);
 
-  // 仅当国标/美标切换时重拉 24~72h 逐小时曲线（onlyPm25 与主卡片评分由本地基于物理浓度即时重算，无需发请求）
-  useEffect(() => {
-    if (!baseCityRecord) return;
-    if (baseCityRecord.stationIdx || baseCityRecord.provenance?.providerId) {
-      const activeReqId = requestIdRef.current;
-      const isSingleStation = selectedStationMode !== 'composite' && selectedStationMode !== 'default';
-      const foundStation = isSingleStation
-        ? cityStations.find((s) => String(s.uid) === selectedStationMode)
-        : undefined;
-      const stationRawId = (foundStation as { stationId?: string } | undefined)?.stationId?.split(':')[1];
-      const stationProviderId =
-        ((foundStation as { providerId?: ProviderId } | undefined)?.providerId) ||
-        baseCityRecord.provenance?.providerId;
-
-      fetch24HourHourlyTrend(
-        selectedCity.latitude,
-        selectedCity.longitude,
-        standard,
-        isSingleStation
-          ? Number(selectedStationMode) || baseCityRecord.stationIdx
-          : baseCityRecord.stationIdx,
-        {
-          cityId: selectedCity.id,
-          providerId: stationProviderId,
-          stationRawId,
-        }
-      ).then((t) => {
-        if (requestIdRef.current !== activeReqId) return;
-        if (t.points.length > 0) {
-          setTrendResult(t);
-          if (!isSingleStation) {
-            setBaseTrendResult(t);
-          }
-        }
-      });
-    }
-  }, [standard]);
+  // 国标/美标切换时，主卡片、污染物卡片与 24~72h 逐小时走势图均在前端基于客观物理浓度 0ms 本地即时重算，零网络重拉。
 
   const evaluation = useMemo(() => {
     if (!record) return null;

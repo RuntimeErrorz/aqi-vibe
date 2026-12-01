@@ -77,7 +77,7 @@ async function resolveWaqiStationIdxForCity(
   }
 
   if (tokens.length === 0) return null;
-  const timeoutMs = ctx.timeoutMs ?? 4500;
+  const timeoutMs = Math.min(ctx.timeoutMs ?? 3500, 3500);
 
   // 1. Fast 1-request resolution via registered WAQI slug
   const slug = city.waqiSlug || city.nameEn.toLowerCase();
@@ -146,28 +146,25 @@ async function fetchWaqiHourlyWithFetch(
   ctx: ProviderRuntimeContext,
   cityUtcOffsetMinutes?: number
 ) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (ctx.signal?.aborted) return null;
-    try {
-      const raw = await fetchWaqiHourlyRawText(stationIdx, {
-        fetchImpl: ctx.fetchImpl,
-        nowMs: ctx.nowMs + attempt,
-        tokenTimeoutMs: 7500,
-        feedTimeoutMs: 8500,
-        signal: ctx.signal,
-      });
-      if (!raw.ok) continue;
-      const feedJson = JSON.parse(raw.text) as any;
-      const obs = feedJson?.rxs?.obs?.[0]?.msg?.obs;
-      if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) continue;
+  if (ctx.signal?.aborted) return null;
+  try {
+    const raw = await fetchWaqiHourlyRawText(stationIdx, {
+      fetchImpl: ctx.fetchImpl,
+      nowMs: ctx.nowMs,
+      tokenTimeoutMs: 3500,
+      feedTimeoutMs: 4500,
+      signal: ctx.signal,
+    });
+    if (!raw.ok) return null;
+    const feedJson = JSON.parse(raw.text) as any;
+    const obs = feedJson?.rxs?.obs?.[0]?.msg?.obs;
+    if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) return null;
 
-      const pts = build24HourPointsFromWaqiObs(obs, standard, cityUtcOffsetMinutes);
-      if (pts.length >= 3) return pts;
-    } catch {
-      // Retry once on transient TLS / timeout hiccup
-    }
+    const pts = build24HourPointsFromWaqiObs(obs, standard, cityUtcOffsetMinutes);
+    return pts.length >= 3 ? pts : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 function parseWaqiForecast(daily: any): ForecastData | undefined {
@@ -459,20 +456,6 @@ export const waqiProvider: AirQualityProvider = {
 
   hourlyTrend: {
     async fetchHourlyTrend(query, ctx) {
-      let uid = query.stationRawId ? parseInt(query.stationRawId, 10) : NaN;
-      let usedCachedCityIdx = false;
-      if (!Number.isFinite(uid) || uid <= 0) {
-        const hadCached = Boolean(cityWaqiIdxCache.get(query.city.id));
-        const resolved = await resolveWaqiStationIdxForCity(
-          query.city,
-          ctx.env.waqiTokens || [],
-          ctx
-        );
-        if (!resolved) return null;
-        uid = resolved;
-        usedCachedCityIdx = hadCached;
-      }
-
       const cityUtcOffsetMinutes = getCityUtcOffsetMinutes(
         ctx.nowMs,
         query.city.country,
@@ -480,41 +463,50 @@ export const waqiProvider: AirQualityProvider = {
         query.city.latitude
       );
 
-      const racers: Promise<ReturnType<typeof build24HourPointsFromWaqiObs>>[] = [];
+      const fetchPointsForUid = async (targetUid: number) => {
+        const racers: Promise<ReturnType<typeof build24HourPointsFromWaqiObs>>[] = [];
 
-      if (ctx.origin && !ctx.isServer) {
+        if (ctx.origin && !ctx.isServer) {
+          racers.push(
+            (async () => {
+              const res = await ctx.fetchImpl(`${ctx.origin}/api/waqi-hourly?idx=${targetUid}`, {
+                cache: 'no-store',
+                signal: createTimeoutSignal(4500, ctx.signal),
+              });
+              if (!res.ok) throw new Error(`Edge HTTP ${res.status}`);
+              const waqiJson = (await res.json()) as any;
+              const obs = waqiJson?.rxs?.obs?.[0]?.msg?.obs;
+              if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) {
+                throw new Error('Empty edge obs');
+              }
+              const pts = build24HourPointsFromWaqiObs(obs, query.standard, cityUtcOffsetMinutes);
+              if (pts.length < 3) throw new Error('Insufficient edge points');
+              return pts;
+            })()
+          );
+        }
+
         racers.push(
           (async () => {
-            const res = await ctx.fetchImpl(`${ctx.origin}/api/waqi-hourly?idx=${uid}`, {
-              cache: 'no-store',
-              signal: createTimeoutSignal(4500, ctx.signal),
-            });
-            if (!res.ok) throw new Error(`Edge HTTP ${res.status}`);
-            const waqiJson = (await res.json()) as any;
-            const obs = waqiJson?.rxs?.obs?.[0]?.msg?.obs;
-            if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) {
-              throw new Error('Empty edge obs');
-            }
-            const pts = build24HourPointsFromWaqiObs(obs, query.standard, cityUtcOffsetMinutes);
-            if (pts.length < 3) throw new Error('Insufficient edge points');
+            const pts =
+              ctx.fetchImpl === fetch && !ctx.isServer
+                ? await fetchWaqiHourlyDirect(targetUid, query.standard, cityUtcOffsetMinutes, {
+                    signal: ctx.signal,
+                  })
+                : await fetchWaqiHourlyWithFetch(targetUid, query.standard, ctx, cityUtcOffsetMinutes);
+            if (!pts || pts.length < 3) throw new Error('Insufficient direct points');
             return pts;
           })()
         );
-      }
 
-      racers.push(
-        (async () => {
-          const pts =
-            ctx.fetchImpl === fetch && !ctx.isServer
-              ? await fetchWaqiHourlyDirect(uid, query.standard, cityUtcOffsetMinutes)
-              : await fetchWaqiHourlyWithFetch(uid, query.standard, ctx, cityUtcOffsetMinutes);
-          if (!pts || pts.length < 3) throw new Error('Insufficient direct points');
-          return pts;
-        })()
-      );
+        try {
+          return await Promise.any(racers);
+        } catch {
+          return null;
+        }
+      };
 
-      try {
-        const points = await Promise.any(racers);
+      const buildResult = (points: ReturnType<typeof build24HourPointsFromWaqiObs>) => {
         const cityTz = formatLocalTimeForCityWithTz(
           ctx.nowMs,
           query.city.country,
@@ -524,18 +516,54 @@ export const waqiProvider: AirQualityProvider = {
         return {
           points,
           isReal: true,
-          providerId: 'waqi',
+          providerId: 'waqi' as const,
           providerName: 'WAQI',
           timezoneOffset: cityTz,
           source: 'WAQI 官方测站 72h 逐小时实测',
         };
-      } catch {
-        // 若缓存的 station idx 已无法拉出小时流，主动失效缓存，下次自动重新探测新鲜活跃站
-        if (usedCachedCityIdx) {
-          cityWaqiIdxCache.delete(query.city.id);
-        }
-        return null;
+      };
+
+      // 1. Explicit single-station drilldown: strictly honor requested stationRawId without substitution
+      const explicitUid = query.stationRawId ? parseInt(query.stationRawId, 10) : NaN;
+      if (Number.isFinite(explicitUid) && explicitUid !== 0) {
+        const points = await fetchPointsForUid(explicitUid);
+        return points ? buildResult(points) : null;
       }
+
+      // 2. City-level 0-hop fast path using hinted WAQI idx (e.g. from KV ranking:draft)
+      const hintUid =
+        typeof query.waqiStationIdxHint === 'number' &&
+        Number.isFinite(query.waqiStationIdxHint) &&
+        query.waqiStationIdxHint !== 0
+          ? query.waqiStationIdxHint
+          : null;
+      if (hintUid !== null) {
+        const hintedPoints = await fetchPointsForUid(hintUid);
+        if (hintedPoints) {
+          setCityWaqiIdxCache(query.city.id, hintUid, ctx.nowMs);
+          return buildResult(hintedPoints);
+        }
+      }
+
+      // 3. Fallback: resolve active city WAQI station idx via 24h cache -> slug -> bounds
+      const hadCached = Boolean(cityWaqiIdxCache.get(query.city.id));
+      const resolvedUid = await resolveWaqiStationIdxForCity(
+        query.city,
+        ctx.env.waqiTokens || [],
+        ctx
+      );
+      if (!resolvedUid || resolvedUid === hintUid) return null;
+
+      const points = await fetchPointsForUid(resolvedUid);
+      if (points) {
+        return buildResult(points);
+      }
+
+      // 若缓存的 station idx 已无法拉出小时流，主动失效缓存，下次自动重新探测新鲜活跃站
+      if (hadCached) {
+        cityWaqiIdxCache.delete(query.city.id);
+      }
+      return null;
     },
   },
 

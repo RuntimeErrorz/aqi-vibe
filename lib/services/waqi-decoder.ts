@@ -212,10 +212,13 @@ export async function fetchWaqiHourlyRawText(
     feedTimeoutMs?: number;
     signal?: AbortSignal;
   }
-): Promise<{ ok: true; text: string } | { ok: false; status: number; error: string }> {
+): Promise<
+  | { ok: true; text: string; subrequestsUsed: number }
+  | { ok: false; status: number; error: string; subrequestsUsed: number }
+> {
   const idxStr = String(stationIdx).trim();
   if (!/^-?\d+$/.test(idxStr)) {
-    return { ok: false, status: 400, error: 'Invalid station idx' };
+    return { ok: false, status: 400, error: 'Invalid station idx', subrequestsUsed: 0 };
   }
   const doFetch = options?.fetchImpl ?? fetch;
   const nowMs = options?.nowMs ?? Date.now();
@@ -225,16 +228,26 @@ export async function fetchWaqiHourlyRawText(
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: `key=-&uid=${uid}`,
-    signal: createTimeoutSignal(options?.tokenTimeoutMs ?? 5000, options?.signal),
+    signal: createTimeoutSignal(options?.tokenTimeoutMs ?? 4000, options?.signal),
   });
   if (!tokenRes.ok) {
-    return { ok: false, status: 502, error: `Token fetch error: ${tokenRes.status}` };
+    return {
+      ok: false,
+      status: 502,
+      error: `Token fetch error: ${tokenRes.status}`,
+      subrequestsUsed: 1,
+    };
   }
 
   const tokenJson = (await tokenRes.json()) as any;
   const token = tokenJson?.rxs?.obs?.[0]?.msg?.token;
   if (!token) {
-    return { ok: false, status: 502, error: 'Failed to acquire WAQI token' };
+    return {
+      ok: false,
+      status: 502,
+      error: 'Failed to acquire WAQI token',
+      subrequestsUsed: 1,
+    };
   }
 
   const feedUid = 'f' + nowMs;
@@ -242,13 +255,18 @@ export async function fetchWaqiHourlyRawText(
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: `key=-&token=${encodeURIComponent(String(token))}&uid=${feedUid}&rqc=2`,
-    signal: createTimeoutSignal(options?.feedTimeoutMs ?? 6000, options?.signal),
+    signal: createTimeoutSignal(options?.feedTimeoutMs ?? 5000, options?.signal),
   });
   if (!feedRes.ok) {
-    return { ok: false, status: 502, error: `WAQI status ${feedRes.status}` };
+    return {
+      ok: false,
+      status: 502,
+      error: `WAQI status ${feedRes.status}`,
+      subrequestsUsed: 2,
+    };
   }
 
-  return { ok: true, text: await feedRes.text() };
+  return { ok: true, text: await feedRes.text(), subrequestsUsed: 2 };
 }
 
 /**
@@ -257,10 +275,19 @@ export async function fetchWaqiHourlyRawText(
 export async function fetchWaqiHourlyDirect(
   stationIdx: number,
   standard: StandardType,
-  cityUtcOffsetMinutes?: number
+  cityUtcOffsetMinutes?: number,
+  options?: {
+    signal?: AbortSignal;
+    tokenTimeoutMs?: number;
+    feedTimeoutMs?: number;
+  }
 ): Promise<HourlyTrendPoint[] | null> {
   try {
-    const raw = await fetchWaqiHourlyRawText(stationIdx);
+    const raw = await fetchWaqiHourlyRawText(stationIdx, {
+      signal: options?.signal,
+      tokenTimeoutMs: options?.tokenTimeoutMs ?? 4000,
+      feedTimeoutMs: options?.feedTimeoutMs ?? 5000,
+    });
     if (!raw.ok) return null;
     const feedJson = JSON.parse(raw.text);
     const obs = feedJson?.rxs?.obs?.[0]?.msg?.obs;
@@ -269,7 +296,9 @@ export async function fetchWaqiHourlyDirect(
     const points = build24HourPointsFromWaqiObs(obs, standard, cityUtcOffsetMinutes);
     return points.length > 0 ? points : null;
   } catch (err) {
-    console.warn('Failed to fetch/decode WAQI hourly directly:', err);
+    if (!options?.signal?.aborted) {
+      console.warn('Failed to fetch/decode WAQI hourly directly:', err);
+    }
     return null;
   }
 }
