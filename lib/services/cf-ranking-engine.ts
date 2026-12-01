@@ -1,6 +1,7 @@
 import RANKING_BOUNDS_RAW from '../../shared/ranking-bounds.json';
 import { CITIES_REGISTRY } from '../constants/cities';
 import type { CityMeta } from '../types';
+import type { StationCompositeSample } from './composite-aggregator';
 import { convertIAQIToConcentration, evaluateAQI, calculatePM25AQI } from '../aqi-calculator';
 import type { RankedCityItem, RankingApiResponse } from './realtime-ranking';
 import { iso1A2Code } from '@rapideditor/country-coder';
@@ -227,6 +228,51 @@ export function extractBestWaqiStationIdxFromDraft(
   }
 
   return bestOfficial?.uid ?? bestAny?.uid;
+}
+
+/**
+ * 从 ranking:draft 零外网请求提取指定城市的活跃 WAQI 官方监测站列表（按距市中心由近到远排序）。
+ * 显式标记 `providerId: 'waqi'` 与 `stationId: 'waqi:<uid>'`，确保：
+ * 1. 和风 1×1km 融合城市（如上海/北京/成都）在辅助 WAQI bounds 超时或复用旧快照时，下拉框始终完整呈现本地国控微站；
+ * 2. 严格不混入和风主卡片的均值计算（composite-aggregator 按 providerId 隔离），且不填充反算 pm25 严守 §9。
+ */
+export function extractStationsFromRankingDraft(
+  draftCities: RankingDraftState['cities'] | undefined,
+  city: CityMeta,
+  nowMs = Date.now()
+): StationCompositeSample[] {
+  const stationMap = draftCities?.[city.id];
+  if (!stationMap) return [];
+
+  const all: Array<{ dist: number; st: StationCompositeSample }> = [];
+  for (const [uidStr, entry] of Object.entries(stationMap)) {
+    const uid = Number(uidStr);
+    if (!Number.isFinite(uid) || uid === 0) continue;
+    if (!entry || nowMs - entry.t > STATION_TTL_MS) continue;
+    if (entry.ot && nowMs - entry.ot > MAX_STATION_OBS_AGE_MS) continue;
+    if (!Number.isFinite(entry.a) || entry.a <= 0 || entry.a > 500) continue;
+    all.push({
+      dist: entry.d,
+      st: {
+        uid,
+        providerId: 'waqi',
+        stationId: `waqi:${uid}`,
+        lat: entry.la ?? city.latitude,
+        lon: entry.lo ?? city.longitude,
+        aqi: String(entry.a),
+        station: {
+          name: entry.n || city.nameZh,
+          time: new Date(entry.ot ?? entry.t).toISOString(),
+        },
+      },
+    });
+  }
+
+  if (all.length === 0) return [];
+  all.sort((a, b) => a.dist - b.dist);
+  const official = all.filter((item) => item.st.uid > 0);
+  const chosen = official.length > 0 ? official : all;
+  return chosen.map((item) => item.st);
 }
 
 interface StationCandidate {

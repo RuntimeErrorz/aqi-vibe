@@ -6,7 +6,6 @@ import { calculateCNIAQI, evaluateAQI } from '../aqi-calculator';
 import {
   aggregateCompositeRecord,
   extractStationMetricsFromIaqi,
-  preferOfficialStations,
   StationCompositeSample,
 } from './composite-aggregator';
 import {
@@ -14,8 +13,8 @@ import {
   KVNamespaceLike,
   RANKING_DRAFT_KEY,
   RankingDraftState,
-  STATION_TTL_MS,
   extractBestWaqiStationIdxFromDraft,
+  extractStationsFromRankingDraft,
 } from './cf-ranking-engine';
 import {
   EdgeCityRealtimeResult,
@@ -380,31 +379,7 @@ export async function runHotCitiesCronPack(
     if (!city) continue;
 
     // 优先从 ranking:draft 提取该城活跃官方站（按距市中心由近到远排序）
-    const draftMap = draftCities[city.id];
-    let stations: StationCompositeSample[] = [];
-    if (draftMap) {
-      const fromDraft: Array<{ st: StationCompositeSample; dist: number }> = [];
-      for (const [uidStr, entry] of Object.entries(draftMap)) {
-        const uid = Number(uidStr);
-        if (!Number.isFinite(uid) || uid === 0) continue;
-        if (!entry || nowMs - entry.t > STATION_TTL_MS) continue;
-        fromDraft.push({
-          dist: entry.d,
-          st: {
-            uid,
-            lat: entry.la ?? city.latitude,
-            lon: entry.lo ?? city.longitude,
-            aqi: String(entry.a),
-            station: {
-              name: entry.n || city.nameZh,
-              time: new Date(entry.ot ?? entry.t).toISOString(),
-            },
-          },
-        });
-      }
-      fromDraft.sort((a, b) => a.dist - b.dist);
-      stations = preferOfficialStations(fromDraft.map((item) => item.st));
-    }
+    let stations: StationCompositeSample[] = extractStationsFromRankingDraft(draftCities, city, nowMs);
 
     // 若该城位于排行 Batch 7（如伦敦/柏林/莫斯科）或冷启动草稿尚空，花 1 次 bounds 子请求补齐官方站列表
     if (stations.length === 0 && subrequestsUsed < MAX_SUBREQUESTS_PER_PACK) {
@@ -604,6 +579,16 @@ export async function runHotCitiesCronPack(
   for (const [cid, cityRes] of Object.entries(citiesMap)) {
     const cityMeta = findCity(cid);
     const prevCity = prevPackCities[cid];
+
+    // 若和风/OpenAQ 主源热城（含 50m 复用快照）未携带子站列表，直接从 ranking:draft 零外网请求补齐本地官方 WAQI 国控站
+    if (cityMeta && (!cityRes.stations || cityRes.stations.length === 0)) {
+      const draftStations = extractStationsFromRankingDraft(draftCities, cityMeta, nowMs);
+      if (draftStations.length > 0) {
+        cityRes.stations = draftStations;
+        cityRes.totalOfficialStations = draftStations.length;
+      }
+    }
+
     const waqiIdx =
       cityRes.baseRecord?.stationIdx ||
       extractBestWaqiStationIdxFromDraft(draftCities, cid, nowMs) ||

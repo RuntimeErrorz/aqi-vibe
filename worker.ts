@@ -4,6 +4,7 @@ import {
   RANKING_LATEST_KEY,
   RankingDraftState,
   extractBestWaqiStationIdxFromDraft,
+  extractStationsFromRankingDraft,
   getBatchIndexFromDate,
   parseWaqiTokens,
   runRankingCronBatch,
@@ -56,38 +57,54 @@ const CORS_BASE_HEADERS = {
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
 } as const;
 
-// 按 KVNamespace 实例隔离的 5 分钟 Isolate 内存索引（cityId -> 最近活跃 WAQI 官方站 UID），
-// 0 外网请求为冷城 /api/city-realtime 与 /api/hourly-trend 跳过 slug/bounds 寻站，WeakMap 避免测试间串扰。
-const draftWaqiIdxCache = new WeakMap<
+// 按 KVNamespace 实例隔离的 5 分钟 Isolate 内存索引（ranking:draft 城市站桶 + 最近活跃 WAQI 官方站 UID），
+// 0 外网请求为和风/OpenAQ 城市补齐本地国控站下拉列表与 0 跳小时流寻站，WeakMap 避免测试间串扰。
+const draftCacheByKv = new WeakMap<
   KVNamespaceLike,
-  { map: Map<string, number>; expiresAtMs: number }
+  {
+    draftCities: RankingDraftState['cities'];
+    idxMap: Map<string, number>;
+    expiresAtMs: number;
+  }
 >();
+
+async function loadRankingDraftCached(
+  kv: KVNamespaceLike | undefined,
+  nowMs = Date.now()
+): Promise<{ draftCities: RankingDraftState['cities']; idxMap: Map<string, number> } | null> {
+  if (!kv) return null;
+  const cached = draftCacheByKv.get(kv);
+  if (cached && cached.expiresAtMs > nowMs) {
+    return { draftCities: cached.draftCities, idxMap: cached.idxMap };
+  }
+  try {
+    const raw = await kv.get(RANKING_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as RankingDraftState;
+    if (!parsed?.cities) return null;
+    const idxMap = new Map<string, number>();
+    for (const cid of Object.keys(parsed.cities)) {
+      const idx = extractBestWaqiStationIdxFromDraft(parsed.cities, cid, nowMs);
+      if (idx) idxMap.set(cid, idx);
+    }
+    draftCacheByKv.set(kv, {
+      draftCities: parsed.cities,
+      idxMap,
+      expiresAtMs: nowMs + 5 * 60 * 1000,
+    });
+    return { draftCities: parsed.cities, idxMap };
+  } catch {
+    return null;
+  }
+}
 
 async function lookupWaqiIdxFromRankingDraft(
   kv: KVNamespaceLike | undefined,
   cityId: string,
   nowMs = Date.now()
 ): Promise<number | undefined> {
-  if (!kv) return undefined;
-  const cached = draftWaqiIdxCache.get(kv);
-  if (cached && cached.expiresAtMs > nowMs) {
-    return cached.map.get(cityId);
-  }
-  try {
-    const raw = await kv.get(RANKING_DRAFT_KEY);
-    if (!raw) return undefined;
-    const parsed = JSON.parse(raw) as RankingDraftState;
-    if (!parsed?.cities) return undefined;
-    const map = new Map<string, number>();
-    for (const cid of Object.keys(parsed.cities)) {
-      const idx = extractBestWaqiStationIdxFromDraft(parsed.cities, cid, nowMs);
-      if (idx) map.set(cid, idx);
-    }
-    draftWaqiIdxCache.set(kv, { map, expiresAtMs: nowMs + 5 * 60 * 1000 });
-    return map.get(cityId);
-  } catch {
-    return undefined;
-  }
+  const entry = await loadRankingDraftCached(kv, nowMs);
+  return entry?.idxMap.get(cityId);
 }
 
 function getEdgeDefaultCache(): Cache | null {
@@ -267,13 +284,33 @@ export default {
             };
           }
 
-          // 无论主实况是否为 WAQI，均尽量附带活跃 WAQI 官方站 idx，供前端错峰兜底与 0 跳小时流复用
-          if (!payload.waqiStationIdx) {
+          // 无论主实况是否为 WAQI，均尽量附带活跃 WAQI 官方站 idx 与本地国控微站下拉列表（0 外网请求复用 ranking:draft）
+          const needsStationsBackfill = !payload.stations || payload.stations.length === 0;
+          const needsWaqiIdx = !payload.waqiStationIdx;
+          if (needsStationsBackfill || needsWaqiIdx) {
+            const draftEntry = env.RANKING_KV ? await loadRankingDraftCached(env.RANKING_KV) : null;
+            const patchedStations =
+              needsStationsBackfill && draftEntry
+                ? extractStationsFromRankingDraft(draftEntry.draftCities, canonicalCity)
+                : payload.stations;
             const resolvedWaqiIdx =
+              payload.waqiStationIdx ||
               payload.baseRecord?.stationIdx ||
-              (await lookupWaqiIdxFromRankingDraft(env.RANKING_KV, canonicalCity.id));
-            if (resolvedWaqiIdx) {
-              payload = { ...payload, waqiStationIdx: resolvedWaqiIdx };
+              draftEntry?.idxMap.get(canonicalCity.id);
+            if (
+              (patchedStations && patchedStations.length > (payload.stations?.length || 0)) ||
+              (resolvedWaqiIdx && resolvedWaqiIdx !== payload.waqiStationIdx)
+            ) {
+              payload = {
+                ...payload,
+                ...(patchedStations && patchedStations.length > (payload.stations?.length || 0)
+                  ? {
+                      stations: patchedStations,
+                      totalOfficialStations: patchedStations.length,
+                    }
+                  : {}),
+                ...(resolvedWaqiIdx ? { waqiStationIdx: resolvedWaqiIdx } : {}),
+              };
             }
           }
 
