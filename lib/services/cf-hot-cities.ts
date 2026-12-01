@@ -29,6 +29,7 @@ import {
 import {
   createTimeoutSignal,
   defaultProviderRegistry,
+  fetch5DayForecastMultiSource,
   fetchCityRealtimeMultiSource,
   formatLocalTimeForCityWithTz,
   getCityUtcOffsetMinutes,
@@ -50,8 +51,20 @@ export const HOT_PACK_START_MINUTE = 9;
 export const MAX_SUBREQUESTS_PER_PACK = 44; // 44 fetch + 2 KV ops = 46 < 50 免费版硬上限
 export const MAX_STATIONS_PER_HOT_CITY = 24;
 export const HOT_CACHE_MAX_AGE_MS = 90 * 60 * 1000; // 超过 90 分钟未刷新视为过期回源
+export const FORECAST_REUSE_WINDOW_MS = 3 * 60 * 60 * 1000; // 未来 5 天预报 3 小时复用一次
+export const FORECAST_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000; // 超过 6 小时或跨日失效视为过期
 const EDGE_CONCURRENCY = 6;
 const FETCH_TIMEOUT_MS = 4500;
+
+function filterValidForecastDays(
+  list: Array<{ day: string; min: number; max: number; avg: number }> | undefined,
+  cityTodayStr: string
+) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((f) => f && f.day >= cityTodayStr && typeof f.avg === 'number' && Number.isFinite(f.avg) && f.avg > 0)
+    .slice(0, 5);
+}
 
 const HOT_CITY_TO_PACK = new Map<string, number>();
 HOT_CITY_PACKS.forEach((pack, packIdx) => {
@@ -160,14 +173,40 @@ export async function readHotCityFromKV(
         (!cityResult.hourlyTrendUpdatedAtMs ||
           nowMs - cityResult.hourlyTrendUpdatedAtMs <= HOT_CACHE_MAX_AGE_MS)
     );
-    const { hourlyTrend: _oldTrend, hourlyTrendUpdatedAtMs: _oldTrendMs, ...restCityResult } =
-      cityResult;
+    const cityTodayStr = formatLocalTimeForCityWithTz(
+      nowMs,
+      match.city.country,
+      match.city.longitude,
+      match.city.latitude
+    ).localTime.slice(0, 10);
+    const validForecastList = filterValidForecastDays(cityResult.forecast5Day?.list, cityTodayStr);
+    const hasFreshForecast = Boolean(
+      validForecastList.length >= 3 &&
+        (!cityResult.forecast5DayUpdatedAtMs ||
+          nowMs - cityResult.forecast5DayUpdatedAtMs <= FORECAST_CACHE_MAX_AGE_MS)
+    );
+    const {
+      hourlyTrend: _oldTrend,
+      hourlyTrendUpdatedAtMs: _oldTrendMs,
+      forecast5Day: _oldForecast,
+      forecast5DayUpdatedAtMs: _oldForecastMs,
+      ...restCityResult
+    } = cityResult;
     return {
       ...restCityResult,
       ...(hasFreshHourly
         ? {
             hourlyTrend: cityResult.hourlyTrend,
             hourlyTrendUpdatedAtMs: cityResult.hourlyTrendUpdatedAtMs,
+          }
+        : {}),
+      ...(hasFreshForecast && cityResult.forecast5Day
+        ? {
+            forecast5Day: {
+              list: validForecastList,
+              source: cityResult.forecast5Day.source,
+            },
+            forecast5DayUpdatedAtMs: cityResult.forecast5DayUpdatedAtMs,
           }
         : {}),
       ...(refreshedFreshness ? { freshness: refreshedFreshness } : {}),
@@ -389,7 +428,7 @@ export async function runHotCitiesCronPack(
     cityContexts.push({ city, stations });
   }
 
-  // 2. 为本批需要刷新 72h 逐小时轨迹的城市预留最多 2 次/城子请求预算（每小时刷一次，50 分钟内直接复用，0 额外 KV 写入）
+  // 2. 为本批需要刷新 72h 逐小时轨迹（50m 复用）及非 WAQI 城未来 5 天预报（3h 复用）的城市预留子请求预算（0 额外 KV 写入）
   const HOURLY_REUSE_WINDOW_MS = 50 * 60 * 1000;
   const citiesNeedingHourlyCount = cityIds.filter((cid) => {
     const prev = prevPackCities[cid];
@@ -400,13 +439,30 @@ export async function runHotCitiesCronPack(
       nowMs - prev.hourlyTrendUpdatedAtMs < HOURLY_REUSE_WINDOW_MS
     );
   }).length;
-  const hourlyReserve = Math.min(
-    citiesNeedingHourlyCount * 2,
+  const nonWaqiNeedingForecastCount = Object.keys(multiSourceResults).filter((cid) => {
+    const cityMeta = findCity(cid);
+    const prev = prevPackCities[cid];
+    if (!cityMeta) return false;
+    const todayStr = formatLocalTimeForCityWithTz(
+      nowMs,
+      cityMeta.country,
+      cityMeta.longitude,
+      cityMeta.latitude
+    ).localTime.slice(0, 10);
+    return !(
+      prev?.forecast5Day &&
+      filterValidForecastDays(prev.forecast5Day.list, todayStr).length >= 3 &&
+      prev.forecast5DayUpdatedAtMs &&
+      nowMs - prev.forecast5DayUpdatedAtMs < FORECAST_REUSE_WINDOW_MS
+    );
+  }).length;
+  const auxReserve = Math.min(
+    citiesNeedingHourlyCount * 2 + nonWaqiNeedingForecastCount * 2,
     Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed - cityContexts.length)
   );
 
   // 动态注水分配剩余子请求预算（严格 <= 44 subrequests）
-  const remainingBudget = Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed - hourlyReserve);
+  const remainingBudget = Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed - auxReserve);
   const budgets = allocateStationBudgets(
     cityContexts.map((ctx) => ctx.stations.length),
     remainingBudget,
@@ -642,6 +698,129 @@ export async function runHotCitiesCronPack(
         ) {
           cityRes.hourlyTrend = prevCity.hourlyTrend;
           cityRes.hourlyTrendUpdatedAtMs = prevCity.hourlyTrendUpdatedAtMs;
+        }
+      })
+    );
+  }
+
+  // 6. 同包预热未来 5 天预报（WAQI 城直接零成本复用 baseRecord.forecast；和风/OpenAQ 城 3 小时刷一次，0 额外 KV 写入）
+  interface ForecastPrewarmTask {
+    cityId: string;
+    city: CityMeta;
+    todayStr: string;
+    prevCity?: EdgeCityRealtimeResult;
+  }
+  const forecastTasks: ForecastPrewarmTask[] = [];
+  let reservedForecastSlots = 0;
+
+  for (const [cid, cityRes] of Object.entries(citiesMap)) {
+    const cityMeta = findCity(cid);
+    if (!cityMeta) continue;
+    const prevCity = prevPackCities[cid];
+    const todayStr = formatLocalTimeForCityWithTz(
+      nowMs,
+      cityMeta.country,
+      cityMeta.longitude,
+      cityMeta.latitude
+    ).localTime.slice(0, 10);
+
+    // 6a. 若实况本身已携带有效 WAQI 5 天预报，0 额外请求直接规范化挂载
+    const inlineForecast = filterValidForecastDays(cityRes.baseRecord?.forecast?.pm25, todayStr);
+    if (inlineForecast.length >= 3) {
+      cityRes.forecast5Day = {
+        list: inlineForecast,
+        source: 'WAQI 官方站点扩散模型',
+      };
+      cityRes.forecast5DayUpdatedAtMs = nowMs;
+      continue;
+    }
+
+    // 6b. 3 小时内已有新鲜预热预报且未跨日失效，0 额外请求直接复用
+    const prevValidForecast = filterValidForecastDays(prevCity?.forecast5Day?.list, todayStr);
+    if (
+      prevValidForecast.length >= 3 &&
+      prevCity?.forecast5Day &&
+      prevCity.forecast5DayUpdatedAtMs &&
+      nowMs - prevCity.forecast5DayUpdatedAtMs < FORECAST_REUSE_WINDOW_MS
+    ) {
+      cityRes.forecast5Day = {
+        list: prevValidForecast,
+        source: prevCity.forecast5Day.source,
+      };
+      cityRes.forecast5DayUpdatedAtMs = prevCity.forecast5DayUpdatedAtMs;
+      continue;
+    }
+
+    // 6c. 预算充足时拉取多源 5 天预报（WAQI 扩散模型首选 -> Open-Meteo ECMWF/CAMS -> 和风）
+    if (subrequestsUsed + reservedForecastSlots + 2 <= MAX_SUBREQUESTS_PER_PACK) {
+      reservedForecastSlots += 2;
+      forecastTasks.push({ cityId: cid, city: cityMeta, todayStr, prevCity });
+    } else if (
+      prevValidForecast.length >= 3 &&
+      prevCity?.forecast5Day &&
+      prevCity.forecast5DayUpdatedAtMs &&
+      nowMs - prevCity.forecast5DayUpdatedAtMs < FORECAST_CACHE_MAX_AGE_MS
+    ) {
+      cityRes.forecast5Day = {
+        list: prevValidForecast,
+        source: prevCity.forecast5Day.source,
+      };
+      cityRes.forecast5DayUpdatedAtMs = prevCity.forecast5DayUpdatedAtMs;
+    }
+  }
+
+  if (forecastTasks.length > 0) {
+    await Promise.all(
+      forecastTasks.map(async ({ cityId, city, todayStr, prevCity }) => {
+        const cityRes = citiesMap[cityId];
+        if (!cityRes) return;
+        let fetched = false;
+        const countedFetch: typeof fetch = (input, init) => {
+          if (subrequestsUsed >= MAX_SUBREQUESTS_PER_PACK) {
+            return Promise.reject(new Error('Pack subrequest budget exhausted'));
+          }
+          subrequestsUsed++;
+          return fetchImpl(input, init);
+        };
+        try {
+          const res = await fetch5DayForecastMultiSource(
+            city.latitude,
+            city.longitude,
+            {
+              secrets,
+              fetchImpl: countedFetch,
+              nowMs,
+              isServer: true,
+              timeoutMs: FETCH_TIMEOUT_MS,
+            },
+            city
+          );
+          const valid = filterValidForecastDays(res.list, todayStr);
+          if (valid.length >= 3) {
+            cityRes.forecast5Day = {
+              list: valid,
+              source: res.source || 'WAQI 官方站点扩散模型',
+            };
+            cityRes.forecast5DayUpdatedAtMs = nowMs;
+            fetched = true;
+          }
+        } catch {
+          // 预报瞬时失败不影响实况写入
+        }
+
+        if (!fetched && prevCity?.forecast5Day) {
+          const prevValid = filterValidForecastDays(prevCity.forecast5Day.list, todayStr);
+          if (
+            prevValid.length >= 3 &&
+            prevCity.forecast5DayUpdatedAtMs &&
+            nowMs - prevCity.forecast5DayUpdatedAtMs < FORECAST_CACHE_MAX_AGE_MS
+          ) {
+            cityRes.forecast5Day = {
+              list: prevValid,
+              source: prevCity.forecast5Day.source,
+            };
+            cityRes.forecast5DayUpdatedAtMs = prevCity.forecast5DayUpdatedAtMs;
+          }
         }
       })
     );

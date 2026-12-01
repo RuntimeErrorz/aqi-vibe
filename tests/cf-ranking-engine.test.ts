@@ -463,6 +463,8 @@ describe('Cloudflare Workers Free-Tier Ranking Engine', () => {
       }
       const match = url.match(/\/feed\/@(\d+)\//);
       const uid = match ? Number(match[1]) : 0;
+      const fmtDay = (offsetDays: number) =>
+        new Date(nowMs + offsetDays * 86_400_000).toISOString().slice(0, 10);
       return new Response(
         JSON.stringify({
           status: 'ok',
@@ -483,6 +485,17 @@ describe('Cloudflare Workers Free-Tier Ranking Engine', () => {
               w: { v: 2.1 },
               p: { v: 1012 },
             },
+            forecast: {
+              daily: {
+                pm25: [
+                  { day: fmtDay(0), avg: 38, min: 25, max: 52 },
+                  { day: fmtDay(1), avg: 42, min: 30, max: 58 },
+                  { day: fmtDay(2), avg: 35, min: 22, max: 48 },
+                  { day: fmtDay(3), avg: 40, min: 28, max: 55 },
+                  { day: fmtDay(4), avg: 36, min: 24, max: 50 },
+                ],
+              },
+            },
           },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -502,12 +515,14 @@ describe('Cloudflare Workers Free-Tier Ranking Engine', () => {
     expect(cachedTokyo?.compositeRecord.weather?.temp).toBe(20);
     expect(cachedTokyo?.hourlyTrend?.isReal).toBe(true);
     expect(cachedTokyo?.hourlyTrend?.points.length).toBe(4);
+    expect(cachedTokyo?.forecast5Day?.list.length).toBeGreaterThanOrEqual(4);
+    expect(cachedTokyo?.forecast5Day?.source).toBe('WAQI 官方站点扩散模型');
 
     // Second run within 50m reuses cached hourly trends (0 api2 calls -> 4 subrequests total!)
     const summaryReuse = await runHotCitiesCronPack(kv, ['tok-1', 'tok-2'], 0, nowMs + 30 * 60_000, mockFetch);
     expect(summaryReuse.subrequestsUsed).toBe(4);
 
-    // Worker /api/city-realtime & /api/hourly-trend both serve directly from KV with 0 external calls
+    // Worker /api/city-realtime, /api/hourly-trend & /api/forecast all serve directly from KV with 0 external calls
     const dummyAssets = { fetch: async () => new Response('Not Found', { status: 404 }) };
     const apiRes = await worker.fetch(
       new Request('https://aqi.example.com/api/city-realtime?city=gl-tokyo'),
@@ -525,5 +540,14 @@ describe('Cloudflare Workers Free-Tier Ranking Engine', () => {
     const hourlyJson = (await hourlyRes.json()) as any;
     expect(hourlyJson.isReal).toBe(true);
     expect(hourlyJson.points.length).toBe(4);
+
+    const forecastRes = await worker.fetch(
+      new Request('https://aqi.example.com/api/forecast?city=gl-tokyo&lat=35.68&lon=139.65'),
+      { ASSETS: dummyAssets, RANKING_KV: kv }
+    );
+    expect(forecastRes.status).toBe(200);
+    expect(forecastRes.headers.get('X-Forecast-Source')).toBe('cloudflare-kv-hot');
+    const forecastJson = (await forecastRes.json()) as any;
+    expect(forecastJson.list.length).toBeGreaterThanOrEqual(4);
   });
 });

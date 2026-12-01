@@ -547,7 +547,7 @@ function DashboardPageContent() {
         }
       }
 
-      // 智能预报整合：按城市当地日期过滤 WAQI 官方扩散模型；缺失时异步拉取 ECMWF/CAMS，绝不阻塞主卡片
+      // 智能预报整合：优先读取随实况自带的 WAQI 预报或热城 KV 同包预热预报（0 额外请求），缺失时异步拉取
       const cityTodayStr = formatLocalTimeForCityWithTz(
         Date.now(),
         city.country,
@@ -557,12 +557,21 @@ function DashboardPageContent() {
       const validWaqiForecast = (data.forecast?.pm25 || []).filter(
         (f) => f.day >= cityTodayStr && typeof f.avg === 'number' && !isNaN(f.avg) && f.avg > 0
       );
+      const validPrewarmedForecast = (edgePayload?.forecast5Day?.list || []).filter(
+        (f) => f.day >= cityTodayStr && typeof f.avg === 'number' && !isNaN(f.avg) && f.avg > 0
+      );
 
       if (validWaqiForecast.length >= 3) {
         setForecastLoading(false);
         setForecastData({
           list: validWaqiForecast.slice(0, 5),
           source: 'WAQI 官方站点扩散模型',
+        });
+      } else if (validPrewarmedForecast.length >= 3) {
+        setForecastLoading(false);
+        setForecastData({
+          list: validPrewarmedForecast.slice(0, 5),
+          source: edgePayload?.forecast5Day?.source || 'WAQI 官方站点扩散模型',
         });
       } else {
         setForecastLoading(true);

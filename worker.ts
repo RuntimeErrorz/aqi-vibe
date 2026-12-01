@@ -382,6 +382,20 @@ export default {
       const cacheUrl = `${url.origin}/api/forecast?city=${encodeURIComponent(city?.id || '')}&lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
       return withEdgeCache(cacheUrl, ctx, async () => {
         try {
+          // 40 座热城优先秒读 KV 中同包预热的未来 5 天预报（0 外网请求）
+          if (city && env.RANKING_KV) {
+            const hotCity = await readHotCityFromKV(env.RANKING_KV, city.id);
+            if (hotCity?.forecast5Day && hotCity.forecast5Day.list.length > 0) {
+              return {
+                cacheable: true,
+                response: jsonResponse(hotCity.forecast5Day, 200, {
+                  'Cache-Control': 'public, max-age=60, s-maxage=1800',
+                  'X-Forecast-Source': 'cloudflare-kv-hot',
+                }),
+              };
+            }
+          }
+
           const result = await fetch5DayForecastMultiSource(
             lat,
             lon,
@@ -394,6 +408,7 @@ export default {
             response: jsonResponse(result, 200, {
               // 空预报严禁缓存，防止浏览器把瞬时失败锁死 30~60 分钟
               'Cache-Control': hasData ? 'public, max-age=60, s-maxage=1800' : 'no-store',
+              'X-Forecast-Source': hasData ? 'edge-live' : 'empty',
             }),
           };
         } catch (err: any) {

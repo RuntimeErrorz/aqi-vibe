@@ -3,6 +3,7 @@ import type {
   AirQualityRecord,
   CityMeta,
   DataProvenance,
+  ForecastDay,
   FreshnessMeta,
 } from '../types';
 import type { HourlyTrendResult } from './realtime-trend';
@@ -46,6 +47,10 @@ export interface EdgeCityRealtimeResult {
   hourlyTrend?: HourlyTrendResult;
   /** 预热小时流抓取时间戳，用于 50 分钟复用与 90 分钟过期剔除 */
   hourlyTrendUpdatedAtMs?: number;
+  /** 热城 KV 预热的未来 5 天空气质量预报（和风/OpenAQ/WAQI 40 城全覆盖，3 小时复用，0 额外 KV 写入） */
+  forecast5Day?: { list: ForecastDay[]; source: string };
+  /** 预热 5 天预报抓取时间戳，用于 3 小时复用与 6 小时过期剔除 */
+  forecast5DayUpdatedAtMs?: number;
 }
 
 /**
