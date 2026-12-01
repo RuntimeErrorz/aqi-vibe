@@ -105,6 +105,8 @@ export interface HourlyTrendCapability {
     query: {
       city: CityMeta;
       stationRawId?: string;
+      /** City-level WAQI station idx hint (e.g. from KV ranking:draft) to avoid extra slug/bounds lookup */
+      waqiStationIdxHint?: number;
       standard: StandardType;
       hours?: number;
     },

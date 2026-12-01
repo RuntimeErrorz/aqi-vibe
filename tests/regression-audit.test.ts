@@ -4,10 +4,14 @@ import { evaluateAQI, calculatePM25AQI } from '@/lib/aqi-calculator';
 import { aggregateCompositeRecord } from '@/lib/services/composite-aggregator';
 import {
   buildRankingSnapshotFromDraft,
+  extractBestWaqiStationIdxFromDraft,
   runRankingCronBatch,
   KVNamespaceLike,
 } from '@/lib/services/cf-ranking-engine';
 import { getHotPackKey, readHotCityFromKV } from '@/lib/services/cf-hot-cities';
+import { getRealtimeChainForCountry, DataSourceOrchestrator } from '@/lib/datasources/orchestrator';
+import { ProviderRegistry } from '@/lib/datasources/registry';
+import { fetch24HourHourlyTrend } from '@/lib/services/realtime-trend';
 import {
   clearQWeatherTagTracker,
   qweatherProvider,
@@ -551,5 +555,196 @@ describe('Codebase Audit Regression Guards', () => {
     expect(comp.evaluationUS.aqi).toBeGreaterThan(200);
     // Downstream UI in onlyPm25 mode computes PM2.5-only dynamically without mutating stored evaluationUS
     expect(evaluateAQI({ pm25: comp.pollutants.pm25 }, 'US', true).aqi).toBe(50);
+  });
+
+  it('routes Taiwan realtime to WAQI-first and keeps hourlyTrend WAQI-first for city views while honoring explicit OpenAQ station drilldown', async () => {
+    expect(getRealtimeChainForCountry('TW')).toEqual(['waqi', 'qweather', 'openaq']);
+
+    const calls: string[] = [];
+    const registry = new ProviderRegistry();
+    const mkTrend = (id: 'waqi' | 'openaq') => ({
+      id,
+      name: id,
+      shortName: id,
+      tier: 'ground-official' as const,
+      supportedCountries: '*' as const,
+      supportsBrowserDirect: true,
+      isAvailable: () => true,
+      hourlyTrend: {
+        async fetchHourlyTrend() {
+          calls.push(id);
+          return {
+            points: [
+              { hour: '01:00', aqi: 30, pm25: 10 },
+              { hour: '02:00', aqi: 32, pm25: 11 },
+              { hour: '03:00', aqi: 35, pm25: 12 },
+            ],
+            isReal: true,
+            providerId: id,
+            providerName: id,
+            source: id,
+          };
+        },
+      },
+    });
+    registry.register(mkTrend('waqi'));
+    registry.register(mkTrend('openaq'));
+    const orch = new DataSourceOrchestrator(registry);
+    const ctx: ProviderRuntimeContext = {
+      env: {},
+      fetchImpl: fetch,
+      nowMs: Date.parse('2026-11-27T08:00:00Z'),
+      isServer: true,
+    };
+
+    const taipei = findCity('gl-taipei')!;
+    const cityRes = await orch.fetchHourlyTrend(
+      { city: taipei, preferredProviderId: 'openaq', standard: 'US' },
+      ctx
+    );
+    expect(cityRes.providerId).toBe('waqi');
+    expect(calls).toEqual(['waqi']);
+
+    // Explicit single OpenAQ station drilldown still routes directly to OpenAQ first
+    calls.length = 0;
+    const stationRes = await orch.fetchHourlyTrend(
+      { city: taipei, preferredProviderId: 'openaq', stationRawId: '12345', standard: 'US' },
+      ctx
+    );
+    expect(stationRes.providerId).toBe('openaq');
+    expect(calls).toEqual(['openaq']);
+  });
+
+  it('uses 0-hop waqiStationIdxHint in waqiProvider.hourlyTrend and extracts freshest official idx from ranking:draft', async () => {
+    const nowMs = Date.parse('2026-11-27T08:00:00Z');
+    const draftCities = {
+      'cn-beijing': {
+        '-99999': { a: 50, p: 12, d: 0.5, n: 'Community', t: nowMs - 60_000, ot: nowMs - 60_000 },
+        '1451': { a: 60, p: 16, d: 3.2, n: 'Official Near', t: nowMs - 60_000, ot: nowMs - 60_000 },
+        '1452': { a: 62, p: 17, d: 8.5, n: 'Official Far', t: nowMs - 60_000, ot: nowMs - 60_000 },
+      },
+    };
+    expect(extractBestWaqiStationIdxFromDraft(draftCities, 'cn-beijing', nowMs)).toBe(1451);
+
+    const beijing = findCity('cn-beijing')!;
+    const requestedUrls: string[] = [];
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes('api2.waqi.info/api/token/1451')) {
+        return new Response(JSON.stringify({ rxs: { obs: [{ msg: { token: 't1' } }] } }), { status: 200 });
+      }
+      if (url.includes('api2.waqi.info/api/feed/@1451/aqi.json')) {
+        return new Response(
+          JSON.stringify({
+            rxs: { obs: [{ msg: { obs: { pm25: { s: '2026-11-27 15:00:00', d: 3600, m: 1, v: [50, -5, 4, 2] } } } }] },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+
+    const res = await waqiProvider.hourlyTrend!.fetchHourlyTrend(
+      { city: beijing, waqiStationIdxHint: 1451, standard: 'US' },
+      { env: { waqiTokens: ['tok'] }, fetchImpl: mockFetch, nowMs, isServer: true }
+    );
+    expect(res?.isReal).toBe(true);
+    expect(res?.points.length).toBe(4);
+    // Zero api.waqi.info slug/bounds lookup calls were needed!
+    expect(requestedUrls.some((u) => u.includes('api.waqi.info'))).toBe(false);
+  });
+
+  it('strips stale prewarmed hourlyTrend (>90m) in readHotCityFromKV while keeping fresh city snapshot', async () => {
+    const nowMs = Date.parse('2026-11-27T10:00:00Z');
+    const beijing = findCity('cn-beijing')!;
+    const kvStore = new Map<string, string>();
+    const kv: KVNamespaceLike = {
+      get: async (k) => kvStore.get(k) ?? null,
+      put: async (k, v) => {
+        kvStore.set(k, v);
+      },
+    };
+    const packKey = getHotPackKey(8); // cn-beijing is in Pack 8
+    await kv.put(
+      packKey,
+      JSON.stringify({
+        packIndex: 8,
+        updatedAt: new Date(nowMs - 10 * 60_000).toISOString(),
+        updatedAtMs: nowMs - 10 * 60_000,
+        cities: {
+          'cn-beijing': {
+            success: true,
+            cityId: 'cn-beijing',
+            baseRecord: { id: 'cn-beijing', name: beijing.nameZh },
+            stations: [],
+            compositeRecord: { id: 'cn-beijing-composite', name: beijing.nameZh },
+            totalOfficialStations: 1,
+            sampledStations: 1,
+            updatedAt: new Date(nowMs - 10 * 60_000).toISOString(),
+            waqiStationIdx: 1451,
+            hourlyTrend: {
+              points: [
+                { hour: '01:00', aqi: 30, pm25: 10 },
+                { hour: '02:00', aqi: 31, pm25: 11 },
+                { hour: '03:00', aqi: 32, pm25: 12 },
+              ],
+              isReal: true,
+              source: 'WAQI',
+            },
+            hourlyTrendUpdatedAtMs: nowMs - 120 * 60_000, // 120m old > 90m cap!
+          },
+        },
+      })
+    );
+
+    const res = await readHotCityFromKV(kv, 'cn-beijing', nowMs);
+    expect(res?.success).toBe(true);
+    expect(res?.waqiStationIdx).toBe(1451);
+    expect(res?.hourlyTrend).toBeUndefined();
+  });
+
+  it('rescues failed /api/hourly-trend via immediate hedged browser-direct fallback when waqiStationIdx is provided', async () => {
+    const origWindow = (globalThis as any).window;
+    const origFetch = globalThis.fetch;
+    const fetchedUrls: string[] = [];
+    try {
+      (globalThis as any).window = { location: { origin: 'https://aqi.example.com' } };
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        fetchedUrls.push(url);
+        if (url.includes('/api/hourly-trend')) {
+          return new Response('Gateway Timeout', { status: 502 });
+        }
+        if (url.includes('api2.waqi.info/api/token/1451')) {
+          return new Response(JSON.stringify({ rxs: { obs: [{ msg: { token: 'direct-tok' } }] } }), {
+            status: 200,
+          });
+        }
+        if (url.includes('api2.waqi.info/api/feed/@1451/aqi.json')) {
+          return new Response(
+            JSON.stringify({
+              rxs: { obs: [{ msg: { obs: { pm25: { s: '2026-11-27 15:00:00', d: 3600, m: 1, v: [40, 2, -1, 3] } } } }] },
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response('Not Found', { status: 404 });
+      }) as typeof fetch;
+
+      const res = await fetch24HourHourlyTrend(39.9, 116.4, 'CN', undefined, {
+        cityId: 'cn-beijing',
+        waqiStationIdx: 1451,
+      });
+      expect(res.isReal).toBe(true);
+      expect(res.points.length).toBe(4);
+      // Query string must be standard-agnostic (no &standard= splitting Edge Cache)
+      expect(fetchedUrls[0]).toContain('/api/hourly-trend?city=cn-beijing&waqiIdx=1451');
+      expect(fetchedUrls[0]).not.toContain('standard=');
+      expect(fetchedUrls.some((u) => u.includes('api2.waqi.info/api/feed/@1451'))).toBe(true);
+    } finally {
+      (globalThis as any).window = origWindow;
+      globalThis.fetch = origFetch;
+    }
   });
 });

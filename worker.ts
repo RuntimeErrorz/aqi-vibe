@@ -1,6 +1,9 @@
 import {
   KVNamespaceLike,
+  RANKING_DRAFT_KEY,
   RANKING_LATEST_KEY,
+  RankingDraftState,
+  extractBestWaqiStationIdxFromDraft,
   getBatchIndexFromDate,
   parseWaqiTokens,
   runRankingCronBatch,
@@ -52,6 +55,40 @@ const CORS_BASE_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
 } as const;
+
+// 按 KVNamespace 实例隔离的 5 分钟 Isolate 内存索引（cityId -> 最近活跃 WAQI 官方站 UID），
+// 0 外网请求为冷城 /api/city-realtime 与 /api/hourly-trend 跳过 slug/bounds 寻站，WeakMap 避免测试间串扰。
+const draftWaqiIdxCache = new WeakMap<
+  KVNamespaceLike,
+  { map: Map<string, number>; expiresAtMs: number }
+>();
+
+async function lookupWaqiIdxFromRankingDraft(
+  kv: KVNamespaceLike | undefined,
+  cityId: string,
+  nowMs = Date.now()
+): Promise<number | undefined> {
+  if (!kv) return undefined;
+  const cached = draftWaqiIdxCache.get(kv);
+  if (cached && cached.expiresAtMs > nowMs) {
+    return cached.map.get(cityId);
+  }
+  try {
+    const raw = await kv.get(RANKING_DRAFT_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as RankingDraftState;
+    if (!parsed?.cities) return undefined;
+    const map = new Map<string, number>();
+    for (const cid of Object.keys(parsed.cities)) {
+      const idx = extractBestWaqiStationIdxFromDraft(parsed.cities, cid, nowMs);
+      if (idx) map.set(cid, idx);
+    }
+    draftWaqiIdxCache.set(kv, { map, expiresAtMs: nowMs + 5 * 60 * 1000 });
+    return map.get(cityId);
+  } catch {
+    return undefined;
+  }
+}
 
 function getEdgeDefaultCache(): Cache | null {
   try {
@@ -230,6 +267,16 @@ export default {
             };
           }
 
+          // 无论主实况是否为 WAQI，均尽量附带活跃 WAQI 官方站 idx，供前端错峰兜底与 0 跳小时流复用
+          if (!payload.waqiStationIdx) {
+            const resolvedWaqiIdx =
+              payload.baseRecord?.stationIdx ||
+              (await lookupWaqiIdxFromRankingDraft(env.RANKING_KV, canonicalCity.id));
+            if (resolvedWaqiIdx) {
+              payload = { ...payload, waqiStationIdx: resolvedWaqiIdx };
+            }
+          }
+
           return {
             cacheable: true,
             response: jsonResponse(payload, 200, {
@@ -253,26 +300,51 @@ export default {
       });
     }
 
-    // 0.8 多数据源 24~72 小时逐小时实测网关（自动路由 WAQI / OpenAQ，10 分钟边缘缓存）
+    // 0.8 多数据源 24~72 小时逐小时实测网关（热城直读 KV，冷城 0 跳复用 ranking:draft，10 分钟标准无关边缘缓存）
     if (url.pathname === '/api/hourly-trend') {
       const cityParam = url.searchParams.get('city')?.trim();
       const standardParam: StandardType = url.searchParams.get('standard') === 'CN' ? 'CN' : 'US';
       const providerParam = (url.searchParams.get('provider')?.trim() || undefined) as ProviderId | undefined;
       const stationParam = url.searchParams.get('station')?.trim() || undefined;
+      const waqiIdxRaw = url.searchParams.get('waqiIdx')?.trim();
+      const waqiIdxParam =
+        waqiIdxRaw && /^-?\d+$/.test(waqiIdxRaw) && Number(waqiIdxRaw) !== 0
+          ? Number(waqiIdxRaw)
+          : undefined;
 
       const city = cityParam ? findCity(cityParam) : undefined;
       if (!city) {
         return jsonResponse({ points: [], isReal: false, source: '未知城市' }, 400);
       }
 
-      const cacheUrl = `${url.origin}/api/hourly-trend?city=${encodeURIComponent(city.id)}&standard=${standardParam}&provider=${encodeURIComponent(providerParam || '')}&station=${encodeURIComponent(stationParam || '')}`;
+      // Edge Cache Key 与国标/美标解耦（前端 TrendChart 基于物理浓度即时本地重算），城市级查询合并为同一 Key 提升命中率
+      const cacheUrl = `${url.origin}/api/hourly-trend?city=${encodeURIComponent(city.id)}&station=${encodeURIComponent(stationParam || '')}${stationParam && providerParam ? `&provider=${encodeURIComponent(providerParam)}` : ''}`;
       return withEdgeCache(cacheUrl, ctx, async () => {
         try {
+          // 城市级查询优先秒读热城 KV 中预热的 72h 实测轨迹（0 外网请求）
+          if (!stationParam && env.RANKING_KV) {
+            const hotCity = await readHotCityFromKV(env.RANKING_KV, city.id);
+            if (hotCity?.hourlyTrend?.isReal && hotCity.hourlyTrend.points.length >= 3) {
+              return {
+                cacheable: true,
+                response: jsonResponse(hotCity.hourlyTrend, 200, {
+                  'Cache-Control': 'public, max-age=0, s-maxage=600',
+                  'X-Hourly-Source': 'cloudflare-kv-hot',
+                }),
+              };
+            }
+          }
+
+          const waqiStationIdxHint = !stationParam
+            ? waqiIdxParam ?? (await lookupWaqiIdxFromRankingDraft(env.RANKING_KV, city.id))
+            : undefined;
+
           const result = await fetchHourlyTrendMultiSource(
             {
               city,
-              preferredProviderId: providerParam,
+              preferredProviderId: stationParam ? providerParam : undefined,
               stationRawId: stationParam,
+              waqiStationIdxHint,
               standard: standardParam,
             },
             { rawEnv: env, isServer: true }
@@ -281,6 +353,7 @@ export default {
             cacheable: result.isReal,
             response: jsonResponse(result, 200, {
               'Cache-Control': result.isReal ? 'public, max-age=0, s-maxage=600' : 'no-store',
+              'X-Hourly-Source': result.isReal ? result.providerId || 'edge' : 'empty',
             }),
           };
         } catch (err: any) {
@@ -510,8 +583,8 @@ export default {
         try {
           const raw = await fetchWaqiHourlyRawText(idx, {
             fetchImpl: fetch,
-            tokenTimeoutMs: 6000,
-            feedTimeoutMs: 7000,
+            tokenTimeoutMs: 4000,
+            feedTimeoutMs: 5000,
           });
           if (!raw.ok) {
             return {

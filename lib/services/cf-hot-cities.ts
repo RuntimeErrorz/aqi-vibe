@@ -1,4 +1,6 @@
 import { findCity } from '../constants/cities';
+import { HOT_CITY_PACKS } from '../constants/hot-cities';
+export { HOT_CITY_PACKS };
 import type { AirQualityRecord, CityMeta } from '../types';
 import { calculateCNIAQI, evaluateAQI } from '../aqi-calculator';
 import {
@@ -13,6 +15,7 @@ import {
   RANKING_DRAFT_KEY,
   RankingDraftState,
   STATION_TTL_MS,
+  extractBestWaqiStationIdxFromDraft,
 } from './cf-ranking-engine';
 import {
   EdgeCityRealtimeResult,
@@ -20,9 +23,15 @@ import {
   parseWaqiStationResponse,
 } from './cf-city-realtime';
 import {
+  build24HourPointsFromWaqiObs,
+  fetchWaqiHourlyRawText,
+} from './waqi-decoder';
+import {
   createTimeoutSignal,
   defaultProviderRegistry,
   fetchCityRealtimeMultiSource,
+  formatLocalTimeForCityWithTz,
+  getCityUtcOffsetMinutes,
   getRealtimeChainForCountry,
   RawEnvBag,
   refreshFreshnessMeta,
@@ -33,23 +42,8 @@ import {
   seedQWeatherContentTag,
 } from '../datasources/providers/qweather.provider';
 
-/**
- * 40 座全球核心大都市（国内 20 城 + 海外 20 城），按站群规模均衡混编为 10 个分包：
- * 每批固定 4 城共享 44 个官方站子请求池（动态注水分配：中小站群 100% 全量覆盖，超大站群最高 24 个核心官方站）
- * 对应 Cron #2：`9-18,39-48 * * * *`（每 30 分钟全量更新，10 批 × 2 轮/时 × 24 时 = 480 次 KV 写/天）
- */
-export const HOT_CITY_PACKS: readonly (readonly string[])[] = [
-  ['gl-tokyo', 'cn-chengdu', 'gl-singapore', 'gl-madrid'],        // Pack 0 (:09 / :39)
-  ['gl-seoul', 'cn-hangzhou', 'gl-bangkok', 'gl-rome'],           // Pack 1 (:10 / :40)
-  ['cn-shenzhen', 'cn-wuhan', 'cn-zhengzhou', 'gl-losangeles'],   // Pack 2 (:11 / :41)
-  ['gl-delhi', 'cn-nanjing', 'cn-suzhou', 'gl-sanfrancisco'],     // Pack 3 (:12 / :42)
-  ['gl-london', 'cn-changsha', 'cn-tianjin', 'cn-xiamen'],        // Pack 4 (:13 / :43)
-  ['cn-guangzhou', 'cn-xian', 'cn-qingdao', 'gl-chicago'],        // Pack 5 (:14 / :44)
-  ['cn-shanghai', 'cn-dalian', 'gl-sydney', 'gl-toronto'],        // Pack 6 (:15 / :45)
-  ['cn-chongqing', 'cn-kunming', 'gl-melbourne', 'cn-shenyang'],  // Pack 7 (:16 / :46)
-  ['cn-beijing', 'gl-paris', 'gl-hong-kong', 'cn-harbin'],        // Pack 8 (:17 / :47)
-  ['gl-berlin', 'gl-moscow', 'gl-newyork', 'gl-taipei'],          // Pack 9 (:18 / :48)
-];
+// HOT_CITY_PACKS 由 lib/constants/hot-cities.ts 统一维护并在此 re-export，确保 Cron 与前端共享单一事实源。
+// 对应 Cron #2：`9-18,39-48 * * * *`（每 30 分钟全量更新，10 批 × 2 轮/时 × 24 时 = 480 次 KV 写/天）
 
 export const HOT_PACK_KEY_PREFIX = 'hot:';
 export const HOT_PACK_START_MINUTE = 9;
@@ -159,8 +153,23 @@ export async function readHotCityFromKV(
     }
     // 刷新缓存快照中的动态 delayMinutes / isStale，避免复用窗口导致延迟角标冻结
     const refreshedFreshness = refreshFreshnessMeta(cityResult.freshness, nowMs);
+    const hasFreshHourly = Boolean(
+      cityResult.hourlyTrend?.isReal &&
+        Array.isArray(cityResult.hourlyTrend.points) &&
+        cityResult.hourlyTrend.points.length >= 3 &&
+        (!cityResult.hourlyTrendUpdatedAtMs ||
+          nowMs - cityResult.hourlyTrendUpdatedAtMs <= HOT_CACHE_MAX_AGE_MS)
+    );
+    const { hourlyTrend: _oldTrend, hourlyTrendUpdatedAtMs: _oldTrendMs, ...restCityResult } =
+      cityResult;
     return {
-      ...cityResult,
+      ...restCityResult,
+      ...(hasFreshHourly
+        ? {
+            hourlyTrend: cityResult.hourlyTrend,
+            hourlyTrendUpdatedAtMs: cityResult.hourlyTrendUpdatedAtMs,
+          }
+        : {}),
       ...(refreshedFreshness ? { freshness: refreshedFreshness } : {}),
       ...(cityResult.baseRecord
         ? {
@@ -311,19 +320,19 @@ export async function runHotCitiesCronPack(
     waqiFallbackCityIds.push(cityId);
   }
 
-  // 1. 读取 ranking:draft（1 次 KV 读），为剩余走 WAQI 的城市复用全网官方站 UID，免去大部分 map/bounds 请求
+  // 1. 读取 ranking:draft（1 次 KV 读），同时服务于：
+  //    a) WAQI 城零 bounds 复用官方站 UID；
+  //    b) 和风/OpenAQ 城 0 外网请求获取最近活跃 WAQI 官方站 idx，用于顺带预热 72h 逐小时轨迹
   let draftCities: RankingDraftState['cities'] = {};
-  if (waqiFallbackCityIds.length > 0 && activeTokens.length > 0) {
-    try {
-      const draftRaw = await kv.get(RANKING_DRAFT_KEY);
-      if (draftRaw) {
-        const parsed = JSON.parse(draftRaw) as RankingDraftState;
-        if (parsed && parsed.cities) {
-          draftCities = parsed.cities;
-        }
+  try {
+    const draftRaw = await kv.get(RANKING_DRAFT_KEY);
+    if (draftRaw) {
+      const parsed = JSON.parse(draftRaw) as RankingDraftState;
+      if (parsed && parsed.cities) {
+        draftCities = parsed.cities;
       }
-    } catch {}
-  }
+    }
+  } catch {}
 
   const cityContexts: Array<{ city: CityMeta; stations: StationCompositeSample[] }> = [];
 
@@ -380,8 +389,24 @@ export async function runHotCitiesCronPack(
     cityContexts.push({ city, stations });
   }
 
-  // 2. 动态注水分配剩余子请求预算（严格 <= 44 subrequests）
-  const remainingBudget = Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed);
+  // 2. 为本批需要刷新 72h 逐小时轨迹的城市预留最多 2 次/城子请求预算（每小时刷一次，50 分钟内直接复用，0 额外 KV 写入）
+  const HOURLY_REUSE_WINDOW_MS = 50 * 60 * 1000;
+  const citiesNeedingHourlyCount = cityIds.filter((cid) => {
+    const prev = prevPackCities[cid];
+    return !(
+      prev?.hourlyTrend?.isReal &&
+      prev.hourlyTrend.points.length >= 3 &&
+      prev.hourlyTrendUpdatedAtMs &&
+      nowMs - prev.hourlyTrendUpdatedAtMs < HOURLY_REUSE_WINDOW_MS
+    );
+  }).length;
+  const hourlyReserve = Math.min(
+    citiesNeedingHourlyCount * 2,
+    Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed - cityContexts.length)
+  );
+
+  // 动态注水分配剩余子请求预算（严格 <= 44 subrequests）
+  const remainingBudget = Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed - hourlyReserve);
   const budgets = allocateStationBudgets(
     cityContexts.map((ctx) => ctx.stations.length),
     remainingBudget,
@@ -509,6 +534,118 @@ export async function runHotCitiesCronPack(
       freshness: baseRecord.freshness,
     };
   });
+
+  // 5. 透传活跃 WAQI 官方站 idx 并在剩余 subrequests 预算内顺带预热 72h 逐小时实测轨迹（与实况同包写 KV，0 额外 KV 写入）
+  interface HourlyPrewarmTask {
+    cityId: string;
+    city: CityMeta;
+    waqiIdx: number;
+    prevCity?: EdgeCityRealtimeResult;
+  }
+  const hourlyTasks: HourlyPrewarmTask[] = [];
+  let reservedHourlySlots = 0;
+
+  for (const [cid, cityRes] of Object.entries(citiesMap)) {
+    const cityMeta = findCity(cid);
+    const prevCity = prevPackCities[cid];
+    const waqiIdx =
+      cityRes.baseRecord?.stationIdx ||
+      extractBestWaqiStationIdxFromDraft(draftCities, cid, nowMs) ||
+      prevCity?.waqiStationIdx;
+    if (waqiIdx) {
+      cityRes.waqiStationIdx = waqiIdx;
+    }
+
+    const canReuseHourly = Boolean(
+      prevCity?.hourlyTrend?.isReal &&
+        prevCity.hourlyTrend.points.length >= 3 &&
+        prevCity.hourlyTrendUpdatedAtMs &&
+        nowMs - prevCity.hourlyTrendUpdatedAtMs < HOURLY_REUSE_WINDOW_MS
+    );
+
+    if (canReuseHourly && prevCity) {
+      cityRes.hourlyTrend = prevCity.hourlyTrend;
+      cityRes.hourlyTrendUpdatedAtMs = prevCity.hourlyTrendUpdatedAtMs;
+      continue;
+    }
+
+    if (cityMeta && waqiIdx && subrequestsUsed + reservedHourlySlots + 2 <= MAX_SUBREQUESTS_PER_PACK) {
+      reservedHourlySlots += 2;
+      hourlyTasks.push({ cityId: cid, city: cityMeta, waqiIdx, prevCity });
+    } else if (
+      prevCity?.hourlyTrend?.isReal &&
+      prevCity.hourlyTrend.points.length >= 3 &&
+      prevCity.hourlyTrendUpdatedAtMs &&
+      nowMs - prevCity.hourlyTrendUpdatedAtMs < HOT_CACHE_MAX_AGE_MS
+    ) {
+      cityRes.hourlyTrend = prevCity.hourlyTrend;
+      cityRes.hourlyTrendUpdatedAtMs = prevCity.hourlyTrendUpdatedAtMs;
+    }
+  }
+
+  if (hourlyTasks.length > 0) {
+    await Promise.all(
+      hourlyTasks.map(async ({ cityId, city, waqiIdx, prevCity }) => {
+        const cityRes = citiesMap[cityId];
+        if (!cityRes) return;
+        let fetched = false;
+        try {
+          const raw = await fetchWaqiHourlyRawText(waqiIdx, {
+            fetchImpl,
+            nowMs,
+            tokenTimeoutMs: 3500,
+            feedTimeoutMs: 4500,
+          });
+          subrequestsUsed += raw.subrequestsUsed;
+          if (raw.ok) {
+            const feedJson = JSON.parse(raw.text) as any;
+            const obs = feedJson?.rxs?.obs?.[0]?.msg?.obs;
+            if (obs && (obs.pm25 || obs.pm10 || obs.o3 || obs.no2)) {
+              const offsetMin = getCityUtcOffsetMinutes(
+                nowMs,
+                city.country,
+                city.longitude,
+                city.latitude
+              );
+              const pts = build24HourPointsFromWaqiObs(obs, 'US', offsetMin);
+              if (pts.length >= 3) {
+                const tz = formatLocalTimeForCityWithTz(
+                  nowMs,
+                  city.country,
+                  city.longitude,
+                  city.latitude
+                ).timezoneOffset;
+                cityRes.hourlyTrend = {
+                  points: pts,
+                  isReal: true,
+                  providerId: 'waqi',
+                  providerName: 'WAQI',
+                  timezoneOffset: tz,
+                  source: 'WAQI 官方测站 72h 逐小时实测',
+                };
+                cityRes.hourlyTrendUpdatedAtMs = nowMs;
+                fetched = true;
+              }
+            }
+          }
+        } catch {
+          // 单城小时流瞬时抖动不影响实况写入
+        }
+
+        // 若本轮 api2.waqi.info 瞬时抖动且上一轮实测仍在 90 分钟保鲜期内，平滑保留避免闪断
+        if (
+          !fetched &&
+          prevCity?.hourlyTrend?.isReal &&
+          prevCity.hourlyTrend.points.length >= 3 &&
+          prevCity.hourlyTrendUpdatedAtMs &&
+          nowMs - prevCity.hourlyTrendUpdatedAtMs < HOT_CACHE_MAX_AGE_MS
+        ) {
+          cityRes.hourlyTrend = prevCity.hourlyTrend;
+          cityRes.hourlyTrendUpdatedAtMs = prevCity.hourlyTrendUpdatedAtMs;
+        }
+      })
+    );
+  }
 
   const payload: HotCitiesPackPayload = {
     packIndex,

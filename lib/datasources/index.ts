@@ -98,6 +98,7 @@ export async function fetchHourlyTrendMultiSource(
     city: CityMeta;
     preferredProviderId?: ProviderId;
     stationRawId?: string;
+    waqiStationIdxHint?: number;
     standard: StandardType;
     hours?: number;
   },

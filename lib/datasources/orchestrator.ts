@@ -66,16 +66,15 @@ const REALTIME_CHAINS_BY_REGION: Record<string, readonly ProviderId[]> = {
   CN: ['qweather', 'waqi', 'openaq'],
   HK: ['qweather', 'waqi', 'openaq'],
   MO: ['qweather', 'waqi', 'openaq'],
-  TW: ['openaq', 'qweather', 'waqi'],
+  TW: ['waqi', 'qweather', 'openaq'],
   US: ['openaq', 'waqi', 'qweather'],
   CA: ['openaq', 'waqi', 'qweather'],
   DEFAULT: ['waqi', 'openaq', 'qweather'],
 };
 
-// Decoupled past 24~72h historical trend chains: even when realtime switches to QWeather,
-// past 3-day observed AQI seamlessly continues via WAQI 72h / OpenAQ 72h.
+// Decoupled past 24~72h historical trend chains: WAQI provides full 6-pollutant 72h curves globally
+// (including Taiwan MOENV stations), while OpenAQ serves as high-value PM2.5 backup without burning its 60 req/min quota.
 const HOURLY_CHAINS_BY_REGION: Record<string, readonly ProviderId[]> = {
-  TW: ['openaq', 'waqi'],
   DEFAULT: ['waqi', 'openaq'],
 };
 
@@ -701,6 +700,7 @@ export class DataSourceOrchestrator {
       city: CityMeta;
       preferredProviderId?: ProviderId;
       stationRawId?: string;
+      waqiStationIdxHint?: number;
       standard: StandardType;
       hours?: number;
     },
@@ -710,9 +710,12 @@ export class DataSourceOrchestrator {
       HOURLY_CHAINS_BY_REGION[(query.city.country || '').toUpperCase()] ||
       HOURLY_CHAINS_BY_REGION.DEFAULT;
 
-    const ordered: ProviderId[] = query.preferredProviderId
-      ? [query.preferredProviderId, ...regionOrder]
-      : [...regionOrder];
+    // Only prioritize preferredProviderId when drilling into a specific station of that provider;
+    // for city-level composite views, follow regionOrder (WAQI 6-pollutant -> OpenAQ fallback).
+    const ordered: ProviderId[] =
+      query.preferredProviderId && query.stationRawId
+        ? [query.preferredProviderId, ...regionOrder]
+        : [...regionOrder];
 
     const candidates = this.registry.resolveCandidates(
       ordered,
@@ -727,9 +730,11 @@ export class DataSourceOrchestrator {
         const res = await provider.hourlyTrend!.fetchHourlyTrend(
           {
             city: query.city,
-            // Only forward stationRawId to the matching provider
+            // Only forward explicit stationRawId to the matching provider
             stationRawId:
               provider.id === query.preferredProviderId ? query.stationRawId : undefined,
+            waqiStationIdxHint:
+              provider.id === 'waqi' ? query.waqiStationIdxHint : undefined,
             standard: query.standard,
             hours: query.hours,
           },

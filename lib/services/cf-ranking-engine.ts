@@ -190,6 +190,45 @@ export interface RankingDraftState {
   cities: Record<string, Record<string, DraftStationEntry>>;
 }
 
+/**
+ * 从 ranking:draft 选取指定城市最近且活跃的 WAQI 官方站 UID（0 外网请求），
+ * 供和风/OpenAQ 主源城市跳过 WAQI slug/bounds 寻站，并向前端透传以支持错峰直连兜底。
+ */
+export function extractBestWaqiStationIdxFromDraft(
+  draftCities: RankingDraftState['cities'] | undefined,
+  cityId: string,
+  nowMs = Date.now()
+): number | undefined {
+  const stationMap = draftCities?.[cityId];
+  if (!stationMap) return undefined;
+
+  let bestOfficial: { uid: number; dist: number; obsMs: number } | null = null;
+  let bestAny: { uid: number; dist: number; obsMs: number } | null = null;
+
+  for (const [uidStr, entry] of Object.entries(stationMap)) {
+    const uid = Number(uidStr);
+    if (!Number.isFinite(uid) || uid === 0) continue;
+    if (!entry || nowMs - entry.t > STATION_TTL_MS) continue;
+    if (entry.ot && nowMs - entry.ot > MAX_STATION_OBS_AGE_MS) continue;
+    const obsMs = entry.ot ?? entry.t;
+    const cand = { uid, dist: entry.d, obsMs };
+    const isBetter = (cur: typeof bestOfficial) => {
+      if (!cur) return true;
+      if (Math.abs(cand.obsMs - cur.obsMs) > 60 * 60 * 1000) {
+        return cand.obsMs > cur.obsMs;
+      }
+      return cand.dist < cur.dist;
+    };
+    if (uid > 0) {
+      if (isBetter(bestOfficial)) bestOfficial = cand;
+    } else if (isBetter(bestAny)) {
+      bestAny = cand;
+    }
+  }
+
+  return bestOfficial?.uid ?? bestAny?.uid;
+}
+
 interface StationCandidate {
   uid: number;
   name: string;

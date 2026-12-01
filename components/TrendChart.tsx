@@ -5,7 +5,7 @@ import ReactECharts from 'echarts-for-react';
 import { Activity } from 'lucide-react';
 import { HourlyTrendPoint } from '@/lib/services/realtime-trend';
 import { useStandard } from './StandardContext';
-import { calculatePM25AQI } from '@/lib/aqi-calculator';
+import { calculateCNIAQI, calculatePM25AQI, calculateUSIAQI } from '@/lib/aqi-calculator';
 import {
   formatBrowserLocalChartTime,
   parseUtcOffsetLabelMinutes,
@@ -106,12 +106,34 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const option = useMemo(() => {
     const hours = activePoints.map((d) => (selectedHours > 24 && d.fullTime ? d.fullTime : d.hour));
     const aqiSeriesName = onlyPm25 ? 'PM2.5 AQI 指数' : 'AQI 综合指数';
-    const aqiVals = activePoints.map((d) => {
-      if (onlyPm25) {
-        return d.pm25 > 0 ? calculatePM25AQI(d.pm25, standard) : null;
-      }
-      return d.aqi;
+    // 基于客观物理浓度在客户端 0ms 本地重算当前标准（国标 HJ 633 / 美标 US EPA）下的 AQI 与各分项 IAQI，
+    // 彻底解耦后端缓存与标准切换，切换国标/美标零网络开销。
+    const computedPerPoint = activePoints.map((d) => {
+      const pollutants = {
+        pm25: d.pm25 > 0 ? d.pm25 : undefined,
+        pm10: d.pm10 !== undefined && d.pm10 > 0 ? d.pm10 : undefined,
+        o3: d.o3 !== undefined && d.o3 > 0 ? d.o3 : undefined,
+        no2: d.no2 !== undefined && d.no2 > 0 ? d.no2 : undefined,
+        so2: d.so2 !== undefined && d.so2 > 0 ? d.so2 : undefined,
+        co: d.co !== undefined && d.co > 0 ? d.co : undefined,
+      };
+      const iaqi = standard === 'CN' ? calculateCNIAQI(pollutants) : calculateUSIAQI(pollutants);
+      const validIaqiVals = Object.values(iaqi).filter(
+        (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+      );
+      const aqi = onlyPm25
+        ? d.pm25 > 0
+          ? calculatePM25AQI(d.pm25, standard)
+          : null
+        : validIaqiVals.length > 0
+        ? Math.max(...validIaqiVals)
+        : d.aqi > 0
+        ? d.aqi
+        : null;
+      return { aqi, iaqi: validIaqiVals.length > 0 ? iaqi : d.iaqi };
     });
+
+    const aqiVals = computedPerPoint.map((p) => p.aqi);
     const pm25Vals = activePoints.map((d) => (d.pm25 > 0 ? d.pm25 : null));
     const pm10Vals = activePoints.map((d) => d.pm10 ?? null);
     const o3Vals = activePoints.map((d) => d.o3 ?? null);
@@ -241,14 +263,15 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             </div>`;
           }
 
-          // 六大污染物实测物理浓度列表 (仅展示图表上当前勾选激活的指标)
+          // 六大污染物实测物理浓度列表 (仅展示图表上当前勾选激活的指标，IAQI 随国标/美标实时本地重算)
+          const itemIaqi = computedPerPoint[idx]?.iaqi;
           const pols = [
-            { seriesName: 'PM2.5 (μg/m³)', name: 'PM2.5', val: item.pm25, unit: 'μg/m³', color: '#f59e0b', iaqi: item.iaqi?.pm25 },
-            { seriesName: 'PM10 (μg/m³)', name: 'PM10', val: item.pm10, unit: 'μg/m³', color: '#0ea5e9', iaqi: item.iaqi?.pm10 },
-            { seriesName: '臭氧 O₃ (μg/m³)', name: '臭氧 O₃', val: item.o3, unit: 'μg/m³', color: '#9333ea', iaqi: item.iaqi?.o3 },
-            { seriesName: '二氧化氮 NO₂ (μg/m³)', name: '二氧化氮 NO₂', val: item.no2, unit: 'μg/m³', color: '#ec4899', iaqi: item.iaqi?.no2 },
-            { seriesName: '二氧化硫 SO₂ (μg/m³)', name: '二氧化硫 SO₂', val: item.so2, unit: 'μg/m³', color: '#10b981', iaqi: item.iaqi?.so2 },
-            { seriesName: '一氧化碳 CO (mg/m³)', name: '一氧化碳 CO', val: item.co, unit: 'mg/m³', color: '#6366f1', iaqi: item.iaqi?.co },
+            { seriesName: 'PM2.5 (μg/m³)', name: 'PM2.5', val: item.pm25, unit: 'μg/m³', color: '#f59e0b', iaqi: itemIaqi?.pm25 },
+            { seriesName: 'PM10 (μg/m³)', name: 'PM10', val: item.pm10, unit: 'μg/m³', color: '#0ea5e9', iaqi: itemIaqi?.pm10 },
+            { seriesName: '臭氧 O₃ (μg/m³)', name: '臭氧 O₃', val: item.o3, unit: 'μg/m³', color: '#9333ea', iaqi: itemIaqi?.o3 },
+            { seriesName: '二氧化氮 NO₂ (μg/m³)', name: '二氧化氮 NO₂', val: item.no2, unit: 'μg/m³', color: '#ec4899', iaqi: itemIaqi?.no2 },
+            { seriesName: '二氧化硫 SO₂ (μg/m³)', name: '二氧化硫 SO₂', val: item.so2, unit: 'μg/m³', color: '#10b981', iaqi: itemIaqi?.so2 },
+            { seriesName: '一氧化碳 CO (mg/m³)', name: '一氧化碳 CO', val: item.co, unit: 'mg/m³', color: '#6366f1', iaqi: itemIaqi?.co },
           ];
 
           pols.forEach((p) => {
