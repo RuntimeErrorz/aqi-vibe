@@ -5,6 +5,7 @@ import { useStandard } from './StandardContext';
 import {
   getAllCitiesRanking,
   getAllCountriesRanking,
+  getAllAvailableHistoryYears,
   isHistorySummaryLoaded,
   loadHistorySummary,
 } from '@/lib/services/history-data';
@@ -29,6 +30,8 @@ import {
 } from 'lucide-react';
 import {
   formatPopulation,
+  POPULATION_THRESHOLDS,
+  type PopulationTier,
   TOTAL_CITY_COUNT,
   DOMESTIC_CITY_COUNT,
   GLOBAL_CITY_COUNT,
@@ -46,17 +49,7 @@ type TabType = 'cities' | 'countries';
 type GeoScope = 'all' | 'domestic' | 'international';
 type SortMetric = 'aqi' | 'pm25' | 'pm10' | 'goodRatio' | 'heavyDays' | 'improved';
 type SortOrder = 'asc' | 'desc';
-export type PopulationTier = 'all' | '1000w' | '500w' | '100w' | '10w';
-
-const POPULATION_THRESHOLDS: Record<PopulationTier, number> = {
-  all: 0,
-  '1000w': 10_000_000,
-  '500w': 5_000_000,
-  '100w': 1_000_000,
-  '10w': 100_000,
-};
-
-const AVAILABLE_YEARS = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
+export type { PopulationTier };
 
 export function GlobalRankingSandbox({
   selectedCityIds,
@@ -104,6 +97,11 @@ export function GlobalRankingSandbox({
   }, []);
 
   // 1. 获取基础数据（等待 history_summary.json 按需异步加载完毕后即时派生）
+  const availableYears = useMemo(
+    () => (summaryReady ? getAllAvailableHistoryYears() : [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019]),
+    [summaryReady]
+  );
+
   const rawCities = useMemo(() => {
     if (!summaryReady) return [];
     return getAllCitiesRanking(selectedYear, standard, onlyPm25);
@@ -442,7 +440,7 @@ export function GlobalRankingSandbox({
 
           {/* 特定国家快捷筛选下拉 */}
           {activeTab === 'cities' && (
-            <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+            <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 min-w-0 max-w-full">
               <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <select
                 value={selectedCountry}
@@ -450,7 +448,8 @@ export function GlobalRankingSandbox({
                   setSelectedCountry(e.target.value);
                   handleFilterChange();
                 }}
-                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer"
+                aria-label="筛选国家或地区"
+                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 max-w-full truncate"
               >
                 <option value="ALL">全部国家 / 地区 ({countryOptions.length || Object.keys(COUNTRIES_META).length}国)</option>
                 {countryOptions.map((co) => (
@@ -464,7 +463,7 @@ export function GlobalRankingSandbox({
 
           {/* 常住人口规模快捷筛选下拉（仅城市榜有效） */}
           {activeTab === 'cities' && (
-            <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+            <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 min-w-0 max-w-full">
               <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <select
                 value={populationTier}
@@ -472,7 +471,8 @@ export function GlobalRankingSandbox({
                   setPopulationTier(e.target.value as PopulationTier);
                   handleFilterChange();
                 }}
-                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer"
+                aria-label="筛选常住人口规模"
+                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 max-w-full truncate"
                 title="常住人口规模筛选"
               >
                 <option value="all">不限人口规模</option>
@@ -485,7 +485,7 @@ export function GlobalRankingSandbox({
           )}
 
           {/* 归档年份单选 */}
-          <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 ml-auto">
+          <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 sm:ml-auto">
             <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <select
               value={selectedYear}
@@ -493,9 +493,10 @@ export function GlobalRankingSandbox({
                 setSelectedYear(Number(e.target.value));
                 handleFilterChange();
               }}
+              aria-label="选择归档年份"
               className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer"
             >
-              {AVAILABLE_YEARS.map((y) => (
+              {availableYears.map((y) => (
                 <option key={y} value={y}>
                   {y} 年度 {y === 2026 ? '(进行中)' : ''}
                 </option>
@@ -601,9 +602,9 @@ export function GlobalRankingSandbox({
               </button>
             )}
 
-            {/* 即时搜索智能预览卡片面板 */}
+            {/* 即时搜索智能预览卡片面板（桌面端右对齐防溢出右视口边缘） */}
             {isSearchPreviewOpen && searchQuery.trim() && (
-              <div className="absolute left-0 right-0 sm:right-auto sm:w-[420px] max-w-[calc(100vw-2rem)] top-full mt-1.5 z-50 bg-white rounded-xl border border-slate-200/90 shadow-2xl overflow-hidden">
+              <div className="absolute left-0 right-0 sm:left-auto sm:right-0 sm:w-[420px] max-w-[calc(100vw-2rem)] top-full mt-1.5 z-50 bg-white rounded-xl border border-slate-200/90 shadow-2xl overflow-hidden">
                 <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                   <span>
                     找到 <b className="text-slate-900">{totalItems}</b> 个符合条件的{activeTab === 'cities' ? '城市' : '国家/地区'}

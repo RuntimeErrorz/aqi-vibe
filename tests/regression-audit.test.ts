@@ -16,7 +16,9 @@ import {
 } from '@/lib/datasources/providers/qweather.provider';
 import { formatDelayBadge } from '@/lib/datasources/freshness';
 import { openaqProvider } from '@/lib/datasources/providers/openaq.provider';
+import { openMeteoProvider } from '@/lib/datasources/providers/openmeteo.provider';
 import { waqiProvider } from '@/lib/datasources/providers/waqi.provider';
+import { getAllAvailableHistoryYears } from '@/lib/services/history-data';
 import { build24HourPointsFromWaqiObs } from '@/lib/services/waqi-decoder';
 import { CITIES_REGISTRY, findCity, searchCities } from '@/lib/constants/cities';
 import { encodeWaqiTarget, escapeHtml, mergeWeatherInfo } from '@/lib/utils/common';
@@ -273,7 +275,7 @@ describe('Codebase Audit Regression Guards', () => {
   });
 
   it('refuses to cache WAQI HTTP 200 business error payloads and snaps bounds outward', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('/feed/')) {
         return new Response(JSON.stringify({ status: 'error', data: 'Over quota' }), { status: 200 });
@@ -459,5 +461,95 @@ describe('Codebase Audit Regression Guards', () => {
     expect(pts[0].aqi).toBeGreaterThan(0);
     expect(pts[0].o3).toBeGreaterThan(0);
     expect(pts[0].pm25).toBe(0);
+  });
+
+  it('sets Cache-Control: no-store on all Worker 4xx/5xx error responses', async () => {
+    const missingCity = await worker.fetch(
+      new Request('https://aqi.example.com/api/city-realtime'),
+      { ASSETS: dummyAssets }
+    );
+    expect(missingCity.status).toBe(400);
+    expect(missingCity.headers.get('Cache-Control')).toBe('no-store');
+
+    const badBounds = await worker.fetch(
+      new Request('https://aqi.example.com/api/waqi/bounds?latlng=invalid'),
+      { ASSETS: dummyAssets }
+    );
+    expect(badBounds.status).toBe(400);
+    expect(badBounds.headers.get('Cache-Control')).toBe('no-store');
+
+    const noTokenTile = await worker.fetch(
+      new Request('https://aqi.example.com/api/waqi/tile/5/10/10.png'),
+      { ASSETS: dummyAssets }
+    );
+    expect(noTokenTile.status).toBe(503);
+    expect(noTokenTile.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('propagates 429/401 breaker errors from forecast providers instead of swallowing them', async () => {
+    const beijing = findCity('cn-beijing')!;
+    const nowMs = Date.parse('2026-11-27T12:00:00Z');
+
+    await expect(
+      waqiProvider.forecast!.fetch5DayForecast(
+        beijing.latitude,
+        beijing.longitude,
+        {
+          env: { waqiTokens: ['tok1'] },
+          fetchImpl: async () => new Response(JSON.stringify({ status: 'error', data: 'Over quota' }), { status: 200 }),
+          nowMs,
+          isServer: true,
+        },
+        beijing
+      )
+    ).rejects.toMatchObject({ status: 429 });
+
+    await expect(
+      qweatherProvider.forecast!.fetch5DayForecast(beijing.latitude, beijing.longitude, {
+        env: { qweatherHost: 'https://test.qweatherapi.com', qweatherApiKey: 'bad' },
+        fetchImpl: async () => new Response('Unauthorized', { status: 401 }),
+        nowMs,
+        isServer: true,
+      })
+    ).rejects.toMatchObject({ status: 401 });
+
+    await expect(
+      openMeteoProvider.forecast!.fetch5DayForecast(beijing.latitude, beijing.longitude, {
+        env: {},
+        fetchImpl: async () => new Response('Too Many Requests', { status: 429 }),
+        nowMs,
+        isServer: true,
+      })
+    ).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('exposes full 2014+ historical archive years dynamically in getAllAvailableHistoryYears', () => {
+    const years = getAllAvailableHistoryYears();
+    expect(years).toContain(2014);
+    expect(years).toContain(2025);
+    expect(years[0]).toBeGreaterThanOrEqual(2025);
+  });
+
+  it('keeps full 6-pollutant evaluationCN/US uncontaminated in aggregateCompositeRecord when onlyPm25=false', () => {
+    const chengdu = findCity('cn-chengdu')!;
+    const base: AirQualityRecord = {
+      id: chengdu.id,
+      name: chengdu.nameZh,
+      nameEn: chengdu.nameEn,
+      country: chengdu.country,
+      isDomestic: true,
+      latitude: chengdu.latitude,
+      longitude: chengdu.longitude,
+      updateTime: '2026-11-27 12:00:00',
+      pollutants: { pm25: 9.0, o3: 240 },
+      iaqi: { pm25: 50, o3: 220 },
+      evaluationCN: evaluateAQI({ pm25: 9.0, o3: 240 }, 'CN', false),
+      evaluationUS: evaluateAQI({ pm25: 9.0, o3: 240 }, 'US', false),
+    };
+    const comp = aggregateCompositeRecord(base, [], chengdu, 'US', false);
+    expect(comp.evaluationUS.primaryPollutant).toBe('o3');
+    expect(comp.evaluationUS.aqi).toBeGreaterThan(200);
+    // Downstream UI in onlyPm25 mode computes PM2.5-only dynamically without mutating stored evaluationUS
+    expect(evaluateAQI({ pm25: comp.pollutants.pm25 }, 'US', true).aqi).toBe(50);
   });
 });

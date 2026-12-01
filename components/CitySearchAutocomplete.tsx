@@ -4,8 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { CityMeta } from '@/lib/types';
 import { searchCities, HOT_CITY_IDS, formatPopulation, DOMESTIC_CITY_COUNT, GLOBAL_CITY_COUNT } from '@/lib/constants/cities';
 import { getCountryInfo } from '@/lib/constants/countries';
-import { useStandard } from '@/components/StandardContext';
-import { evaluateAQI, getCNEvaluation, getUSEvaluation } from '@/lib/aqi-calculator';
+import { useStandard, resolveCachedCityEvaluation } from '@/components/StandardContext';
 import { Search, MapPin, Globe, X, ChevronRight } from 'lucide-react';
 
 interface CitySearchAutocompleteProps {
@@ -42,29 +41,15 @@ export const CitySearchAutocomplete: React.FC<CitySearchAutocompleteProps> = ({
 
   const getCachedEval = (cid: string) => {
     if (!showCachedAqi) return null;
-    const rec = isCityCompositeFresh(cid) ? cityCompositeRecords[cid] : undefined;
-    if (rec) {
-      if (onlyPm25) {
-        const ev = evaluateAQI({ pm25: rec.pollutants.pm25 }, standard, true);
-        if (ev && ev.aqi > 0) {
-          return rec.isOffline ? { ...ev, color: '#64748b', textColor: '#ffffff', isOffline: true } : ev;
-        }
-      } else {
-        const ev = standard === 'CN' ? rec.evaluationCN : rec.evaluationUS;
-        if (ev && ev.aqi > 0) return ev;
-      }
-    }
-    const snap = rankingAqiMap[cid];
-    if (!snap) return null;
-    const val = onlyPm25
-      ? standard === 'CN'
-        ? (snap.pm25AqiCN ?? snap.aqiCN)
-        : (snap.pm25AqiUS ?? snap.aqiUS)
-      : standard === 'CN'
-      ? snap.aqiCN
-      : snap.aqiUS;
-    if (!val || val <= 0) return null;
-    return standard === 'CN' ? getCNEvaluation(val) : getUSEvaluation(val);
+    return resolveCachedCityEvaluation({
+      cityId: cid,
+      standard,
+      onlyPm25,
+      cityCompositeRecords,
+      isCityCompositeFresh,
+      rankingAqiMap,
+      allowRankingFallback: true,
+    });
   };
 
   // 随着 query 变化即时检索 (Algolia 风格响应)
@@ -152,11 +137,13 @@ export const CitySearchAutocomplete: React.FC<CitySearchAutocompleteProps> = ({
         {/* 清空按钮 / 状态图标 */}
         {query && (
           <button
+            type="button"
             onClick={() => {
               setQuery('');
               inputRef.current?.focus();
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-full"
+            aria-label="清空搜索"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -165,7 +152,7 @@ export const CitySearchAutocomplete: React.FC<CitySearchAutocompleteProps> = ({
 
       {/* Algolia 风格即时预览悬浮下拉面板 */}
       {isOpen && (
-        <div className="absolute left-0 right-0 w-full min-w-0 sm:min-w-[460px] max-w-[calc(100vw-2rem)] top-full mt-2 z-[100] bg-white rounded-2xl border border-slate-200/90 shadow-2xl overflow-hidden">
+        <div className="absolute left-0 right-0 w-full min-w-0 sm:min-w-[360px] md:min-w-[420px] max-w-[calc(100vw-2rem)] top-full mt-2 z-[100] bg-white rounded-2xl border border-slate-200/90 shadow-2xl overflow-hidden">
           <div className="p-2 border-b border-slate-100 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400 px-3">
             <span className="truncate mr-2">
               {query.trim()

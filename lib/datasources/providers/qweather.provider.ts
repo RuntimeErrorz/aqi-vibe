@@ -432,6 +432,9 @@ export const qweatherProvider: AirQualityProvider = {
           signal: createTimeoutSignal(ctx.timeoutMs ?? 4500, ctx.signal),
         }
       );
+      if (res.status === 401 || res.status === 403 || res.status === 429) {
+        throw createHttpError(res.status, `QWeather forecast HTTP ${res.status}`);
+      }
       if (!res.ok) return null;
       const json = (await res.json()) as any;
       const days: any[] = Array.isArray(json?.days) ? json.days : [];

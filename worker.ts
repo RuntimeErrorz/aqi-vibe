@@ -73,6 +73,7 @@ function jsonResponse(
     headers: {
       'Content-Type': 'application/json',
       'Access-Control-Allow-Origin': '*',
+      ...(status >= 400 ? { 'Cache-Control': 'no-store' } : {}),
       ...extraHeaders,
     },
   });
@@ -424,7 +425,10 @@ export default {
       const [, z, x, y] = tileMatch;
       const tokens = parseWaqiTokens(env.WAQI_TOKENS);
       if (tokens.length === 0) {
-        return new Response('WAQI_TOKENS not configured', { status: 503 });
+        return new Response('WAQI_TOKENS not configured', {
+          status: 503,
+          headers: { 'Cache-Control': 'no-store' },
+        });
       }
 
       const cacheUrl = `${url.origin}/api/waqi/tile/${z}/${x}/${y}.png`;
@@ -449,7 +453,10 @@ export default {
         } catch {
           return {
             cacheable: false,
-            response: new Response('Tile upstream unavailable', { status: 502 }),
+            response: new Response('Tile upstream unavailable', {
+              status: 502,
+              headers: { 'Cache-Control': 'no-store' },
+            }),
           };
         }
       });
@@ -482,7 +489,10 @@ export default {
         } catch {
           return {
             cacheable: false,
-            response: new Response('Basemap tile upstream unavailable', { status: 502 }),
+            response: new Response('Basemap tile upstream unavailable', {
+              status: 502,
+              headers: { 'Cache-Control': 'no-store' },
+            }),
           };
         }
       });

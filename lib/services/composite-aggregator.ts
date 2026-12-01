@@ -1,6 +1,8 @@
 import type {
   AirQualityRecord,
   CityMeta,
+  DataProvenance,
+  IAQIValues,
   PollutantValues,
   StandardType,
   WeatherInfo,
@@ -11,7 +13,13 @@ import {
   calculateUSIAQI,
   convertIAQIToConcentration,
   evaluateAQI,
+  getUSEvaluation,
 } from '../aqi-calculator';
+import {
+  computeFreshness,
+  extractUtcOffsetLabel,
+  parseObservedTimeMs,
+} from '../datasources/freshness';
 import { filterSpatialOutliersByValue, getDistanceKm } from '../utils/common';
 
 export interface StationCompositeSample {
@@ -211,5 +219,150 @@ export function aggregateCompositeRecord(
     evaluationCN: evalCN,
     compositeStationCount: isOffline ? 0 : (sampledStations.length || pool.length || 1),
     compositeCentroid,
+  };
+}
+
+/**
+ * 统一解析 WAQI `/feed/...` 单站响应为标准 AirQualityRecord（浏览器与 Cloudflare Worker 单一事实源）
+ */
+export function parseWaqiStationResponse(
+  data: any,
+  cityMeta?: CityMeta,
+  nowMs = Date.now()
+): AirQualityRecord {
+  const iaqiRaw = data.iaqi || {};
+
+  // WAQI 返回的 iaqiRaw 键值均为美标 (US EPA) IAQI 分指数
+  const iaqiUS: IAQIValues = {
+    pm25: iaqiRaw.pm25?.v !== undefined ? Math.round(iaqiRaw.pm25.v) : undefined,
+    pm10: iaqiRaw.pm10?.v !== undefined ? Math.round(iaqiRaw.pm10.v) : undefined,
+    o3: iaqiRaw.o3?.v !== undefined ? Math.round(iaqiRaw.o3.v) : undefined,
+    no2: iaqiRaw.no2?.v !== undefined ? Math.round(iaqiRaw.no2.v) : undefined,
+    so2: iaqiRaw.so2?.v !== undefined ? Math.round(iaqiRaw.so2.v) : undefined,
+    co: iaqiRaw.co?.v !== undefined ? Math.round(iaqiRaw.co.v) : undefined,
+  };
+
+  // 由美标分指数逆向还原真实客观的物理质量浓度 (μg/m³，CO 为 mg/m³)
+  const pollutants: PollutantValues = {
+    pm25:
+      iaqiRaw.pm25?.v !== undefined
+        ? convertIAQIToConcentration('pm25', iaqiRaw.pm25.v, 'US')
+        : undefined,
+    pm10:
+      iaqiRaw.pm10?.v !== undefined
+        ? convertIAQIToConcentration('pm10', iaqiRaw.pm10.v, 'US')
+        : undefined,
+    o3:
+      iaqiRaw.o3?.v !== undefined
+        ? convertIAQIToConcentration('o3', iaqiRaw.o3.v, 'US')
+        : undefined,
+    no2:
+      iaqiRaw.no2?.v !== undefined
+        ? convertIAQIToConcentration('no2', iaqiRaw.no2.v, 'US')
+        : undefined,
+    so2:
+      iaqiRaw.so2?.v !== undefined
+        ? convertIAQIToConcentration('so2', iaqiRaw.so2.v, 'US')
+        : undefined,
+    co:
+      iaqiRaw.co?.v !== undefined
+        ? convertIAQIToConcentration('co', iaqiRaw.co.v, 'US')
+        : undefined,
+  };
+
+  const iaqiCN = calculateCNIAQI(pollutants);
+  const geo = data.city?.geo || (cityMeta ? [cityMeta.latitude, cityMeta.longitude] : [0, 0]);
+  const isDomestic = cityMeta ? Boolean(cityMeta.isDomestic) : false;
+  const isNoLiveData = data.aqi === '-' || data.aqi === null || data.aqi === undefined;
+
+  let evaluationCN = evaluateAQI(pollutants, 'CN');
+  let evaluationUS = evaluateAQI(pollutants, 'US');
+
+  if (isNoLiveData) {
+    const lastAqiCN = evaluationCN.aqi || 0;
+    const lastAqiUS = evaluationUS.aqi || 0;
+    evaluationCN = {
+      ...evaluationCN,
+      aqi: lastAqiCN,
+      level: lastAqiCN > 0 ? evaluationCN.level : '暂无数据',
+      levelEn: lastAqiCN > 0 ? evaluationCN.levelEn : 'No Data',
+      color: '#64748b',
+      textColor: '#ffffff',
+      isOffline: true,
+    };
+    evaluationUS = {
+      ...evaluationUS,
+      aqi: lastAqiUS,
+      level: lastAqiUS > 0 ? evaluationUS.level : 'No Data',
+      levelEn: lastAqiUS > 0 ? evaluationUS.levelEn : 'No Data',
+      color: '#64748b',
+      textColor: '#ffffff',
+      isOffline: true,
+    };
+  } else if (evaluationUS.aqi === 0 && typeof data.aqi === 'number' && !isNaN(data.aqi) && data.aqi > 0) {
+    const officialAqi = Math.round(data.aqi);
+    evaluationUS = getUSEvaluation(officialAqi, evaluationUS.primaryPollutant);
+    const estPm25 = convertIAQIToConcentration('pm25', officialAqi, 'US');
+    evaluationCN = evaluateAQI({ pm25: estPm25 }, 'CN');
+  }
+
+  const obsMs = parseObservedTimeMs(data.time?.iso || data.time?.s, data.time?.tz);
+  const tzLabel = extractUtcOffsetLabel(data.time?.tz || data.time?.iso);
+  const freshness = computeFreshness(
+    obsMs,
+    nowMs,
+    undefined,
+    data.time?.iso || data.time?.s || undefined,
+    tzLabel
+  );
+  const provenance: DataProvenance = {
+    providerId: 'waqi',
+    providerName: 'WAQI',
+    tier: 'ground-official',
+  };
+
+  return {
+    id: cityMeta?.id || `station-${data.idx || 'unknown'}`,
+    name: cityMeta?.nameZh || data.city?.name || '未知监测点',
+    nameEn: cityMeta?.nameEn || data.city?.name || 'Unknown Location',
+    country: cityMeta?.country || (isDomestic ? 'CN' : 'GLOBAL'),
+    isDomestic,
+    isOffline: isNoLiveData,
+    stationIdx: typeof data.idx === 'number' ? data.idx : undefined,
+    latitude:
+      typeof geo[0] === 'number' && Number.isFinite(geo[0]) ? geo[0] : (cityMeta?.latitude ?? 0),
+    longitude:
+      typeof geo[1] === 'number' && Number.isFinite(geo[1]) ? geo[1] : (cityMeta?.longitude ?? 0),
+    updateTime: data.time?.s || new Date(nowMs).toISOString(),
+    pollutants,
+    iaqi: iaqiUS,
+    iaqiCN,
+    iaqiUS,
+    evaluationCN,
+    evaluationUS,
+    freshness,
+    provenance,
+    weather: {
+      temp: iaqiRaw.t?.v,
+      humidity: iaqiRaw.h?.v,
+      windSpeed: iaqiRaw.w?.v,
+      pressure: iaqiRaw.p?.v,
+    },
+    forecast: data.forecast?.daily
+      ? {
+          pm25: (data.forecast.daily.pm25 || []).map((f: any) => ({
+            day: f.day,
+            min: typeof f.min === 'number' ? convertIAQIToConcentration('pm25', f.min, 'US') : 0,
+            max: typeof f.max === 'number' ? convertIAQIToConcentration('pm25', f.max, 'US') : 0,
+            avg: typeof f.avg === 'number' ? convertIAQIToConcentration('pm25', f.avg, 'US') : 0,
+          })),
+          pm10: data.forecast.daily.pm10 || [],
+          o3: data.forecast.daily.o3 || [],
+          uvi: data.forecast.daily.uvi || [],
+        }
+      : undefined,
+    sourceAttribution: data.attributions || [
+      { name: 'World Air Quality Index Project', url: 'https://waqi.info/' },
+    ],
   };
 }

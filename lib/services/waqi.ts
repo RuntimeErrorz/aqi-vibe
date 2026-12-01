@@ -1,22 +1,19 @@
 import {
   AirQualityRecord,
   PollutantValues,
-  IAQIValues,
   CityMeta,
   WeatherInfo,
   DataProvenance,
   FreshnessMeta,
 } from '../types';
-import { evaluateAQI, getUSEvaluation, convertIAQIToConcentration, calculateCNIAQI } from '../aqi-calculator';
 import { findCity } from '../constants/cities';
 import {
   aggregateCompositeRecord,
   extractStationMetricsFromIaqi,
+  parseWaqiStationResponse,
   preferOfficialStations,
 } from './composite-aggregator';
 import {
-  computeFreshness,
-  extractUtcOffsetLabel,
   parseObservedTimeMs,
   pruneStaleStations,
   sortStationsByFreshnessAndDistance,
@@ -35,7 +32,6 @@ const WAQI_TOKENS: string[] = (
   .split(/[,\s]+/)
   .map((t) => t.trim())
   .filter((t) => Boolean(t) && !t.startsWith('your_'));
-const WAQI_TOKEN = WAQI_TOKENS[0] || '';
 
 let waqiTokenCursor = 0;
 function getNextWaqiToken(): string {
@@ -86,7 +82,7 @@ export async function fetchWAQICityData(cityIdentifier: string): Promise<AirQual
         if (res.ok) {
           const json = await res.json();
           if (json.status === 'ok' && json.data) {
-            return parseWAQIResponse(json.data, cityMeta);
+            return parseWaqiStationResponse(json.data, cityMeta);
           }
         }
       } catch {}
@@ -107,7 +103,7 @@ export async function fetchWAQICityData(cityIdentifier: string): Promise<AirQual
       throw new Error(`WAQI API error: ${json.data || 'Unknown error'}`);
     }
 
-    return parseWAQIResponse(json.data, cityMeta);
+    return parseWaqiStationResponse(json.data, cityMeta);
   } catch (err: any) {
     console.warn(`[WAQI] Fetch failed for ${cityIdentifier}:`, err?.message || err);
     throw new Error(err?.message || `WAQI 暂未收录该站点或当前无数据发布`);
@@ -137,7 +133,7 @@ export async function fetchWAQIStationByUid(
     const cleanName = stationName || extractCleanStationName(json.data.city?.name || '', cityMeta?.nameZh);
     const displayName = cityMeta ? cityMeta.nameZh : cleanName;
 
-    const parsed = parseWAQIResponse(json.data, cityMeta);
+    const parsed = parseWaqiStationResponse(json.data, cityMeta);
     return {
       ...parsed,
       name: displayName,
@@ -502,131 +498,6 @@ export async function fetchWAQICityCompositeData(
   const enriched = [firstStation, ...restEnriched];
 
   return aggregateCompositeRecord(baseRecord, enriched, cityMeta, 'CN', false);
-}
-
-function parseWAQIResponse(data: any, cityMeta?: any): AirQualityRecord {
-  const iaqiRaw = data.iaqi || {};
-  
-  // 1. WAQI 官方 API 返回的 iaqiRaw 键值（pm25.v、pm10.v 等）均为美标 (US EPA NowCast) IAQI 分指数
-  // 官方页面每一行也明确标注为 "PM2.5 AQI: 46", "PM10 AQI: 21" 等无量纲分指数。
-  const iaqiUS: IAQIValues = {
-    pm25: iaqiRaw.pm25?.v !== undefined ? Math.round(iaqiRaw.pm25.v) : undefined,
-    pm10: iaqiRaw.pm10?.v !== undefined ? Math.round(iaqiRaw.pm10.v) : undefined,
-    o3: iaqiRaw.o3?.v !== undefined ? Math.round(iaqiRaw.o3.v) : undefined,
-    no2: iaqiRaw.no2?.v !== undefined ? Math.round(iaqiRaw.no2.v) : undefined,
-    so2: iaqiRaw.so2?.v !== undefined ? Math.round(iaqiRaw.so2.v) : undefined,
-    co: iaqiRaw.co?.v !== undefined ? Math.round(iaqiRaw.co.v) : undefined,
-  };
-
-  // 2. 根据美标 US EPA 断点逆向求出真实客观的物理质量浓度 (μg/m³，CO 为 mg/m³)
-  // 空气中的物理微克质量浓度是客观存在的大气物理量，绝不随用户切换国标/美标而发生改变
-  const pollutants: PollutantValues = {
-    pm25: iaqiRaw.pm25?.v !== undefined ? convertIAQIToConcentration('pm25', iaqiRaw.pm25.v, 'US') : undefined,
-    pm10: iaqiRaw.pm10?.v !== undefined ? convertIAQIToConcentration('pm10', iaqiRaw.pm10.v, 'US') : undefined,
-    o3: iaqiRaw.o3?.v !== undefined ? convertIAQIToConcentration('o3', iaqiRaw.o3.v, 'US') : undefined,
-    no2: iaqiRaw.no2?.v !== undefined ? convertIAQIToConcentration('no2', iaqiRaw.no2.v, 'US') : undefined,
-    so2: iaqiRaw.so2?.v !== undefined ? convertIAQIToConcentration('so2', iaqiRaw.so2.v, 'US') : undefined,
-    co: iaqiRaw.co?.v !== undefined ? convertIAQIToConcentration('co', iaqiRaw.co.v, 'US') : undefined,
-  };
-
-  // 3. 基于客观物理质量浓度计算中国国标 (HJ 633-2012) 分指数
-  const iaqiCN = calculateCNIAQI(pollutants);
-
-  const geo = data.city?.geo || (cityMeta ? [cityMeta.latitude, cityMeta.longitude] : [39.9, 116.4]);
-  const isDomestic = cityMeta ? Boolean(cityMeta.isDomestic) : false;
-
-  const isNoLiveData = data.aqi === '-' || data.aqi === null || data.aqi === undefined;
-
-  let evaluationCN = evaluateAQI(pollutants, 'CN');
-  let evaluationUS = evaluateAQI(pollutants, 'US');
-
-  // 若官方明确发布 aqi 为 '-' (或缺失)：保留基于最后实测浓度的计算值，使用沉稳灰指示停更，但保持等级与健康建议的纯净语义
-  if (isNoLiveData) {
-    const lastAqiCN = evaluationCN.aqi || 0;
-    const lastAqiUS = evaluationUS.aqi || 0;
-
-    evaluationCN = {
-      ...evaluationCN,
-      aqi: lastAqiCN,
-      level: lastAqiCN > 0 ? evaluationCN.level : '暂无数据',
-      levelEn: lastAqiCN > 0 ? evaluationCN.levelEn : 'No Data',
-      color: '#64748b', // 灰色指示停更
-      textColor: '#ffffff',
-      isOffline: true,
-    };
-
-    evaluationUS = {
-      ...evaluationUS,
-      aqi: lastAqiUS,
-      level: lastAqiUS > 0 ? evaluationUS.level : 'No Data',
-      levelEn: lastAqiUS > 0 ? evaluationUS.levelEn : 'No Data',
-      color: '#64748b', // 灰色指示停更
-      textColor: '#ffffff',
-      isOffline: true,
-    };
-  } else if (evaluationUS.aqi === 0 && typeof data.aqi === 'number' && !isNaN(data.aqi) && data.aqi > 0) {
-    // 严格遵守 AQI 计算公理：仅在全部实测分项污染物均缺失时，才使用 WAQI 顶层 data.aqi 作为兜底，并同步折算国标
-    const officialAqi = Math.round(data.aqi);
-    evaluationUS = getUSEvaluation(officialAqi, evaluationUS.primaryPollutant);
-    const estPm25 = convertIAQIToConcentration('pm25', officialAqi, 'US');
-    evaluationCN = evaluateAQI({ pm25: estPm25 }, 'CN');
-  }
-
-  const obsMs = parseObservedTimeMs(data.time?.iso || data.time?.s, data.time?.tz);
-  const tzLabel = extractUtcOffsetLabel(data.time?.tz || data.time?.iso);
-  const freshness = computeFreshness(
-    obsMs,
-    Date.now(),
-    undefined,
-    data.time?.iso || data.time?.s || undefined,
-    tzLabel
-  );
-  const provenance: DataProvenance = {
-    providerId: 'waqi',
-    providerName: 'WAQI',
-    tier: 'ground-official',
-  };
-
-  return {
-    id: cityMeta?.id || `station-${data.idx || 'unknown'}`,
-    name: cityMeta?.nameZh || data.city?.name || '未知监测点',
-    nameEn: cityMeta?.nameEn || data.city?.name || 'Unknown Location',
-    country: cityMeta?.country || (isDomestic ? 'CN' : 'GLOBAL'),
-    isDomestic,
-    isOffline: isNoLiveData,
-    stationIdx: typeof data.idx === 'number' ? data.idx : undefined,
-    latitude: typeof geo[0] === 'number' && Number.isFinite(geo[0]) ? geo[0] : 0,
-    longitude: typeof geo[1] === 'number' && Number.isFinite(geo[1]) ? geo[1] : 0,
-    updateTime: data.time?.s || new Date().toLocaleString(),
-    pollutants,
-    iaqi: iaqiUS,
-    iaqiCN,
-    iaqiUS,
-    evaluationCN,
-    evaluationUS,
-    freshness,
-    provenance,
-    weather: {
-      temp: iaqiRaw.t?.v,
-      humidity: iaqiRaw.h?.v,
-      windSpeed: iaqiRaw.w?.v,
-      pressure: iaqiRaw.p?.v,
-    },
-    forecast: data.forecast?.daily ? {
-      pm25: (data.forecast.daily.pm25 || []).map((f: any) => ({
-        day: f.day,
-        min: typeof f.min === 'number' ? convertIAQIToConcentration('pm25', f.min, 'US') : 0,
-        max: typeof f.max === 'number' ? convertIAQIToConcentration('pm25', f.max, 'US') : 0,
-        avg: typeof f.avg === 'number' ? convertIAQIToConcentration('pm25', f.avg, 'US') : 0,
-      })),
-      pm10: data.forecast.daily.pm10 || [],
-      o3: data.forecast.daily.o3 || [],
-      uvi: data.forecast.daily.uvi || [],
-    } : undefined,
-    sourceAttribution: data.attributions || [
-      { name: 'World Air Quality Index Project', url: 'https://waqi.info/' }
-    ],
-  };
 }
 
 

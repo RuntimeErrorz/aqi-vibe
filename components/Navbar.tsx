@@ -21,30 +21,37 @@ import {
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const { standard, toggleStandard, onlyPm25, toggleOnlyPm25, mounted } = useStandard();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // 单一互斥浮层状态：确保移动端抽屉与城市搜索面板严格互斥，杜绝重叠遮挡与焦点冲突
+  const [activeOverlay, setActiveOverlay] = useState<'none' | 'menu' | 'search'>('none');
+  const isMobileMenuOpen = activeOverlay === 'menu';
+  const isSearchOpen = activeOverlay === 'search';
 
-  // 路由跳转时自动关闭移动端菜单
+  // 路由跳转时自动关闭任意已打开的顶栏浮层
   useEffect(() => {
-    setIsMobileMenuOpen(false);
+    setActiveOverlay('none');
   }, [pathname]);
 
-  // 当移动端抽屉打开时，锁定 body 滚动防止穿透
+  // 移动端全屏遮罩激活时锁定 body 滚动防止穿透（桌面端城市下拉不锁滚动，避免滚动条抖动）
   useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const syncBodyLock = () => {
+      const shouldLock = activeOverlay === 'menu' || (activeOverlay === 'search' && mq.matches);
+      document.body.style.overflow = shouldLock ? 'hidden' : '';
+    };
+    syncBodyLock();
+    mq.addEventListener('change', syncBodyLock);
     return () => {
+      mq.removeEventListener('change', syncBodyLock);
       document.body.style.overflow = '';
     };
-  }, [isMobileMenuOpen]);
+  }, [activeOverlay]);
 
-  // 按 Escape 键自动关闭移动端菜单
+  // 按 Escape 键关闭顶栏浮层
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIsMobileMenuOpen(false);
+        setActiveOverlay('none');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -59,14 +66,20 @@ export const Navbar: React.FC = () => {
   ];
 
   return (
-    <header className="sticky top-0 z-[9999] w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+    <header className="sticky top-0 z-[9999] w-full border-b border-slate-200/80 shadow-sm">
+      {/* 独立毛玻璃背景层：避免 backdrop-filter 挂载在 <header> 祖先上破坏子级 position: fixed 视口定位 */}
+      <div
+        className="absolute inset-0 bg-white/95 backdrop-blur-md pointer-events-none"
+        aria-hidden="true"
+      />
+
       {/* 主导航条 */}
-      <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-2">
+      <div className="relative max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-1.5 sm:gap-2">
         {/* 左侧：Logo + 全局城市检索与关注胶囊 */}
-        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 lg:justify-self-start">
+        <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0 flex-1 lg:flex-initial lg:justify-self-start">
           <Link
             href="/"
-            onClick={() => setIsMobileMenuOpen(false)}
+            onClick={() => setActiveOverlay('none')}
             className="flex items-center space-x-2 sm:space-x-2.5 group shrink-0"
           >
             <div className="w-7 h-7 sm:w-[30px] sm:h-[30px] rounded-lg bg-sky-600 flex items-center justify-center shadow-sm shadow-sky-600/20 group-hover:scale-105 transition-transform shrink-0">
@@ -79,7 +92,10 @@ export const Navbar: React.FC = () => {
             </div>
           </Link>
 
-          <HeaderCitySwitcher />
+          <HeaderCitySwitcher
+            isOpen={isSearchOpen}
+            onOpenChange={(open) => setActiveOverlay(open ? 'search' : 'none')}
+          />
         </div>
 
         {/* 桌面端菜单项 (lg 及以上展示，三栏等分网格锁定屏幕绝对居中) */}
@@ -256,29 +272,30 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* 移动端/平板竖屏顶栏右侧快捷区域：紧凑 PM2.5 切换 + 标准切换键 + 汉堡按钮 */}
-        <div className="flex lg:hidden items-center space-x-1.5 shrink-0">
+        <div className="flex lg:hidden items-center space-x-1 sm:space-x-1.5 shrink-0">
           {/* 移动端 PM2.5 纯净模式快捷切换 */}
           <button
             type="button"
             onClick={toggleOnlyPm25}
-            className={`flex items-center space-x-1 px-2 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0 ${
+            className={`flex items-center space-x-1 px-1.5 sm:px-2 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0 ${
               onlyPm25
                 ? 'bg-sky-600 text-white border-sky-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
             }`}
             title="点击开启/关闭只看 PM2.5 模式"
           >
-            <Filter className="w-3 h-3 shrink-0" />
+            <Filter className="hidden xs:block w-3 h-3 shrink-0" />
             <span>PM2.5</span>
           </button>
 
           {/* 移动端 1 键快速切换胶囊 */}
           <button
+            type="button"
             onClick={toggleStandard}
-            className="flex items-center space-x-1 px-2 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 shadow-xs text-xs font-bold transition-all cursor-pointer select-none whitespace-nowrap shrink-0"
+            className="flex items-center space-x-1 px-1.5 sm:px-2 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none whitespace-nowrap shrink-0"
             title="点击快速切换标准"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
             <span className="text-slate-800 whitespace-nowrap">
               {!mounted ? (
                 <span className="inline-block w-6 h-3 bg-slate-200 rounded animate-pulse" />
@@ -293,9 +310,11 @@ export const Navbar: React.FC = () => {
           {/* 移动端汉堡菜单折叠按钮 */}
           <button
             type="button"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-xs transition-colors cursor-pointer"
+            data-navbar-overlay-trigger="true"
+            onClick={() => setActiveOverlay((prev) => (prev === 'menu' ? 'none' : 'menu'))}
+            className="p-1.5 sm:p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-xs transition-colors cursor-pointer"
             aria-label={isMobileMenuOpen ? '关闭菜单' : '打开菜单'}
+            aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? (
               <X className="w-5 h-5 text-slate-900" />
@@ -306,18 +325,18 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* 移动端背景半透明遮罩 (点击可直接关闭抽屉) */}
+      {/* 移动端背景半透明遮罩 (独立视口 fixed 定位，点击可直接关闭抽屉) */}
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 top-16 bg-slate-900/30 backdrop-blur-sm z-40 lg:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
+          onClick={() => setActiveOverlay('none')}
           aria-hidden="true"
         />
       )}
 
-      {/* 移动端折叠抽屉面板 (Mobile Navigation Drawer) */}
+      {/* 移动端折叠抽屉面板 (独立 fixed 浮层，不撑开 <header> 高度且严格与搜索面板互斥) */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden relative z-50 border-t border-slate-200/90 bg-white shadow-2xl max-h-[calc(100vh-4rem)] overflow-y-auto">
+        <div className="lg:hidden fixed inset-x-0 top-16 z-50 border-t border-slate-200/90 bg-white shadow-2xl max-h-[calc(100dvh-4rem)] overflow-y-auto">
           <div className="px-4 py-4 space-y-4">
             {/* 移动端导航主链接 */}
             <div className="space-y-1">
@@ -328,7 +347,7 @@ export const Navbar: React.FC = () => {
                   <Link
                     key={link.href}
                     href={link.href}
-                    onClick={() => setIsMobileMenuOpen(false)}
+                    onClick={() => setActiveOverlay('none')}
                     className={`flex items-center justify-between p-3 rounded-xl text-sm font-semibold transition-all ${
                       isActive
                         ? 'bg-sky-50 text-sky-600 border border-sky-200/80 shadow-xs'

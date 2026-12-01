@@ -322,15 +322,6 @@ export function formatLocalTimeForCityWithTz(
   };
 }
 
-export function formatLocalTimeForCity(
-  observedAtMs: number,
-  country?: string,
-  longitude?: number,
-  latitude?: number
-): string {
-  return formatLocalTimeForCityWithTz(observedAtMs, country, longitude, latitude).localTime;
-}
-
 /**
  * Validate whether an upstream `observedAtLocal` string's timezone offset is plausible for the city.
  * Guards against upstream bugs (e.g. OpenAQ returning "+00:00" UTC as `datetime.local` for a UTC+8 or UTC-5 city).

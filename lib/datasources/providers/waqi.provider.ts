@@ -86,6 +86,9 @@ async function resolveWaqiStationIdxForCity(
       `https://api.waqi.info/feed/${encodeURIComponent(slug)}/?token=${pickToken(tokens)}`,
       { cache: 'no-store', signal: createTimeoutSignal(timeoutMs, ctx.signal) }
     );
+    if (res.status === 401 || res.status === 403 || res.status === 429) {
+      throw createHttpError(res.status, `WAQI slug HTTP ${res.status}`);
+    }
     if (res.ok) {
       const json = (await res.json()) as any;
       assertWaqiNotRateLimitedOrAuthError(json, 'WAQI slug');
@@ -95,7 +98,8 @@ async function resolveWaqiStationIdxForCity(
         return idx;
       }
     }
-  } catch {
+  } catch (err: any) {
+    if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
     // Fall through to bounds resolution
   }
 
@@ -109,8 +113,12 @@ async function resolveWaqiStationIdxForCity(
       `https://api.waqi.info/v2/map/bounds?latlng=${minLat},${minLon},${maxLat},${maxLon}&token=${pickToken(tokens)}`,
       { cache: 'no-store', signal: createTimeoutSignal(timeoutMs, ctx.signal) }
     );
+    if (res.status === 401 || res.status === 403 || res.status === 429) {
+      throw createHttpError(res.status, `WAQI bounds HTTP ${res.status}`);
+    }
     if (res.ok) {
       const json = (await res.json()) as any;
+      assertWaqiNotRateLimitedOrAuthError(json, 'WAQI bounds');
       if (json?.status === 'ok' && Array.isArray(json.data)) {
         const normalized = json.data
           .map((item: any) => boundItemToNormalized(item, ctx.nowMs))
@@ -125,7 +133,9 @@ async function resolveWaqiStationIdxForCity(
         }
       }
     }
-  } catch {}
+  } catch (err: any) {
+    if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
+  }
 
   return null;
 }
@@ -555,9 +565,12 @@ export const waqiProvider: AirQualityProvider = {
           `https://api.waqi.info/feed/${encodeWaqiTarget(target)}/?token=${pickToken(tokens)}`,
           { cache: 'no-store', signal: createTimeoutSignal(timeoutMs, ctx.signal) }
         );
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          throw createHttpError(res.status, `WAQI forecast HTTP ${res.status}`);
+        }
         if (!res.ok) return null;
         const json = (await res.json()) as any;
-        assertWaqiNotRateLimitedOrAuthError(json, 'WAQI slug');
+        assertWaqiNotRateLimitedOrAuthError(json, 'WAQI forecast');
         if (json?.status !== 'ok' || !json.data) return null;
         if (city && typeof json.data.idx === 'number' && json.data.idx > 0) {
           setCityWaqiIdxCache(city.id, json.data.idx, ctx.nowMs);
@@ -572,7 +585,9 @@ export const waqiProvider: AirQualityProvider = {
           try {
             const list = await fetchForecastByTarget(`@${cachedIdx.idx}`);
             if (list) return { list, source: 'WAQI 官方站点扩散模型' };
-          } catch {}
+          } catch (err: any) {
+            if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
+          }
         }
 
         const slug = city.waqiSlug || city.nameEn.toLowerCase();
@@ -580,7 +595,9 @@ export const waqiProvider: AirQualityProvider = {
           try {
             const list = await fetchForecastByTarget(slug);
             if (list) return { list, source: 'WAQI 官方站点扩散模型' };
-          } catch {}
+          } catch (err: any) {
+            if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
+          }
         }
 
         // 2. Fallback: resolve freshest official station within ±0.35° urban boundary
@@ -589,7 +606,9 @@ export const waqiProvider: AirQualityProvider = {
           try {
             const list = await fetchForecastByTarget(`@${resolvedIdx}`);
             if (list) return { list, source: 'WAQI 官方站点扩散模型' };
-          } catch {}
+          } catch (err: any) {
+            if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
+          }
         }
       }
 

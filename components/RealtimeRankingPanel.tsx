@@ -14,69 +14,26 @@ import {
   X,
   Users,
 } from 'lucide-react';
-import { formatPopulation } from '@/lib/constants/cities';
+import {
+  formatPopulation,
+  POPULATION_THRESHOLDS,
+  type PopulationTier,
+} from '@/lib/constants/cities';
 import { getCountryInfo } from '@/lib/constants/countries';
+import type { RankedCityItem, RankingApiResponse } from '@/lib/services/realtime-ranking';
 import { PaginationJumper } from './PaginationJumper';
 
-export type PopulationTier = 'all' | '1000w' | '500w' | '100w' | '10w';
-
-const POPULATION_THRESHOLDS: Record<PopulationTier, number> = {
-  all: 0,
-  '1000w': 10_000_000,
-  '500w': 5_000_000,
-  '100w': 1_000_000,
-  '10w': 100_000,
-};
+export type { PopulationTier, RankedCityItem };
 
 const DEFAULT_POPULATION_TIER: PopulationTier = '500w';
 const STORAGE_KEY_POPULATION_TIER = 'aqi_vibe_ranking_population_tier';
-
-export interface RankedCityItem {
-  id: string;
-  nameZh: string;
-  nameEn: string;
-  country: string;
-  province?: string;
-  latitude: number;
-  longitude: number;
-  isDomestic: boolean;
-  aqi: number;
-  aqiUS?: number;
-  aqiCN?: number;
-  pm25AqiUS?: number;
-  pm25AqiCN?: number;
-  pm25?: number;
-  stationsCount: number;
-  population?: number;
-  repAqiUS?: number;
-  repAqiCN?: number;
-  repPm25AqiUS?: number;
-  repPm25AqiCN?: number;
-  repPm25?: number;
-  repStationName?: string;
-  repStationUid?: number;
-}
 
 export interface RankedCityWithOrder extends RankedCityItem {
   cleanRank: number; // 在最清新榜中的绝对排名
   pollutedRank: number; // 在最污染榜中的绝对排名
 }
 
-interface RankingData {
-  success: boolean;
-  updatedAt: string;
-  totalStations: number;
-  totalCities: number;
-  isRefreshing?: boolean;
-  domestic: {
-    cleanest: RankedCityItem[];
-    polluted: RankedCityItem[];
-  };
-  global: {
-    cleanest: RankedCityItem[];
-    polluted: RankedCityItem[];
-  };
-}
+type RankingData = RankingApiResponse;
 
 interface RealtimeRankingPanelProps {
   onSelectCity: (city: RankedCityItem) => void;
@@ -479,9 +436,55 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
     );
   };
 
+  const metricModeToggle = (
+    <div className="flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 text-xs font-semibold shrink-0">
+      <button
+        type="button"
+        onClick={() => setMetricMode('avg')}
+        className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
+          metricMode === 'avg'
+            ? 'bg-white text-sky-700 shadow-2xs font-bold'
+            : 'text-slate-500 hover:text-slate-900'
+        }`}
+        title="全市均值：统计都会区全域所有在册监测站的综合加权均值"
+      >
+        <span>全市均值</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setMetricMode('rep')}
+        className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
+          metricMode === 'rep'
+            ? 'bg-white text-indigo-700 shadow-2xs font-bold'
+            : 'text-slate-500 hover:text-slate-900'
+        }`}
+        title="市中心站：选取离市中心法定经纬度最近的在册核心基准站"
+      >
+        <span>市中心站</span>
+      </button>
+    </div>
+  );
+
+  const pageSizeSelect = (
+    <div className="relative inline-flex items-center shrink-0">
+      <select
+        value={pageSize}
+        onChange={(e) => setPageSize(Number(e.target.value))}
+        aria-label="设置每页显示数量"
+        className="appearance-none h-8 pl-2.5 pr-6 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
+        title="设置每页显示数量"
+      >
+        <option value={10}>10条/页</option>
+        <option value={20}>20条/页</option>
+        <option value={50}>50条/页</option>
+      </select>
+      <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5" />
+    </div>
+  );
+
   return (
     <div id="realtime-ranking-section" className={`glass-panel rounded-2xl p-4 sm:p-5 flex flex-col ${className || 'space-y-3.5'}`}>
-      {/* 头部区域：第一行（标题 + 更新时间 + 快捷刷新），第二行（搜索 + 范围Tab + 人口筛选 + 分页大小） */}
+      {/* 头部区域：第一行（标题 + 更新时间 + 桌面端快捷控制），第二行（搜索 + 范围Tab + 人口筛选 + 移动端控制） */}
       <div className="space-y-3 pb-3 border-b border-slate-100 shrink-0">
         {/* 第一行：标题与更新时间 */}
         <div className="flex items-center justify-between gap-3">
@@ -520,50 +523,10 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             </div>
           </div>
 
-          {/* 顶部右侧控制区 (sm及以上展示完整口径与分页，移动端只保留极简刷新按钮防止挤压) */}
-          <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
-            {/* 测站口径切换开关：桌面端常驻第一行 */}
-            <div className="hidden sm:flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 text-xs font-semibold shrink-0">
-              <button
-                type="button"
-                onClick={() => setMetricMode('avg')}
-                className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
-                  metricMode === 'avg'
-                    ? 'bg-white text-sky-700 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="全市均值：统计都会区全域所有在册监测站的综合加权均值"
-              >
-                <span>全市均值</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMetricMode('rep')}
-                className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
-                  metricMode === 'rep'
-                    ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="市中心站：选取离市中心法定经纬度最近的在册核心基准站"
-              >
-                <span>市中心站</span>
-              </button>
-            </div>
-
-            {/* 每页条数选择：桌面端常驻第一行 */}
-            <div className="relative hidden sm:inline-flex items-center shrink-0">
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="appearance-none h-8 pl-2.5 pr-6 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
-                title="设置每页显示数量"
-              >
-                <option value={10}>10条/页</option>
-                <option value={20}>20条/页</option>
-                <option value={50}>50条/页</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5" />
-            </div>
+          {/* 顶部右侧控制区 (sm 及以上展示完整口径与分页) */}
+          <div className="hidden sm:flex items-center space-x-2 shrink-0">
+            {metricModeToggle}
+            {pageSizeSelect}
           </div>
         </div>
 
@@ -621,7 +584,9 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                   ) : (
                     searchMatchedCities.slice(0, 8).map((c) => {
                       const currentAqi = getCityCurrentAqi(c);
-                      const currentPm25 = metricMode === 'rep' ? (c.repPm25 ?? c.pm25) : c.pm25;
+                      const exactComp = metricMode === 'avg' && isCityCompositeFresh(c.id) ? cityCompositeRecords[c.id] : undefined;
+                      const currentPm25 =
+                        metricMode === 'rep' ? (c.repPm25 ?? c.pm25) : (exactComp?.pollutants.pm25 ?? c.pm25);
                       const evaluation = standard === 'CN' ? getCNEvaluation(currentAqi) : getUSEvaluation(currentAqi);
                       const showProvince = !c.isDomestic && c.country !== 'CN' && Boolean(c.province);
                       const popPrefix = c.population ? `👥 ${formatPopulation(c.population)} · ` : '';
@@ -738,51 +703,10 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             </div>
           </div>
 
-          {/* 移动端专属控制组 (< sm 时展示，流式融入工具栏，整齐排布绝不挤压) */}
+          {/* 移动端专属控制组 (< sm 时展示，复用同一份口径切换与每页条数控件) */}
           <div className="flex sm:hidden items-center space-x-1.5 shrink-0">
-
-            {/* 测站口径切换开关 */}
-            <div className="flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 text-xs font-semibold shrink-0">
-              <button
-                type="button"
-                onClick={() => setMetricMode('avg')}
-                className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
-                  metricMode === 'avg'
-                    ? 'bg-white text-sky-700 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="全市均值：统计都会区全域所有在册监测站的综合加权均值"
-              >
-                <span>全市均值</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMetricMode('rep')}
-                className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
-                  metricMode === 'rep'
-                    ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="市中心站：选取离市中心法定经纬度最近的在册核心基准站"
-              >
-                <span>市中心站</span>
-              </button>
-            </div>
-
-            {/* 每页条数选择 */}
-            <div className="relative inline-flex items-center shrink-0">
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="appearance-none h-8 pl-2.5 pr-6 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
-                title="设置每页显示数量"
-              >
-                <option value={10}>10条/页</option>
-                <option value={20}>20条/页</option>
-                <option value={50}>50条/页</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5" />
-            </div>
+            {metricModeToggle}
+            {pageSizeSelect}
           </div>
         </div>
       </div>
