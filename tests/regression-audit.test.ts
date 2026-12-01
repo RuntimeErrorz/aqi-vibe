@@ -5,6 +5,8 @@ import { aggregateCompositeRecord } from '@/lib/services/composite-aggregator';
 import {
   buildRankingSnapshotFromDraft,
   extractBestWaqiStationIdxFromDraft,
+  extractStationsFromRankingDraft,
+  RANKING_DRAFT_KEY,
   runRankingCronBatch,
   KVNamespaceLike,
 } from '@/lib/services/cf-ranking-engine';
@@ -800,5 +802,90 @@ describe('Codebase Audit Regression Guards', () => {
     await putPack(nowMs - 7 * 60 * 60_000, ['2026-11-27', '2026-11-28', '2026-11-29']);
     const stale = await readHotCityFromKV(kv, 'cn-beijing', nowMs);
     expect(stale?.forecast5Day).toBeUndefined();
+  });
+
+  it('backfills empty station dropdown list for QWeather cities (e.g. Shanghai) from KV ranking:draft with 0 external calls and isolates QWeather Hero average', async () => {
+    const nowMs = Date.now();
+    const shanghai = findCity('cn-shanghai')!;
+    const kvStore = new Map<string, string>();
+    const kv: KVNamespaceLike = {
+      get: async (k) => kvStore.get(k) ?? null,
+      put: async (k, v) => {
+        kvStore.set(k, v);
+      },
+    };
+
+    // Pack 6 holds cn-shanghai; simulate QWeather snapshot where auxiliary WAQI bounds timed out (stations: [])
+    const qweatherBase: AirQualityRecord = {
+      id: shanghai.id,
+      name: shanghai.nameZh,
+      nameEn: shanghai.nameEn,
+      country: 'CN',
+      isDomestic: true,
+      latitude: shanghai.latitude,
+      longitude: shanghai.longitude,
+      updateTime: new Date(nowMs - 10 * 60_000).toISOString(),
+      pollutants: { pm25: 28, pm10: 44, o3: 72 },
+      iaqi: { pm25: 40 },
+      evaluationCN: evaluateAQI({ pm25: 28, pm10: 44, o3: 72 }, 'CN'),
+      evaluationUS: evaluateAQI({ pm25: 28, pm10: 44, o3: 72 }, 'US'),
+      provenance: {
+        providerId: 'qweather',
+        providerName: '和风天气',
+        tier: 'station-grid-fusion',
+      },
+    };
+    await kv.put(
+      getHotPackKey(6),
+      JSON.stringify({
+        packIndex: 6,
+        updatedAt: new Date(nowMs - 5 * 60_000).toISOString(),
+        updatedAtMs: nowMs - 5 * 60_000,
+        cities: {
+          'cn-shanghai': {
+            success: true,
+            cityId: 'cn-shanghai',
+            baseRecord: qweatherBase,
+            stations: [],
+            compositeRecord: qweatherBase,
+            totalOfficialStations: 0,
+            sampledStations: 1,
+            updatedAt: new Date(nowMs - 5 * 60_000).toISOString(),
+            provenance: qweatherBase.provenance,
+          },
+        },
+      })
+    );
+    await kv.put(
+      RANKING_DRAFT_KEY,
+      JSON.stringify({
+        updatedAt: nowMs - 60_000,
+        lastBatch: 3,
+        cities: {
+          'cn-shanghai': {
+            '-8888': { a: 99, p: 35, d: 0.5, n: 'Community Sensor', t: nowMs - 60_000, la: 31.23, lo: 121.47 },
+            '1437': { a: 55, p: 14, d: 1.8, n: '静安监测站', t: nowMs - 60_000, la: 31.228, lo: 121.448 },
+            '1438': { a: 62, p: 17, d: 4.5, n: '徐汇上师大', t: nowMs - 60_000, la: 31.165, lo: 121.412 },
+          },
+        },
+      })
+    );
+
+    const res = await worker.fetch(
+      new Request('https://aqi.example.com/api/city-realtime?city=cn-shanghai'),
+      { ASSETS: dummyAssets, RANKING_KV: kv }
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as any;
+    expect(json.stations.length).toBe(2); // Negative community sensor excluded; official stations ordered by distance
+    expect(json.stations.map((s: any) => s.uid)).toEqual([1437, 1438]);
+    expect(json.stations[0].providerId).toBe('waqi');
+    expect(json.stations[0].pm25).toBeUndefined(); // Never fake measured pm25 from draft AQI
+    expect(json.waqiStationIdx).toBe(1437);
+
+    // Ensure QWeather Hero average is strictly isolated from auxiliary WAQI dropdown stations
+    const comp = aggregateCompositeRecord(qweatherBase, json.stations, shanghai, 'CN', false);
+    expect(comp.pollutants.pm25).toBe(28);
+    expect(extractStationsFromRankingDraft(undefined, shanghai, nowMs)).toEqual([]);
   });
 });

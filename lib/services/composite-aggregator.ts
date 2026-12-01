@@ -24,6 +24,7 @@ import { filterSpatialOutliersByValue, getDistanceKm } from '../utils/common';
 
 export interface StationCompositeSample {
   uid: number;
+  stationId?: string;
   providerId?: string;
   lat: number;
   lon: number;
