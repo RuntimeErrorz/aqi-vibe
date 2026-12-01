@@ -38,6 +38,7 @@ import {
   calculateUSIAQI,
   evaluateAQI,
   convertIAQIToConcentration,
+  getCNEvaluation,
   getUSEvaluation,
 } from '@/lib/aqi-calculator';
 import { AirQualityRecord, CityMeta, ForecastDay, ProviderId } from '@/lib/types';
@@ -1308,7 +1309,27 @@ function DashboardPageContent() {
                   const val = item.val ?? 0;
                   const percent = Math.min(100, Math.round((val / item.max) * 100));
                   const itemIAQI = activeIAQI[item.key as keyof typeof activeIAQI];
+                  const hasIAQI = itemIAQI !== undefined && itemIAQI > 0;
+                  const itemEval = hasIAQI
+                    ? standard === 'CN'
+                      ? getCNEvaluation(itemIAQI, item.key)
+                      : getUSEvaluation(itemIAQI, item.key)
+                    : null;
                   const isSafe = val > 0 && val <= item.limit;
+                  const badgeText = itemEval ? itemEval.level : isSafe ? '优' : '偏高';
+                  const badgeStyleClass = (() => {
+                    if (!hasIAQI) {
+                      return isSafe
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                        : 'bg-amber-50 text-amber-700 border border-amber-200/80';
+                    }
+                    if (itemIAQI <= 50) return 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
+                    if (itemIAQI <= 100) return 'bg-amber-50 text-amber-700 border border-amber-200/80';
+                    if (itemIAQI <= 150) return 'bg-orange-50 text-orange-700 border border-orange-200/80';
+                    if (itemIAQI <= 200) return 'bg-red-50 text-red-700 border border-red-200/80';
+                    if (itemIAQI <= 300) return 'bg-purple-50 text-purple-700 border border-purple-200/80';
+                    return 'bg-rose-100 text-rose-900 border border-rose-300/80';
+                  })();
 
                   return (
                     <div
@@ -1342,7 +1363,7 @@ function DashboardPageContent() {
                         <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden mb-1 sm:mb-1.5">
                           <div
                             className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${percent}%`, backgroundColor: item.color }}
+                            style={{ width: `${percent}%`, backgroundColor: itemEval ? itemEval.color : item.color }}
                           ></div>
                         </div>
                         <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs text-slate-500 font-mono min-w-0">
@@ -1351,13 +1372,9 @@ function DashboardPageContent() {
                           </span>
                           {val > 0 && (
                             <span
-                              className={`text-[11px] sm:text-xs font-bold px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${
-                                isSafe
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200/80'
-                              }`}
+                              className={`text-[11px] sm:text-xs font-bold px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ${badgeStyleClass}`}
                             >
-                              {isSafe ? '清洁优' : '略偏高'}
+                              {badgeText}
                             </span>
                           )}
                         </div>
