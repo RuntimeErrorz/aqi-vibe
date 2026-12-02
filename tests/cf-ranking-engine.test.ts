@@ -504,22 +504,32 @@ describe('Cloudflare Workers Free-Tier Ranking Engine', () => {
 
     const summary = await runHotCitiesCronPack(kv, ['tok-1', 'tok-2'], 0, nowMs, mockFetch);
     expect(summary.citiesProcessed).toBe(4);
-    // 4 official station feeds + 4 cities × 2 api2 hourly handshakes = 12 subrequests (negative -499558 excluded!)
-    expect(summary.subrequestsUsed).toBe(12);
+    // 4 official station feeds + 2 staggered serial cities × 2 api2 hourly handshakes = 8 subrequests
+    expect(summary.subrequestsUsed).toBe(8);
     expect(kv.writeCount).toBe(1);
     expect(kv.writeKeys).toEqual([getHotPackKey(0)]);
 
-    const cachedTokyo = await readHotCityFromKV(kv, 'gl-tokyo', nowMs + 60_000);
+    // Second run (+30m) refreshes the remaining 2 cities serially (still 8 subrequests), completing all 4 cities!
+    const summaryRound2 = await runHotCitiesCronPack(kv, ['tok-1', 'tok-2'], 0, nowMs + 30 * 60_000, mockFetch);
+    expect(summaryRound2.subrequestsUsed).toBe(8);
+
+    const cachedTokyo = await readHotCityFromKV(kv, 'gl-tokyo', nowMs + 31 * 60_000);
     expect(cachedTokyo?.baseRecord.stationIdx).toBe(2303);
     expect(cachedTokyo?.waqiStationIdx).toBe(2303);
+    expect(cachedTokyo?.hourlyWaqiIdx).toBe(2303);
     expect(cachedTokyo?.compositeRecord.weather?.temp).toBe(20);
     expect(cachedTokyo?.hourlyTrend?.isReal).toBe(true);
     expect(cachedTokyo?.hourlyTrend?.points.length).toBe(4);
     expect(cachedTokyo?.forecast5Day?.list.length).toBeGreaterThanOrEqual(4);
     expect(cachedTokyo?.forecast5Day?.source).toBe('WAQI 官方站点扩散模型');
 
-    // Second run within 50m reuses cached hourly trends (0 api2 calls -> 4 subrequests total!)
-    const summaryReuse = await runHotCitiesCronPack(kv, ['tok-1', 'tok-2'], 0, nowMs + 30 * 60_000, mockFetch);
+    // All 4 cities (including Singapore & Madrid) now have cached hourlyTrend in KV!
+    const cachedMadrid = await readHotCityFromKV(kv, 'gl-madrid', nowMs + 31 * 60_000);
+    expect(cachedMadrid?.hourlyTrend?.isReal).toBe(true);
+    expect(cachedMadrid?.hourlyWaqiIdx).toBe(5725); // Uses verified hub 5725 over draft micro-station
+
+    // Third run (+45m, all 4 within 50m reuse window) -> 0 api2 calls -> 4 subrequests total!
+    const summaryReuse = await runHotCitiesCronPack(kv, ['tok-1', 'tok-2'], 0, nowMs + 45 * 60_000, mockFetch);
     expect(summaryReuse.subrequestsUsed).toBe(4);
 
     // Worker /api/city-realtime, /api/hourly-trend & /api/forecast all serve directly from KV with 0 external calls

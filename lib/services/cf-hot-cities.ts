@@ -1,6 +1,6 @@
 import { findCity } from '../constants/cities';
-import { HOT_CITY_PACKS } from '../constants/hot-cities';
-export { HOT_CITY_PACKS };
+import { HOT_CITY_PACKS, HOT_CITY_WAQI_HUB_IDX } from '../constants/hot-cities';
+export { HOT_CITY_PACKS, HOT_CITY_WAQI_HUB_IDX };
 import type { AirQualityRecord, CityMeta } from '../types';
 import { calculateCNIAQI, evaluateAQI } from '../aqi-calculator';
 import {
@@ -23,6 +23,7 @@ import {
 } from './cf-city-realtime';
 import {
   build24HourPointsFromWaqiObs,
+  extractWaqiObsFromJson,
   fetchWaqiHourlyRawText,
 } from './waqi-decoder';
 import {
@@ -49,7 +50,9 @@ export const HOT_PACK_KEY_PREFIX = 'hot:';
 export const HOT_PACK_START_MINUTE = 9;
 export const MAX_SUBREQUESTS_PER_PACK = 44; // 44 fetch + 2 KV ops = 46 < 50 免费版硬上限
 export const MAX_STATIONS_PER_HOT_CITY = 24;
-export const HOT_CACHE_MAX_AGE_MS = 90 * 60 * 1000; // 超过 90 分钟未刷新视为过期回源
+export const HOT_CACHE_MAX_AGE_MS = 90 * 60 * 1000; // 实况超过 90 分钟未刷新视为过期回源
+export const HOURLY_CACHE_MAX_AGE_MS = 2 * 60 * 60 * 1000; // 72h 小时流允许跨 1 轮抖动，超过 2 小时剔除
+export const MAX_HOURLY_REFRESH_PER_PACK = 2; // 每批 30m 最多串行刷新 2 城（4 城 1 小时全覆盖，彻底避开 api2 20s 并发惩罚）
 export const FORECAST_REUSE_WINDOW_MS = 3 * 60 * 60 * 1000; // 未来 5 天预报 3 小时复用一次
 export const FORECAST_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000; // 超过 6 小时或跨日失效视为过期
 const EDGE_CONCURRENCY = 6;
@@ -170,7 +173,7 @@ export async function readHotCityFromKV(
         Array.isArray(cityResult.hourlyTrend.points) &&
         cityResult.hourlyTrend.points.length >= 3 &&
         (!cityResult.hourlyTrendUpdatedAtMs ||
-          nowMs - cityResult.hourlyTrendUpdatedAtMs <= HOT_CACHE_MAX_AGE_MS)
+          nowMs - cityResult.hourlyTrendUpdatedAtMs <= HOURLY_CACHE_MAX_AGE_MS)
     );
     const cityTodayStr = formatLocalTimeForCityWithTz(
       nowMs,
@@ -432,7 +435,8 @@ export async function runHotCitiesCronPack(
     );
   }).length;
   const auxReserve = Math.min(
-    citiesNeedingHourlyCount * 2 + nonWaqiNeedingForecastCount * 2,
+    Math.min(citiesNeedingHourlyCount, MAX_HOURLY_REFRESH_PER_PACK) * 2 +
+      nonWaqiNeedingForecastCount * 2,
     Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed - cityContexts.length)
   );
 
@@ -566,15 +570,16 @@ export async function runHotCitiesCronPack(
     };
   });
 
-  // 5. 透传活跃 WAQI 官方站 idx 并在剩余 subrequests 预算内顺带预热 72h 逐小时实测轨迹（与实况同包写 KV，0 额外 KV 写入）
+  // 5. 透传已验证的 WAQI 官方站 idx，并按“串行错峰（每批最多 2 城）+ 多候选回退（粘性有效站 -> 官方主站 -> 草稿前 2 官方站）”
+  //    预热 72h 逐小时实测轨迹，彻底避开 api2.waqi.info 的 20s 并发静默限流与单站 nug 无图问题（0 额外 KV 写入）。
   interface HourlyPrewarmTask {
     cityId: string;
     city: CityMeta;
-    waqiIdx: number;
+    candidates: number[];
     prevCity?: EdgeCityRealtimeResult;
+    priorityAgeMs: number; // Infinity 表示尚无缓存（最高优先），否则按距上次刷新时长降序
   }
-  const hourlyTasks: HourlyPrewarmTask[] = [];
-  let reservedHourlySlots = 0;
+  const hourlyCandidatesQueue: HourlyPrewarmTask[] = [];
 
   for (const [cid, cityRes] of Object.entries(citiesMap)) {
     const cityMeta = findCity(cid);
@@ -589,103 +594,133 @@ export async function runHotCitiesCronPack(
       }
     }
 
-    const waqiIdx =
-      cityRes.baseRecord?.stationIdx ||
-      extractBestWaqiStationIdxFromDraft(draftCities, cid, nowMs) ||
-      prevCity?.waqiStationIdx;
-    if (waqiIdx) {
-      cityRes.waqiStationIdx = waqiIdx;
+    // 构造去重有序的小时流候选站池：上次验证成功站 -> 已验证城市主站 -> 主实况 WAQI 站 -> ranking:draft 最近 2 个官方站
+    const candidateSet = new Set<number>();
+    const addCandidate = (uid?: number) => {
+      if (typeof uid === 'number' && Number.isFinite(uid) && uid > 0) {
+        candidateSet.add(uid);
+      }
+    };
+    addCandidate(prevCity?.hourlyWaqiIdx);
+    addCandidate(HOT_CITY_WAQI_HUB_IDX[cid]);
+    addCandidate(cityRes.baseRecord?.stationIdx);
+    if (cityMeta) {
+      const draftList = extractStationsFromRankingDraft(draftCities, cityMeta, nowMs);
+      for (const st of draftList.slice(0, 2)) {
+        addCandidate(st.uid);
+      }
+    }
+    addCandidate(extractBestWaqiStationIdxFromDraft(draftCities, cid, nowMs));
+    addCandidate(prevCity?.waqiStationIdx);
+    const candidates = Array.from(candidateSet);
+
+    if (candidates[0]) {
+      cityRes.waqiStationIdx = candidates[0];
+    }
+    if (prevCity?.hourlyWaqiIdx) {
+      cityRes.hourlyWaqiIdx = prevCity.hourlyWaqiIdx;
     }
 
-    const canReuseHourly = Boolean(
+    const hasPrevValidHourly = Boolean(
       prevCity?.hourlyTrend?.isReal &&
         prevCity.hourlyTrend.points.length >= 3 &&
-        prevCity.hourlyTrendUpdatedAtMs &&
-        nowMs - prevCity.hourlyTrendUpdatedAtMs < HOURLY_REUSE_WINDOW_MS
+        prevCity.hourlyTrendUpdatedAtMs
     );
+    const prevHourlyAgeMs =
+      hasPrevValidHourly && prevCity?.hourlyTrendUpdatedAtMs
+        ? nowMs - prevCity.hourlyTrendUpdatedAtMs
+        : Infinity;
 
-    if (canReuseHourly && prevCity) {
+    if (hasPrevValidHourly && prevHourlyAgeMs < HOURLY_REUSE_WINDOW_MS && prevCity) {
       cityRes.hourlyTrend = prevCity.hourlyTrend;
       cityRes.hourlyTrendUpdatedAtMs = prevCity.hourlyTrendUpdatedAtMs;
       continue;
     }
 
-    if (cityMeta && waqiIdx && subrequestsUsed + reservedHourlySlots + 2 <= MAX_SUBREQUESTS_PER_PACK) {
-      reservedHourlySlots += 2;
-      hourlyTasks.push({ cityId: cid, city: cityMeta, waqiIdx, prevCity });
-    } else if (
-      prevCity?.hourlyTrend?.isReal &&
-      prevCity.hourlyTrend.points.length >= 3 &&
-      prevCity.hourlyTrendUpdatedAtMs &&
-      nowMs - prevCity.hourlyTrendUpdatedAtMs < HOT_CACHE_MAX_AGE_MS
-    ) {
+    // 先保留仍在 2 小时容灾期内的旧小时流；若被本轮抽中刷新且成功，下方会覆盖为最新整点
+    if (hasPrevValidHourly && prevHourlyAgeMs < HOURLY_CACHE_MAX_AGE_MS && prevCity) {
       cityRes.hourlyTrend = prevCity.hourlyTrend;
       cityRes.hourlyTrendUpdatedAtMs = prevCity.hourlyTrendUpdatedAtMs;
     }
+
+    if (cityMeta && candidates.length > 0) {
+      hourlyCandidatesQueue.push({
+        cityId: cid,
+        city: cityMeta,
+        candidates,
+        prevCity,
+        priorityAgeMs: prevHourlyAgeMs,
+      });
+    }
   }
 
-  if (hourlyTasks.length > 0) {
-    await Promise.all(
-      hourlyTasks.map(async ({ cityId, city, waqiIdx, prevCity }) => {
-        const cityRes = citiesMap[cityId];
-        if (!cityRes) return;
-        let fetched = false;
-        try {
-          const raw = await fetchWaqiHourlyRawText(waqiIdx, {
-            fetchImpl,
-            nowMs,
-            tokenTimeoutMs: 3500,
-            feedTimeoutMs: 4500,
-          });
-          subrequestsUsed += raw.subrequestsUsed;
-          if (raw.ok) {
-            const feedJson = JSON.parse(raw.text) as any;
-            const obs = feedJson?.rxs?.obs?.[0]?.msg?.obs;
-            if (obs && (obs.pm25 || obs.pm10 || obs.o3 || obs.no2)) {
-              const offsetMin = getCityUtcOffsetMinutes(
+  // 优先刷新完全无缓存的城市，其次按距上次刷新最久排序，每批最多串行刷 2 城（4 城 1 小时滚完一轮）
+  hourlyCandidatesQueue.sort((a, b) => b.priorityAgeMs - a.priorityAgeMs);
+  const selectedHourlyTasks = hourlyCandidatesQueue.slice(0, MAX_HOURLY_REFRESH_PER_PACK);
+
+  for (let taskIdx = 0; taskIdx < selectedHourlyTasks.length; taskIdx++) {
+    const { cityId, city, candidates } = selectedHourlyTasks[taskIdx];
+    const cityRes = citiesMap[cityId];
+    if (!cityRes) continue;
+    if (subrequestsUsed + 2 > MAX_SUBREQUESTS_PER_PACK) break;
+
+    // 真实运行环境下在城市之间留 250ms 礼貌间隔，规避 api2.waqi.info 同 IP 突发限流
+    if (taskIdx > 0 && fetchImpl === fetch) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+
+    // 每城最多尝试 2 个候选站：若第 1 站快速返回 nug/空 obs 自动切第 2 候选站；若触发超时则立即止损不继续撞限流
+    for (const candidateUid of candidates.slice(0, 2)) {
+      if (subrequestsUsed + 2 > MAX_SUBREQUESTS_PER_PACK) break;
+      let timedOut = false;
+      try {
+        const raw = await fetchWaqiHourlyRawText(candidateUid, {
+          fetchImpl,
+          nowMs,
+          tokenTimeoutMs: 3500,
+          feedTimeoutMs: 4500,
+        });
+        subrequestsUsed += raw.subrequestsUsed;
+        if (raw.ok) {
+          const feedJson = JSON.parse(raw.text) as any;
+          const obs = extractWaqiObsFromJson(feedJson);
+          if (obs) {
+            const offsetMin = getCityUtcOffsetMinutes(
+              nowMs,
+              city.country,
+              city.longitude,
+              city.latitude
+            );
+            const pts = build24HourPointsFromWaqiObs(obs, 'US', offsetMin);
+            if (pts.length >= 3) {
+              const tz = formatLocalTimeForCityWithTz(
                 nowMs,
                 city.country,
                 city.longitude,
                 city.latitude
-              );
-              const pts = build24HourPointsFromWaqiObs(obs, 'US', offsetMin);
-              if (pts.length >= 3) {
-                const tz = formatLocalTimeForCityWithTz(
-                  nowMs,
-                  city.country,
-                  city.longitude,
-                  city.latitude
-                ).timezoneOffset;
-                cityRes.hourlyTrend = {
-                  points: pts,
-                  isReal: true,
-                  providerId: 'waqi',
-                  providerName: 'WAQI',
-                  timezoneOffset: tz,
-                  source: 'WAQI 官方测站 72h 逐小时实测',
-                };
-                cityRes.hourlyTrendUpdatedAtMs = nowMs;
-                fetched = true;
-              }
+              ).timezoneOffset;
+              cityRes.hourlyTrend = {
+                points: pts,
+                isReal: true,
+                providerId: 'waqi',
+                providerName: 'WAQI',
+                timezoneOffset: tz,
+                source: 'WAQI 官方测站 72h 逐小时实测',
+              };
+              cityRes.hourlyTrendUpdatedAtMs = nowMs;
+              cityRes.hourlyWaqiIdx = candidateUid;
+              cityRes.waqiStationIdx = candidateUid;
+              break;
             }
           }
-        } catch {
-          // 单城小时流瞬时抖动不影响实况写入
         }
-
-        // 若本轮 api2.waqi.info 瞬时抖动且上一轮实测仍在 90 分钟保鲜期内，平滑保留避免闪断
-        if (
-          !fetched &&
-          prevCity?.hourlyTrend?.isReal &&
-          prevCity.hourlyTrend.points.length >= 3 &&
-          prevCity.hourlyTrendUpdatedAtMs &&
-          nowMs - prevCity.hourlyTrendUpdatedAtMs < HOT_CACHE_MAX_AGE_MS
-        ) {
-          cityRes.hourlyTrend = prevCity.hourlyTrend;
-          cityRes.hourlyTrendUpdatedAtMs = prevCity.hourlyTrendUpdatedAtMs;
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+          timedOut = true;
         }
-      })
-    );
+      }
+      if (timedOut) break;
+    }
   }
 
   // 6. 同包预热未来 5 天预报（WAQI 城直接零成本复用 baseRecord.forecast；和风/OpenAQ 城 3 小时刷一次，0 额外 KV 写入）

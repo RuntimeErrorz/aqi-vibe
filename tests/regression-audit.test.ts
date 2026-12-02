@@ -25,7 +25,7 @@ import { openaqProvider } from '@/lib/datasources/providers/openaq.provider';
 import { openMeteoProvider } from '@/lib/datasources/providers/openmeteo.provider';
 import { waqiProvider } from '@/lib/datasources/providers/waqi.provider';
 import { getAllAvailableHistoryYears } from '@/lib/services/history-data';
-import { build24HourPointsFromWaqiObs } from '@/lib/services/waqi-decoder';
+import { build24HourPointsFromWaqiObs, extractWaqiObsFromJson } from '@/lib/services/waqi-decoder';
 import { CITIES_REGISTRY, findCity, searchCities } from '@/lib/constants/cities';
 import { encodeWaqiTarget, escapeHtml, mergeWeatherInfo } from '@/lib/utils/common';
 import type { AirQualityRecord } from '@/lib/types';
@@ -694,7 +694,7 @@ describe('Codebase Audit Regression Guards', () => {
               isReal: true,
               source: 'WAQI',
             },
-            hourlyTrendUpdatedAtMs: nowMs - 120 * 60_000, // 120m old > 90m cap!
+            hourlyTrendUpdatedAtMs: nowMs - 130 * 60_000, // 130m old > 2h HOURLY_CACHE_MAX_AGE_MS cap!
           },
         },
       })
@@ -887,5 +887,50 @@ describe('Codebase Audit Regression Guards', () => {
     const comp = aggregateCompositeRecord(qweatherBase, json.stations, shanghai, 'CN', false);
     expect(comp.pollutants.pm25).toBe(28);
     expect(extractStationsFromRankingDraft(undefined, shanghai, nowMs)).toEqual([]);
+  });
+
+  it('rejects api2.waqi.info 20s empty shell / nug responses in extractWaqiObsFromJson and Worker /api/waqi-hourly (zero cache poisoning)', async () => {
+    // 20s rate-limit empty shell -> must return null
+    expect(
+      extractWaqiObsFromJson({
+        dt: '20.000908s',
+        rxs: { obs: [{ status: 'ok', uid: 'f123' }], status: 'ok', ver: '1' },
+      })
+    ).toBeNull();
+
+    // Multi-item obs array where index 0 is {"status":"nug"} and index 1 holds real obs -> must extract index 1
+    const extracted = extractWaqiObsFromJson({
+      rxs: {
+        obs: [
+          { status: 'nug' },
+          { msg: { obs: { pm25: { s: '2026-12-01 12:00:00', d: 3600, m: 1, v: [40, 2, -1] } } } },
+        ],
+      },
+    });
+    expect(extracted?.pm25?.v).toEqual([40, 2, -1]);
+
+    // Worker /api/waqi-hourly must return 502 + no-store when upstream returns 20s empty shell
+    const origFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/token/')) {
+          return new Response(JSON.stringify({ rxs: { obs: [{ msg: { token: 't1' } }] } }), { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({ dt: '20.000s', rxs: { obs: [{ status: 'ok', uid: 'f1' }], status: 'ok' } }),
+          { status: 200 }
+        );
+      }) as typeof fetch;
+
+      const res = await worker.fetch(
+        new Request('https://aqi.example.com/api/waqi-hourly?idx=1437'),
+        { ASSETS: dummyAssets }
+      );
+      expect(res.status).toBe(502);
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });
