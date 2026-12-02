@@ -753,6 +753,7 @@ export default {
         .then((summary) => {
           console.log(
             `[HotCitiesCron] Pack ${summary.packIndex}/9 done: ${summary.citiesProcessed} cities, ` +
+              `hourly=${summary.hourlyCached ?? 0}/${summary.citiesProcessed}, ` +
               `${summary.stationsFetched} stations fetched, ${summary.subrequestsUsed} subrequests, ` +
               `sampled=${JSON.stringify(summary.perCitySampled)}`
           );

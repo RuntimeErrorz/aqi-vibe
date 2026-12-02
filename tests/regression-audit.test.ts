@@ -694,7 +694,7 @@ describe('Codebase Audit Regression Guards', () => {
               isReal: true,
               source: 'WAQI',
             },
-            hourlyTrendUpdatedAtMs: nowMs - 130 * 60_000, // 130m old > 2h HOURLY_CACHE_MAX_AGE_MS cap!
+            hourlyTrendUpdatedAtMs: nowMs - 7 * 60 * 60_000, // 7h old > 6h HOURLY_CACHE_MAX_AGE_MS cap!
           },
         },
       })

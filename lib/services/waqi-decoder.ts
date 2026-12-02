@@ -199,6 +199,8 @@ export function build24HourPointsFromWaqiObs(
   return points;
 }
 
+let waqiUidSeq = 0;
+
 /**
  * Shared WAQI two-step session handshake against api2.waqi.info.
  * Used uniformly by Worker proxy, waqi.provider.ts, and browser direct fallback.
@@ -221,8 +223,9 @@ export async function fetchWaqiHourlyRawText(
     return { ok: false, status: 400, error: 'Invalid station idx', subrequestsUsed: 0 };
   }
   const doFetch = options?.fetchImpl ?? fetch;
-  const nowMs = options?.nowMs ?? Date.now();
-  const uid = 'u' + nowMs;
+  // Monotonic per-call stamp avoids api2.waqi.info session collision when Cron shares fixed scheduledTime
+  const stamp = (options?.nowMs ?? Date.now()) + (++waqiUidSeq);
+  const uid = 'u' + stamp;
 
   const tokenRes = await doFetch(`https://api2.waqi.info/api/token/${idxStr}`, {
     method: 'POST',
@@ -250,7 +253,7 @@ export async function fetchWaqiHourlyRawText(
     };
   }
 
-  const feedUid = 'f' + nowMs;
+  const feedUid = 'f' + stamp;
   const feedRes = await doFetch(`https://api2.waqi.info/api/feed/@${idxStr}/aqi.json`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
