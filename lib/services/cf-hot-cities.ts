@@ -42,6 +42,7 @@ import {
   QWEATHER_STALL_THRESHOLD_MIN,
   seedQWeatherContentTag,
 } from '../datasources/providers/qweather.provider';
+import { openaqProvider } from '../datasources/providers/openaq.provider';
 
 // HOT_CITY_PACKS 由 lib/constants/hot-cities.ts 统一维护并在此 re-export，确保 Cron 与前端共享单一事实源。
 // 对应 Cron #2：`9-18,39-48 * * * *`（每 30 分钟全量更新，10 批 × 2 轮/时 × 24 时 = 480 次 KV 写/天）
@@ -51,8 +52,7 @@ export const HOT_PACK_START_MINUTE = 9;
 export const MAX_SUBREQUESTS_PER_PACK = 44; // 44 fetch + 2 KV ops = 46 < 50 免费版硬上限
 export const MAX_STATIONS_PER_HOT_CITY = 24;
 export const HOT_CACHE_MAX_AGE_MS = 90 * 60 * 1000; // 实况超过 90 分钟未刷新视为过期回源
-export const HOURLY_CACHE_MAX_AGE_MS = 2 * 60 * 60 * 1000; // 72h 小时流允许跨 1 轮抖动，超过 2 小时剔除
-export const MAX_HOURLY_REFRESH_PER_PACK = 2; // 每批 30m 最多串行刷新 2 城（4 城 1 小时全覆盖，彻底避开 api2 20s 并发惩罚）
+export const HOURLY_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000; // 72h 历史轨迹正常每 50m 刷新，遇上游抖动最长容灾保留 6 小时避免闪断转圈
 export const FORECAST_REUSE_WINDOW_MS = 3 * 60 * 60 * 1000; // 未来 5 天预报 3 小时复用一次
 export const FORECAST_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000; // 超过 6 小时或跨日失效视为过期
 const EDGE_CONCURRENCY = 6;
@@ -138,6 +138,7 @@ export interface HotPackRunSummary {
   subrequestsUsed: number;
   stationsFetched: number;
   perCitySampled: Record<string, number>;
+  hourlyCached?: number;
 }
 
 /**
@@ -435,8 +436,7 @@ export async function runHotCitiesCronPack(
     );
   }).length;
   const auxReserve = Math.min(
-    Math.min(citiesNeedingHourlyCount, MAX_HOURLY_REFRESH_PER_PACK) * 2 +
-      nonWaqiNeedingForecastCount * 2,
+    citiesNeedingHourlyCount * 2 + nonWaqiNeedingForecastCount * 2,
     Math.max(0, MAX_SUBREQUESTS_PER_PACK - subrequestsUsed - cityContexts.length)
   );
 
@@ -654,12 +654,12 @@ export async function runHotCitiesCronPack(
     }
   }
 
-  // 优先刷新完全无缓存的城市，其次按距上次刷新最久排序，每批最多串行刷 2 城（4 城 1 小时滚完一轮）
+  // 优先刷新完全无缓存的城市，其次按距上次刷新最久排序；全批串行刷完（不设硬 2 城上限，避免失败城饿死成功城）
   hourlyCandidatesQueue.sort((a, b) => b.priorityAgeMs - a.priorityAgeMs);
-  const selectedHourlyTasks = hourlyCandidatesQueue.slice(0, MAX_HOURLY_REFRESH_PER_PACK);
+  let waqiApi2Throttled = false;
 
-  for (let taskIdx = 0; taskIdx < selectedHourlyTasks.length; taskIdx++) {
-    const { cityId, city, candidates } = selectedHourlyTasks[taskIdx];
+  for (let taskIdx = 0; taskIdx < hourlyCandidatesQueue.length; taskIdx++) {
+    const { cityId, city, candidates } = hourlyCandidatesQueue[taskIdx];
     const cityRes = citiesMap[cityId];
     if (!cityRes) continue;
     if (subrequestsUsed + 2 > MAX_SUBREQUESTS_PER_PACK) break;
@@ -669,57 +669,104 @@ export async function runHotCitiesCronPack(
       await new Promise((r) => setTimeout(r, 250));
     }
 
-    // 每城最多尝试 2 个候选站：若第 1 站快速返回 nug/空 obs 自动切第 2 候选站；若触发超时则立即止损不继续撞限流
-    for (const candidateUid of candidates.slice(0, 2)) {
-      if (subrequestsUsed + 2 > MAX_SUBREQUESTS_PER_PACK) break;
-      let timedOut = false;
-      try {
-        const raw = await fetchWaqiHourlyRawText(candidateUid, {
-          fetchImpl,
-          nowMs,
-          tokenTimeoutMs: 3500,
-          feedTimeoutMs: 4500,
-        });
-        subrequestsUsed += raw.subrequestsUsed;
-        if (raw.ok) {
-          const feedJson = JSON.parse(raw.text) as any;
-          const obs = extractWaqiObsFromJson(feedJson);
-          if (obs) {
-            const offsetMin = getCityUtcOffsetMinutes(
-              nowMs,
-              city.country,
-              city.longitude,
-              city.latitude
-            );
-            const pts = build24HourPointsFromWaqiObs(obs, 'US', offsetMin);
-            if (pts.length >= 3) {
-              const tz = formatLocalTimeForCityWithTz(
+    let refreshedThisCity = false;
+
+    // 5a. 首选 WAQI api2（后台 Cron 放宽至 6.5s / 8.5s 避免误杀 4~7s 正常慢响应；命中 20s 限流空壳则对本批后续城跳过 api2）
+    if (!waqiApi2Throttled) {
+      for (const candidateUid of candidates.slice(0, 2)) {
+        if (subrequestsUsed + 2 > MAX_SUBREQUESTS_PER_PACK) break;
+        let timedOut = false;
+        try {
+          const raw = await fetchWaqiHourlyRawText(candidateUid, {
+            fetchImpl,
+            nowMs,
+            tokenTimeoutMs: 6500,
+            feedTimeoutMs: 8500,
+          });
+          subrequestsUsed += raw.subrequestsUsed;
+          if (raw.ok) {
+            const feedJson = JSON.parse(raw.text) as any;
+            const obs = extractWaqiObsFromJson(feedJson);
+            if (obs) {
+              const offsetMin = getCityUtcOffsetMinutes(
                 nowMs,
                 city.country,
                 city.longitude,
                 city.latitude
-              ).timezoneOffset;
-              cityRes.hourlyTrend = {
-                points: pts,
-                isReal: true,
-                providerId: 'waqi',
-                providerName: 'WAQI',
-                timezoneOffset: tz,
-                source: 'WAQI 官方测站 72h 逐小时实测',
-              };
-              cityRes.hourlyTrendUpdatedAtMs = nowMs;
-              cityRes.hourlyWaqiIdx = candidateUid;
-              cityRes.waqiStationIdx = candidateUid;
-              break;
+              );
+              const pts = build24HourPointsFromWaqiObs(obs, 'US', offsetMin);
+              if (pts.length >= 3) {
+                const tz = formatLocalTimeForCityWithTz(
+                  nowMs,
+                  city.country,
+                  city.longitude,
+                  city.latitude
+                ).timezoneOffset;
+                cityRes.hourlyTrend = {
+                  points: pts,
+                  isReal: true,
+                  providerId: 'waqi',
+                  providerName: 'WAQI',
+                  timezoneOffset: tz,
+                  source: 'WAQI 官方测站 72h 逐小时实测',
+                };
+                cityRes.hourlyTrendUpdatedAtMs = nowMs;
+                cityRes.hourlyWaqiIdx = candidateUid;
+                cityRes.waqiStationIdx = candidateUid;
+                refreshedThisCity = true;
+                break;
+              }
+            } else {
+              // 检测 api2.waqi.info 20s 惩罚空壳（如 {"dt":"20.000s"}），立即停止本批继续撞限流
+              const dtSec = typeof feedJson?.dt === 'string' ? parseFloat(feedJson.dt) : 0;
+              if (Number.isFinite(dtSec) && dtSec >= 15) {
+                waqiApi2Throttled = true;
+                break;
+              }
             }
           }
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+            timedOut = true;
+          }
         }
-      } catch (err: any) {
-        if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
-          timedOut = true;
-        }
+        if (timedOut) break;
       }
-      if (timedOut) break;
+    }
+
+    // 5b. 海外热城若 WAQI api2 暂不可用且已配置 OpenAQ，顺手回落 OpenAQ 72h 实测流补位
+    if (
+      !refreshedThisCity &&
+      city.country !== 'CN' &&
+      secrets.openaqApiKey &&
+      openaqProvider.hourlyTrend &&
+      subrequestsUsed + 2 <= MAX_SUBREQUESTS_PER_PACK
+    ) {
+      const countedOpenAqFetch: typeof fetch = (input, init) => {
+        if (subrequestsUsed >= MAX_SUBREQUESTS_PER_PACK) {
+          return Promise.reject(new Error('Pack subrequest budget exhausted'));
+        }
+        subrequestsUsed++;
+        return fetchImpl(input, init);
+      };
+      try {
+        const oaqTrend = await openaqProvider.hourlyTrend.fetchHourlyTrend(
+          { city, standard: 'US' },
+          {
+            env: secrets,
+            fetchImpl: countedOpenAqFetch,
+            nowMs,
+            isServer: true,
+            timeoutMs: 5500,
+          }
+        );
+        if (oaqTrend?.isReal && oaqTrend.points.length >= 3) {
+          cityRes.hourlyTrend = oaqTrend;
+          cityRes.hourlyTrendUpdatedAtMs = nowMs;
+        }
+      } catch {
+        // OpenAQ 备源异常静默跳过，保留容灾期内旧曲线
+      }
     }
   }
 
@@ -857,11 +904,16 @@ export async function runHotCitiesCronPack(
     expirationTtl: 3 * 60 * 60, // 3 小时兜底过期
   });
 
+  const hourlyCached = Object.values(citiesMap).filter(
+    (c) => c.hourlyTrend?.isReal && c.hourlyTrend.points.length >= 3
+  ).length;
+
   return {
     packIndex,
     citiesProcessed: Object.keys(citiesMap).length,
     subrequestsUsed,
     stationsFetched,
     perCitySampled,
+    hourlyCached,
   };
 }
