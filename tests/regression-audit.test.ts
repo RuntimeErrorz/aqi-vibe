@@ -10,7 +10,12 @@ import {
   runRankingCronBatch,
   KVNamespaceLike,
 } from '@/lib/services/cf-ranking-engine';
-import { getHotPackKey, readHotCityFromKV } from '@/lib/services/cf-hot-cities';
+import { getHotPackKey, readHotCityFromKV, runHotCitiesCronPack } from '@/lib/services/cf-hot-cities';
+import {
+  buildHourlyRingPointFromStations,
+  composeHourlyTrendWithRing,
+  upsertHourlyRingPoints,
+} from '@/lib/services/hourly-ring';
 import { getRealtimeChainForCountry, DataSourceOrchestrator } from '@/lib/datasources/orchestrator';
 import { ProviderRegistry } from '@/lib/datasources/registry';
 import { fetch24HourHourlyTrend } from '@/lib/services/realtime-trend';
@@ -932,5 +937,212 @@ describe('Codebase Audit Regression Guards', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  it('computes outlier-filtered multi-station hourly ring averages, upserts up to 72h, and blends early backfill without overwriting ring hours', () => {
+    const shanghai = findCity('cn-shanghai')!;
+    const nowMs = Date.parse('2026-12-02T08:15:00Z');
+    const hourMs = 3_600_000;
+    const curBucket = Math.floor(nowMs / hourMs) * hourMs;
+
+    const sample = buildHourlyRingPointFromStations(
+      [
+        {
+          uid: 1437,
+          providerId: 'waqi',
+          lat: 31.23,
+          lon: 121.45,
+          aqi: '80',
+          station: { name: '静安', time: '2026-12-02T08:00:00Z' },
+          pollutants: { pm25: 20, pm10: 40, o3: 60 },
+        },
+        {
+          uid: 1438,
+          providerId: 'waqi',
+          lat: 31.17,
+          lon: 121.41,
+          aqi: '85',
+          station: { name: '徐汇', time: '2026-12-02T08:00:00Z' },
+          pollutants: { pm25: 30, pm10: 50, o3: 80 },
+        },
+        // Community negative uid should be ignored when official stations exist
+        {
+          uid: -999,
+          providerId: 'waqi',
+          lat: 31.2,
+          lon: 121.4,
+          aqi: '300',
+          station: { name: 'Community', time: '2026-12-02T08:00:00Z' },
+          pollutants: { pm25: 250 },
+        },
+      ],
+      shanghai,
+      nowMs
+    );
+    expect(sample).not.toBeNull();
+    expect(sample!.sampledStations).toBe(2);
+    expect(sample!.point.pm25).toBe(25);
+    expect(sample!.point.pm10).toBe(45);
+    expect(sample!.point.o3).toBe(70);
+    expect(sample!.point.timestampMs).toBe(curBucket);
+
+    // Upsert deduplicates same hour bucket and trims >72h old points
+    const oldPt = { ...sample!.point, timestampMs: curBucket - 80 * hourMs, pm25: 99 };
+    const prevHourPt = { ...sample!.point, timestampMs: curBucket - hourMs, pm25: 22 };
+    const ring = upsertHourlyRingPoints([oldPt, prevHourPt], sample!.point, nowMs);
+    expect(ring.map((p) => p.pm25)).toEqual([22, 25]);
+
+    // Compose with earlier backfill: ring points strictly override overlapping hour buckets!
+    const backfill = {
+      points: [
+        { hour: '13:00', fullTime: '12-02 13:00', timestampMs: curBucket - 3 * hourMs, aqi: 50, pm25: 15, isReal: true },
+        { hour: '14:00', fullTime: '12-02 14:00', timestampMs: curBucket - 2 * hourMs, aqi: 55, pm25: 18, isReal: true },
+        // Overlapping curBucket in backfill has pm25=99 -> must be overridden by ring multi-station average (25)!
+        { hour: '16:00', fullTime: '12-02 16:00', timestampMs: curBucket, aqi: 180, pm25: 99, isReal: true },
+      ],
+      isReal: true,
+      providerId: 'waqi' as const,
+      providerName: 'WAQI',
+      source: 'WAQI 官方测站 72h 逐小时实测',
+    };
+    const composed = composeHourlyTrendWithRing({
+      ringPoints: ring,
+      backfillTrend: backfill,
+      city: shanghai,
+      nowMs,
+      sampledStations: 2,
+      ringProviderId: 'waqi',
+    });
+    expect(composed?.isReal).toBe(true);
+    expect(composed?.points.map((p) => p.pm25)).toEqual([15, 18, 22, 25]);
+    expect(composed?.source).toContain('2站均值');
+  });
+
+  it('enriches domestic QWeather hot-city WAQI dropdown stations with real 6-pollutant values and accumulates multi-station ring points without polluting QWeather Hero', async () => {
+    const nowMs = Date.parse('2026-12-02T08:15:00Z');
+    const shanghai = findCity('cn-shanghai')!;
+    const kvStore = new Map<string, string>();
+    const kv: KVNamespaceLike = {
+      get: async (k) => kvStore.get(k) ?? null,
+      put: async (k, v) => {
+        kvStore.set(k, v);
+      },
+    };
+    const fmtDay = (offsetDays: number) =>
+      new Date(nowMs + offsetDays * 86_400_000).toISOString().slice(0, 10);
+
+    // Pre-seed Pack 6 with a fresh (<50m) QWeather snapshot for Shanghai (0 QWeather fetches needed)
+    const qweatherBase: AirQualityRecord = {
+      id: shanghai.id,
+      name: shanghai.nameZh,
+      nameEn: shanghai.nameEn,
+      country: 'CN',
+      isDomestic: true,
+      latitude: shanghai.latitude,
+      longitude: shanghai.longitude,
+      updateTime: new Date(nowMs - 10 * 60_000).toISOString(),
+      pollutants: { pm25: 19, pm10: 32, o3: 65 },
+      iaqi: { pm25: 27 },
+      evaluationCN: evaluateAQI({ pm25: 19, pm10: 32, o3: 65 }, 'CN'),
+      evaluationUS: evaluateAQI({ pm25: 19, pm10: 32, o3: 65 }, 'US'),
+      provenance: { providerId: 'qweather', providerName: '和风天气', tier: 'station-grid-fusion' },
+    };
+    await kv.put(
+      getHotPackKey(6),
+      JSON.stringify({
+        packIndex: 6,
+        updatedAt: new Date(nowMs - 30 * 60_000).toISOString(),
+        updatedAtMs: nowMs - 30 * 60_000,
+        cities: {
+          'cn-shanghai': {
+            success: true,
+            cityId: 'cn-shanghai',
+            baseRecord: qweatherBase,
+            stations: [],
+            compositeRecord: qweatherBase,
+            totalOfficialStations: 0,
+            sampledStations: 1,
+            updatedAt: new Date(nowMs - 30 * 60_000).toISOString(),
+            provenance: qweatherBase.provenance,
+          },
+        },
+      })
+    );
+    await kv.put(
+      RANKING_DRAFT_KEY,
+      JSON.stringify({
+        updatedAt: nowMs - 60_000,
+        lastBatch: 3,
+        cities: {
+          'cn-shanghai': {
+            '1437': { a: 68, p: 20, d: 1.5, n: '静安监测站', t: nowMs - 60_000, la: 31.23, lo: 121.45 },
+            '1438': { a: 74, p: 23, d: 4.1, n: '徐汇上师大', t: nowMs - 60_000, la: 31.17, lo: 121.41 },
+          },
+        },
+      })
+    );
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('api.waqi.info/feed/@1437/')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            data: {
+              idx: 1437,
+              aqi: 68,
+              time: { iso: '2026-12-02T16:00:00+08:00' },
+              city: { geo: [31.23, 121.45], name: '静安监测站' },
+              iaqi: { pm25: { v: 68 }, pm10: { v: 35 }, o3: { v: 40 }, no2: { v: 18 } },
+              forecast: {
+                daily: {
+                  pm25: [0, 1, 2, 3].map((d) => ({ day: fmtDay(d), min: 30, avg: 50, max: 70 })),
+                },
+              },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('api.waqi.info/feed/@1438/')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            data: {
+              idx: 1438,
+              aqi: 74,
+              time: { iso: '2026-12-02T16:00:00+08:00' },
+              city: { geo: [31.17, 121.41], name: '徐汇上师大' },
+              iaqi: { pm25: { v: 74 }, pm10: { v: 41 }, o3: { v: 44 }, no2: { v: 22 } },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      // Simulate api2.waqi.info completely rate-limited (20s empty shell)
+      if (url.includes('api2.waqi.info')) {
+        return new Response(JSON.stringify({ dt: '20.000s', rxs: { obs: [{ status: 'ok' }] } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'error', data: 'not mocked' }), { status: 404 });
+    };
+
+    await runHotCitiesCronPack(kv, ['tok-1'], 6, nowMs, mockFetch);
+
+    // 1. Raw KV holds internal hourlyRingPoints (even though api2 was 100% rate-limited!)
+    const rawPack = JSON.parse(kvStore.get(getHotPackKey(6))!);
+    const rawSh = rawPack.cities['cn-shanghai'];
+    expect(rawSh.hourlyRingPoints.length).toBe(1);
+    expect(rawSh.stations.length).toBe(2);
+    expect(rawSh.stations[0].pm25).toBeGreaterThan(0);
+    expect(rawSh.stations[0].pollutants.pm10).toBeGreaterThan(0);
+    expect(rawSh.stations[1].pm25).toBeGreaterThan(0);
+    expect(rawSh.forecast5Day?.list.length).toBeGreaterThanOrEqual(3);
+    // QWeather Hero record remains 100% isolated (pm25 === 19, never overwritten by WAQI stations)
+    expect(rawSh.compositeRecord.pollutants.pm25).toBe(19);
+
+    // 2. readHotCityFromKV strips internal hourlyRingPoints to keep HTTP payload lean
+    const publicSh = await readHotCityFromKV(kv, 'cn-shanghai', nowMs + 60_000);
+    expect(publicSh?.hourlyRingPoints).toBeUndefined();
+    expect(publicSh?.stations[0].pm25).toBeGreaterThan(0);
   });
 });

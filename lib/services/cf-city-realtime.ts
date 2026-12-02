@@ -6,7 +6,7 @@ import type {
   ForecastDay,
   FreshnessMeta,
 } from '../types';
-import type { HourlyTrendResult } from './realtime-trend';
+import type { HourlyTrendPoint, HourlyTrendResult } from './realtime-trend';
 import {
   parseWaqiStationResponse,
   preferOfficialStations,
@@ -47,8 +47,12 @@ export interface EdgeCityRealtimeResult {
   hourlyWaqiIdx?: number;
   /** 热城 KV 预热的过去 72 小时真实逐小时实测轨迹（按物理浓度存储，前端本地即时切国标/美标） */
   hourlyTrend?: HourlyTrendResult;
-  /** 预热小时流抓取时间戳，用于 50 分钟复用与 90 分钟过期剔除 */
+  /** 预热小时流抓取时间戳，用于 50 分钟复用与 6 小时过期剔除 */
   hourlyTrendUpdatedAtMs?: number;
+  /** 自建全城多站算术平均 72h 滚动沉淀点位（内部 KV 状态，由 readHotCityFromKV 对外裁剪不重复下发） */
+  hourlyRingPoints?: HourlyTrendPoint[];
+  /** 最近一次完成全城 WAQI 多站分项采样时间戳（50 分钟内错峰复用，实现一小时两轮 88 subrequests 预算翻倍） */
+  multiStationSampledAtMs?: number;
   /** 热城 KV 预热的未来 5 天空气质量预报（和风/OpenAQ/WAQI 40 城全覆盖，3 小时复用，0 额外 KV 写入） */
   forecast5Day?: { list: ForecastDay[]; source: string };
   /** 预热 5 天预报抓取时间戳，用于 3 小时复用与 6 小时过期剔除 */
