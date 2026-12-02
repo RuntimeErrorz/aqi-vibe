@@ -3,6 +3,7 @@ import { convertIAQIToConcentration } from '../../aqi-calculator';
 import { extractStationMetricsFromIaqi } from '../../services/composite-aggregator';
 import {
   build24HourPointsFromWaqiObs,
+  extractWaqiObsFromJson,
   fetchWaqiHourlyDirect,
   fetchWaqiHourlyRawText,
 } from '../../services/waqi-decoder';
@@ -157,8 +158,8 @@ async function fetchWaqiHourlyWithFetch(
     });
     if (!raw.ok) return null;
     const feedJson = JSON.parse(raw.text) as any;
-    const obs = feedJson?.rxs?.obs?.[0]?.msg?.obs;
-    if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) return null;
+    const obs = extractWaqiObsFromJson(feedJson);
+    if (!obs) return null;
 
     const pts = build24HourPointsFromWaqiObs(obs, standard, cityUtcOffsetMinutes);
     return pts.length >= 3 ? pts : null;
@@ -475,8 +476,8 @@ export const waqiProvider: AirQualityProvider = {
               });
               if (!res.ok) throw new Error(`Edge HTTP ${res.status}`);
               const waqiJson = (await res.json()) as any;
-              const obs = waqiJson?.rxs?.obs?.[0]?.msg?.obs;
-              if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) {
+              const obs = extractWaqiObsFromJson(waqiJson);
+              if (!obs) {
                 throw new Error('Empty edge obs');
               }
               const pts = build24HourPointsFromWaqiObs(obs, query.standard, cityUtcOffsetMinutes);

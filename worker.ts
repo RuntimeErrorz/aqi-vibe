@@ -16,12 +16,13 @@ import {
   runHotCitiesCronPack,
 } from './lib/services/cf-hot-cities';
 import { findCity } from './lib/constants/cities';
+import { HOT_CITY_WAQI_HUB_IDX } from './lib/constants/hot-cities';
 import {
   createTimeoutSignal,
   fetch5DayForecastMultiSource,
   fetchHourlyTrendMultiSource,
 } from './lib/datasources';
-import { fetchWaqiHourlyRawText } from './lib/services/waqi-decoder';
+import { extractWaqiObsFromJson, fetchWaqiHourlyRawText } from './lib/services/waqi-decoder';
 import { encodeWaqiTarget } from './lib/utils/common';
 import type { ProviderId, StandardType } from './lib/types';
 
@@ -284,9 +285,10 @@ export default {
             };
           }
 
-          // 无论主实况是否为 WAQI，均尽量附带活跃 WAQI 官方站 idx 与本地国控微站下拉列表（0 外网请求复用 ranking:draft）
+          // 无论主实况是否为 WAQI，均尽量附带已验证可拉小时流的 WAQI 官方站 idx 与本地国控微站下拉列表（0 外网请求复用 ranking:draft）
           const needsStationsBackfill = !payload.stations || payload.stations.length === 0;
-          const needsWaqiIdx = !payload.waqiStationIdx;
+          const verifiedHubIdx = payload.hourlyWaqiIdx || HOT_CITY_WAQI_HUB_IDX[canonicalCity.id];
+          const needsWaqiIdx = !payload.waqiStationIdx || (verifiedHubIdx && payload.waqiStationIdx !== verifiedHubIdx);
           if (needsStationsBackfill || needsWaqiIdx) {
             const draftEntry = env.RANKING_KV ? await loadRankingDraftCached(env.RANKING_KV) : null;
             const patchedStations =
@@ -294,6 +296,7 @@ export default {
                 ? extractStationsFromRankingDraft(draftEntry.draftCities, canonicalCity)
                 : payload.stations;
             const resolvedWaqiIdx =
+              verifiedHubIdx ||
               payload.waqiStationIdx ||
               payload.baseRecord?.stationIdx ||
               draftEntry?.idxMap.get(canonicalCity.id);
@@ -373,7 +376,9 @@ export default {
           }
 
           const waqiStationIdxHint = !stationParam
-            ? waqiIdxParam ?? (await lookupWaqiIdxFromRankingDraft(env.RANKING_KV, city.id))
+            ? HOT_CITY_WAQI_HUB_IDX[city.id] ??
+              waqiIdxParam ??
+              (await lookupWaqiIdxFromRankingDraft(env.RANKING_KV, city.id))
             : undefined;
 
           const result = await fetchHourlyTrendMultiSource(
@@ -642,6 +647,21 @@ export default {
             return {
               cacheable: false,
               response: jsonResponse({ error: raw.error }, raw.status, { 'Cache-Control': 'no-store' }),
+            };
+          }
+          // 严格校验业务 payload 确实包含有效 msg.obs，严禁把 api2.waqi.info 的 20s 限流空壳或 {"status":"nug"} 写入 10 分钟边缘缓存
+          let hasValidObs = false;
+          try {
+            hasValidObs = Boolean(extractWaqiObsFromJson(JSON.parse(raw.text)));
+          } catch {
+            hasValidObs = false;
+          }
+          if (!hasValidObs) {
+            return {
+              cacheable: false,
+              response: jsonResponse({ error: 'WAQI hourly obs empty or rate-limited' }, 502, {
+                'Cache-Control': 'no-store',
+              }),
             };
           }
           return {

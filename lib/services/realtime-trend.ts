@@ -1,5 +1,9 @@
 import { StandardType, ForecastDay, ProviderId } from '../types';
-import { build24HourPointsFromWaqiObs, fetchWaqiHourlyDirect } from './waqi-decoder';
+import {
+  build24HourPointsFromWaqiObs,
+  extractWaqiObsFromJson,
+  fetchWaqiHourlyDirect,
+} from './waqi-decoder';
 import { fetch5DayForecastMultiSource, getCityUtcOffsetMinutes, createTimeoutSignal } from '../datasources';
 import { findCity } from '../constants/cities';
 
@@ -246,8 +250,8 @@ export async function fetch24HourHourlyTrend(
           });
           if (!edgeRes.ok) throw new Error(`Edge HTTP ${edgeRes.status}`);
           const waqiJson = await edgeRes.json();
-          const obs = waqiJson?.rxs?.obs?.[0]?.msg?.obs;
-          if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) throw new Error('Empty edge obs');
+          const obs = extractWaqiObsFromJson(waqiJson);
+          if (!obs) throw new Error('Empty edge obs');
           const edgePoints = build24HourPointsFromWaqiObs(obs, standard, cityOffsetMin);
           if (edgePoints.length < 3) throw new Error('Insufficient edge points');
           return {

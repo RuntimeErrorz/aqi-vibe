@@ -43,6 +43,8 @@ export interface EdgeCityRealtimeResult {
   freshness?: FreshnessMeta;
   /** 活跃 WAQI 官方站 UID（0 跳小时流与前端错峰兜底，和风/OpenAQ 主源城也会透传） */
   waqiStationIdx?: number;
+  /** 最近一次验证成功拉出 72h obs 的 WAQI 官方站 UID（热城 Cron 粘性复用，跳过 nug 无图微站） */
+  hourlyWaqiIdx?: number;
   /** 热城 KV 预热的过去 72 小时真实逐小时实测轨迹（按物理浓度存储，前端本地即时切国标/美标） */
   hourlyTrend?: HourlyTrendResult;
   /** 预热小时流抓取时间戳，用于 50 分钟复用与 90 分钟过期剔除 */

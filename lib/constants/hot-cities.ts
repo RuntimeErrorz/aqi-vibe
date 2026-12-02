@@ -20,3 +20,30 @@ const HOT_CITY_ID_SET = new Set<string>(HOT_CITY_PACKS.flat());
 export function isPrewarmedHotCity(cityId: string): boolean {
   return HOT_CITY_ID_SET.has(cityId);
 }
+
+/**
+ * 经实测验证支持 api2.waqi.info 72h 逐小时实测流的热门城市官方主站 UID：
+ * 规避部分距市中心最近的单个微站返回 {"status":"nug"} 或空 obs（如北京 447 vs 主站 1451、
+ * 上海 10187 vs 主站 1437、台北 12420 vs 主站 1597、新加坡 1666 vs 主站 1663、马德里主站 5725）。
+ */
+export const HOT_CITY_WAQI_HUB_IDX: Readonly<Record<string, number>> = {
+  'cn-beijing': 1451,
+  'cn-shanghai': 1437,
+  'cn-chengdu': 1362,
+  'cn-shenzhen': 1539,
+  'cn-wuhan': 1529,
+  'cn-changsha': 1532,
+  'cn-tianjin': 1452,
+  'cn-xiamen': 1501,
+  'cn-kunming': 1565,
+  'cn-shenyang': 1473,
+  'gl-taipei': 1597,
+  'gl-tokyo': 2303,
+  'gl-singapore': 1663,
+  'gl-madrid': 5725,
+  'gl-bangkok': 5773,
+  'gl-delhi': 2554,
+  'gl-london': 5724,
+  'gl-berlin': 6132,
+  'gl-newyork': 3307,
+};

@@ -270,6 +270,23 @@ export async function fetchWaqiHourlyRawText(
 }
 
 /**
+ * 从 api2.waqi.info 原始响应中提取有效污染物 obs 对象：
+ * - 兼容 rxs.obs 多元素结构（跳过 {"status":"nug"} 等元数据项）
+ * - 严格拦截 20s 限流空壳响应（{"status":"ok"} 无 msg.obs），杜绝边缘缓存毒化
+ */
+export function extractWaqiObsFromJson(waqiJson: any): Record<string, WaqiObsSeries> | null {
+  const obsArr = waqiJson?.rxs?.obs;
+  if (!Array.isArray(obsArr)) return null;
+  for (const item of obsArr) {
+    const obs = item?.msg?.obs;
+    if (obs && (obs.pm25 || obs.pm10 || obs.o3 || obs.no2 || obs.so2 || obs.co)) {
+      return obs;
+    }
+  }
+  return null;
+}
+
+/**
  * 从 WAQI 官方底层接口直接获取并解码过去 24~72 小时的真实逐小时实测
  */
 export async function fetchWaqiHourlyDirect(
@@ -290,8 +307,8 @@ export async function fetchWaqiHourlyDirect(
     });
     if (!raw.ok) return null;
     const feedJson = JSON.parse(raw.text);
-    const obs = feedJson?.rxs?.obs?.[0]?.msg?.obs;
-    if (!obs || (!obs.pm25 && !obs.pm10 && !obs.o3 && !obs.no2)) return null;
+    const obs = extractWaqiObsFromJson(feedJson);
+    if (!obs) return null;
 
     const points = build24HourPointsFromWaqiObs(obs, standard, cityUtcOffsetMinutes);
     return points.length > 0 ? points : null;
