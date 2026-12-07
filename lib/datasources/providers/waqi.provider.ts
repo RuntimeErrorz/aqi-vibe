@@ -1,5 +1,5 @@
 import type { CityMeta, ForecastData, PollutantValues, WeatherInfo } from '../../types';
-import { convertIAQIToConcentration } from '../../aqi-calculator';
+import { convertWaqiIAQIToConcentration } from '../../aqi-calculator';
 import { extractStationMetricsFromIaqi } from '../../services/composite-aggregator';
 import {
   build24HourPointsFromWaqiObs,
@@ -170,15 +170,17 @@ async function fetchWaqiHourlyWithFetch(
 
 function parseWaqiForecast(daily: any): ForecastData | undefined {
   if (!daily) return undefined;
-  return {
-    pm25: (daily.pm25 || []).map((f: any) => ({
+  const decodeDailyList = (list: any[] | undefined, pollutant: 'pm25' | 'pm10' | 'o3') =>
+    (list || []).map((f: any) => ({
       day: f.day,
-      min: typeof f.min === 'number' ? convertIAQIToConcentration('pm25', f.min, 'US') : 0,
-      max: typeof f.max === 'number' ? convertIAQIToConcentration('pm25', f.max, 'US') : 0,
-      avg: typeof f.avg === 'number' ? convertIAQIToConcentration('pm25', f.avg, 'US') : 0,
-    })),
-    pm10: daily.pm10 || [],
-    o3: daily.o3 || [],
+      min: typeof f.min === 'number' ? convertWaqiIAQIToConcentration(pollutant, f.min) : 0,
+      max: typeof f.max === 'number' ? convertWaqiIAQIToConcentration(pollutant, f.max) : 0,
+      avg: typeof f.avg === 'number' ? convertWaqiIAQIToConcentration(pollutant, f.avg) : 0,
+    }));
+  return {
+    pm25: decodeDailyList(daily.pm25, 'pm25'),
+    pm10: decodeDailyList(daily.pm10, 'pm10'),
+    o3: decodeDailyList(daily.o3, 'o3'),
     uvi: daily.uvi || [],
   };
 }
@@ -194,8 +196,8 @@ function boundItemToNormalized(item: any, nowMs: number): NormalizedStationSampl
 
   const pollutants: PollutantValues = {};
   if (!isOffline) {
-    // Bounds response only carries aggregate US AQI; detail enrichment replaces this with real 6-pollutant readings
-    pollutants.pm25 = convertIAQIToConcentration('pm25', aqiNum, 'US');
+    // Bounds response only carries aggregate WAQI EPA 2012 AQI; detail enrichment replaces this with real 6-pollutant readings
+    pollutants.pm25 = convertWaqiIAQIToConcentration('pm25', aqiNum);
   }
 
   return {

@@ -13,6 +13,9 @@ export const CN_DAILY_BREAKPOINTS = standardsConfig.cn_daily;
 // 美国环保署 US EPA 2024 修订断点表 (2024年5月6日生效：PM2.5 优限值 9.0 μg/m³)
 export const US_BREAKPOINTS = standardsConfig.us_2024;
 
+// WAQI 上游编码专用逆算断点表 (实测证实 WAQI 实时 /feed/、小时 obs 与历史 CSV 全球统一沿用 EPA 2012 断点：PM2.5 优限值 12.0 μg/m³)
+export const WAQI_DECODE_BREAKPOINTS = standardsConfig.waqi_epa2012;
+
 function getCNBreakpoints(period: AveragingPeriod) {
   return period === 'daily' ? CN_DAILY_BREAKPOINTS : CN_HOURLY_BREAKPOINTS;
 }
@@ -81,6 +84,20 @@ export function convertIAQIToConcentration(
   const bpConc = (bp as Record<string, number[]>)[pollutant];
   if (!bpConc) return iaqiVal;
   return calculateConcentrationFromIAQI(iaqiVal, bpConc, bpIAQI);
+}
+
+/**
+ * 专门用于将 WAQI 上游返回的 IAQI 分指数（实时 /feed/、/v2/map/bounds、api2 小时流、日度预报）
+ * 按 WAQI 实际采用的 US EPA 2012 断点精确反演回客观物理质量浓度（μg/m³，CO 为 mg/m³）。
+ * 平台对外展示仍严格使用 US EPA 2024 与中国国标 HJ 633-2012。
+ */
+export function convertWaqiIAQIToConcentration(
+  pollutant: 'pm25' | 'pm10' | 'o3' | 'no2' | 'so2' | 'co',
+  waqiIaqiVal: number
+): number {
+  const bpConc = (WAQI_DECODE_BREAKPOINTS as Record<string, number[]>)[pollutant];
+  if (!bpConc) return waqiIaqiVal;
+  return calculateConcentrationFromIAQI(waqiIaqiVal, bpConc, WAQI_DECODE_BREAKPOINTS.aqi);
 }
 
 export function calculateCNIAQI(

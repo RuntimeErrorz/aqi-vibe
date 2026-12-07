@@ -76,12 +76,13 @@ function HistoryPageContent() {
     }
   }, [activeCityId, initReady, summaryReady, selectedCityId]);
 
+  const userPinnedYearRef = React.useRef<boolean>(Boolean(yearParam));
   const [selectedYear, setSelectedYear] = useState<number>(() => {
     if (yearParam) {
       const parsedYear = Number(yearParam);
       if (!isNaN(parsedYear)) return parsedYear;
     }
-    return 2025;
+    return new Date().getFullYear();
   });
 
   const [dailyRecords, setDailyRecords] = useState<Record<string, any>>({});
@@ -119,16 +120,28 @@ function HistoryPageContent() {
     [summaryReady, city.id]
   );
 
-  // 切换城市时若年份不存在则自动对齐最新年份
+  // 默认始终展示当前城市最新有数据的年份（国内自动 2026、国外自动 2025）；
+  // 若用户通过 URL 或下拉框明确指定了年份，仅在该城市缺失该年份时回落到最新年份。
   useEffect(() => {
-    if (availableYears.length > 0 && !availableYears.includes(selectedYear)) {
+    if (availableYears.length === 0) return;
+    if (!userPinnedYearRef.current) {
+      if (selectedYear !== availableYears[0]) {
+        setSelectedYear(availableYears[0]);
+      }
+      return;
+    }
+    if (!availableYears.includes(selectedYear)) {
       setSelectedYear(availableYears[0]);
     }
   }, [city.id, availableYears, selectedYear]);
 
-  // URL 深度链接同步 (?city=...&year=...)：仅在初始化完成后且 URL 确实不一致时才更新，杜绝 replaceState 乒乓循环
+  // URL 深度链接同步 (?city=...&year=...)：等待年份与当前城市可用年份对齐后再写入，杜绝 replaceState 乒乓与短暂闪跳
   useEffect(() => {
     if (typeof window === 'undefined' || !summaryReady || !initReady) return;
+    if (availableYears.length > 0 && !availableYears.includes(selectedYear)) return;
+    if (!userPinnedYearRef.current && availableYears.length > 0 && selectedYear !== availableYears[0]) {
+      return;
+    }
     const url = new URL(window.location.href);
     const nextYearStr = String(selectedYear);
     if (url.searchParams.get('city') === city.id && url.searchParams.get('year') === nextYearStr) {
@@ -137,7 +150,7 @@ function HistoryPageContent() {
     url.searchParams.set('city', city.id);
     url.searchParams.set('year', nextYearStr);
     window.history.replaceState({}, '', url.toString());
-  }, [city.id, selectedYear, summaryReady, initReady]);
+  }, [city.id, selectedYear, availableYears, summaryReady, initReady]);
 
   // 异步获取逐日实测全量历史：切换城市时立即清空旧城市逐日记录，彻底杜绝旧城市日历/季节图残留
   useEffect(() => {
@@ -282,7 +295,10 @@ function HistoryPageContent() {
 
           <select
             value={selectedYear}
-            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            onChange={(e) => {
+              userPinnedYearRef.current = true;
+              setSelectedYear(Number(e.target.value));
+            }}
             aria-label="选择统计年份"
             className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-sky-500 shadow-sm shrink-0 cursor-pointer hover:bg-slate-100 transition-colors"
           >

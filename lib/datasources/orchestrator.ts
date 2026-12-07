@@ -14,6 +14,7 @@ import {
   calculateCNIAQI,
   calculateUSIAQI,
   convertIAQIToConcentration,
+  convertWaqiIAQIToConcentration,
   evaluateAQI,
   getUSEvaluation,
 } from '../aqi-calculator';
@@ -195,8 +196,14 @@ function buildRecordFromSample(
       isOffline: true,
     };
   } else if (evaluationUS.aqi === 0 && sample.rawUsAqi && sample.rawUsAqi > 0) {
-    evaluationUS = getUSEvaluation(Math.round(sample.rawUsAqi), evaluationUS.primaryPollutant);
-    const estPm25 = convertIAQIToConcentration('pm25', sample.rawUsAqi, 'US');
+    const estPm25 =
+      sample.providerId === 'waqi'
+        ? convertWaqiIAQIToConcentration('pm25', sample.rawUsAqi)
+        : convertIAQIToConcentration('pm25', sample.rawUsAqi, 'US');
+    evaluationUS =
+      sample.providerId === 'waqi'
+        ? evaluateAQI({ pm25: estPm25 }, 'US')
+        : getUSEvaluation(Math.round(sample.rawUsAqi), evaluationUS.primaryPollutant);
     evaluationCN = evaluateAQI({ pm25: estPm25 }, 'CN');
   }
 

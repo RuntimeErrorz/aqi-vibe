@@ -40,6 +40,7 @@ import {
   calculateUSIAQI,
   evaluateAQI,
   convertIAQIToConcentration,
+  convertWaqiIAQIToConcentration,
   getCNEvaluation,
   getUSEvaluation,
 } from '@/lib/aqi-calculator';
@@ -762,10 +763,11 @@ function DashboardPageContent() {
       return { ...ev, isRealPm25: true };
     }
 
+    const estConc = convertWaqiIAQIToConcentration('pm25', rawAqiNum);
     const compEval =
       standard === 'US'
-        ? getUSEvaluation(rawAqiNum)
-        : evaluateAQI({ pm25: convertIAQIToConcentration('pm25', rawAqiNum, 'US') }, 'CN');
+        ? evaluateAQI({ pm25: estConc }, 'US')
+        : evaluateAQI({ pm25: estConc }, 'CN');
     return { ...compEval, isRealPm25: false };
   };
 
@@ -835,9 +837,9 @@ function DashboardPageContent() {
         max: 200,
         color: '#9333ea',
         unit: 'μg/m³',
-        limit: isUS ? 108 : 160,
-        label: isUS ? '优 ≤ 108' : '优 ≤ 160',
-        limitTitle: isUS ? 'US EPA 一级优限值 108 μg/m³' : '中国国标小时优限值 160 μg/m³',
+        limit: isUS ? 106 : 160,
+        label: isUS ? '优 ≤ 106' : '优 ≤ 160',
+        limitTitle: isUS ? 'US EPA 一级优限值 106 μg/m³ (54 ppb)' : '中国国标小时优限值 160 μg/m³',
       },
       {
         key: 'no2',

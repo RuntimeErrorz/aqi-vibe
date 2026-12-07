@@ -11,9 +11,8 @@ import {
   calculateCNIAQI,
   calculatePM25AQI,
   calculateUSIAQI,
-  convertIAQIToConcentration,
+  convertWaqiIAQIToConcentration,
   evaluateAQI,
-  getUSEvaluation,
 } from '../aqi-calculator';
 import {
   computeFreshness,
@@ -64,7 +63,7 @@ export function extractStationMetricsFromIaqi(iaqiRaw: Record<string, { v?: numb
   const toConc = (key: keyof PollutantValues) => {
     const v = raw[key]?.v;
     if (v === undefined || v === null || isNaN(v)) return undefined;
-    return convertIAQIToConcentration(key, v, 'US');
+    return convertWaqiIAQIToConcentration(key, v);
   };
 
   const pollutants: PollutantValues = {
@@ -89,9 +88,9 @@ export function extractStationMetricsFromIaqi(iaqiRaw: Record<string, { v?: numb
     pressure: numOrUndef(raw.p?.v, 1),
   };
 
-  const pm25IaqiUS =
-    typeof raw.pm25?.v === 'number' && !isNaN(raw.pm25.v) ? Math.round(raw.pm25.v) : undefined;
   const pm25 = pollutants.pm25;
+  const pm25IaqiUS =
+    pm25 !== undefined && pm25 > 0 ? calculatePM25AQI(pm25, 'US') : undefined;
   const pm25IaqiCN =
     pm25 !== undefined && pm25 > 0 ? calculatePM25AQI(pm25, 'CN') : undefined;
 
@@ -233,44 +232,36 @@ export function parseWaqiStationResponse(
 ): AirQualityRecord {
   const iaqiRaw = data.iaqi || {};
 
-  // WAQI 返回的 iaqiRaw 键值均为美标 (US EPA) IAQI 分指数
-  const iaqiUS: IAQIValues = {
-    pm25: iaqiRaw.pm25?.v !== undefined ? Math.round(iaqiRaw.pm25.v) : undefined,
-    pm10: iaqiRaw.pm10?.v !== undefined ? Math.round(iaqiRaw.pm10.v) : undefined,
-    o3: iaqiRaw.o3?.v !== undefined ? Math.round(iaqiRaw.o3.v) : undefined,
-    no2: iaqiRaw.no2?.v !== undefined ? Math.round(iaqiRaw.no2.v) : undefined,
-    so2: iaqiRaw.so2?.v !== undefined ? Math.round(iaqiRaw.so2.v) : undefined,
-    co: iaqiRaw.co?.v !== undefined ? Math.round(iaqiRaw.co.v) : undefined,
-  };
-
-  // 由美标分指数逆向还原真实客观的物理质量浓度 (μg/m³，CO 为 mg/m³)
+  // WAQI 返回的 iaqiRaw 键值均为旧版 US EPA 2012 分指数，先精确反演为客观物理质量浓度 (μg/m³，CO 为 mg/m³)
   const pollutants: PollutantValues = {
     pm25:
       iaqiRaw.pm25?.v !== undefined
-        ? convertIAQIToConcentration('pm25', iaqiRaw.pm25.v, 'US')
+        ? convertWaqiIAQIToConcentration('pm25', iaqiRaw.pm25.v)
         : undefined,
     pm10:
       iaqiRaw.pm10?.v !== undefined
-        ? convertIAQIToConcentration('pm10', iaqiRaw.pm10.v, 'US')
+        ? convertWaqiIAQIToConcentration('pm10', iaqiRaw.pm10.v)
         : undefined,
     o3:
       iaqiRaw.o3?.v !== undefined
-        ? convertIAQIToConcentration('o3', iaqiRaw.o3.v, 'US')
+        ? convertWaqiIAQIToConcentration('o3', iaqiRaw.o3.v)
         : undefined,
     no2:
       iaqiRaw.no2?.v !== undefined
-        ? convertIAQIToConcentration('no2', iaqiRaw.no2.v, 'US')
+        ? convertWaqiIAQIToConcentration('no2', iaqiRaw.no2.v)
         : undefined,
     so2:
       iaqiRaw.so2?.v !== undefined
-        ? convertIAQIToConcentration('so2', iaqiRaw.so2.v, 'US')
+        ? convertWaqiIAQIToConcentration('so2', iaqiRaw.so2.v)
         : undefined,
     co:
       iaqiRaw.co?.v !== undefined
-        ? convertIAQIToConcentration('co', iaqiRaw.co.v, 'US')
+        ? convertWaqiIAQIToConcentration('co', iaqiRaw.co.v)
         : undefined,
   };
 
+  // 由真实物理浓度统一按平台标准（US EPA 2024 + 国标 HJ 633-2012）重算双标分指数，与和风/OpenAQ 完全对齐
+  const iaqiUS: IAQIValues = calculateUSIAQI(pollutants);
   const iaqiCN = calculateCNIAQI(pollutants);
   const geo = data.city?.geo || (cityMeta ? [cityMeta.latitude, cityMeta.longitude] : [0, 0]);
   const isDomestic = cityMeta ? Boolean(cityMeta.isDomestic) : false;
@@ -302,8 +293,8 @@ export function parseWaqiStationResponse(
     };
   } else if (evaluationUS.aqi === 0 && typeof data.aqi === 'number' && !isNaN(data.aqi) && data.aqi > 0) {
     const officialAqi = Math.round(data.aqi);
-    evaluationUS = getUSEvaluation(officialAqi, evaluationUS.primaryPollutant);
-    const estPm25 = convertIAQIToConcentration('pm25', officialAqi, 'US');
+    const estPm25 = convertWaqiIAQIToConcentration('pm25', officialAqi);
+    evaluationUS = evaluateAQI({ pm25: estPm25 }, 'US');
     evaluationCN = evaluateAQI({ pm25: estPm25 }, 'CN');
   }
 
@@ -353,12 +344,22 @@ export function parseWaqiStationResponse(
       ? {
           pm25: (data.forecast.daily.pm25 || []).map((f: any) => ({
             day: f.day,
-            min: typeof f.min === 'number' ? convertIAQIToConcentration('pm25', f.min, 'US') : 0,
-            max: typeof f.max === 'number' ? convertIAQIToConcentration('pm25', f.max, 'US') : 0,
-            avg: typeof f.avg === 'number' ? convertIAQIToConcentration('pm25', f.avg, 'US') : 0,
+            min: typeof f.min === 'number' ? convertWaqiIAQIToConcentration('pm25', f.min) : 0,
+            max: typeof f.max === 'number' ? convertWaqiIAQIToConcentration('pm25', f.max) : 0,
+            avg: typeof f.avg === 'number' ? convertWaqiIAQIToConcentration('pm25', f.avg) : 0,
           })),
-          pm10: data.forecast.daily.pm10 || [],
-          o3: data.forecast.daily.o3 || [],
+          pm10: (data.forecast.daily.pm10 || []).map((f: any) => ({
+            day: f.day,
+            min: typeof f.min === 'number' ? convertWaqiIAQIToConcentration('pm10', f.min) : 0,
+            max: typeof f.max === 'number' ? convertWaqiIAQIToConcentration('pm10', f.max) : 0,
+            avg: typeof f.avg === 'number' ? convertWaqiIAQIToConcentration('pm10', f.avg) : 0,
+          })),
+          o3: (data.forecast.daily.o3 || []).map((f: any) => ({
+            day: f.day,
+            min: typeof f.min === 'number' ? convertWaqiIAQIToConcentration('o3', f.min) : 0,
+            max: typeof f.max === 'number' ? convertWaqiIAQIToConcentration('o3', f.max) : 0,
+            avg: typeof f.avg === 'number' ? convertWaqiIAQIToConcentration('o3', f.avg) : 0,
+          })),
           uvi: data.forecast.daily.uvi || [],
         }
       : undefined,

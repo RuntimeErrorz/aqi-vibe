@@ -42,9 +42,10 @@ function ComparePageContent() {
     return DEFAULT_CITIES;
   });
 
+  const userPinnedYearRef = React.useRef<boolean>(Boolean(searchParams.get('year')));
   const [radarYear, setRadarYear] = useState<number>(() => {
     const yParam = Number(searchParams.get('year'));
-    return !isNaN(yParam) && yParam >= 2014 && yParam <= 2030 ? yParam : 2025;
+    return !isNaN(yParam) && yParam >= 2014 && yParam <= 2030 ? yParam : new Date().getFullYear();
   });
 
   const [dailyDataMap, setDailyDataMap] = useState<Record<string, Record<string, any>>>({});
@@ -57,9 +58,44 @@ function ComparePageContent() {
     }
   }, []);
 
-  // URL 深度链接同步 (?cities=...&year=...)：仅在参数确实变化时调用 replaceState
+  const { availableYears, defaultRadarYear } = useMemo(() => {
+    if (!summaryReady) {
+      const fallback = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
+      return { availableYears: fallback, defaultRadarYear: fallback[0] };
+    }
+    const perCityYears = selectedCityIds
+      .map((id) => getCityAvailableYears(id))
+      .filter((arr) => arr.length > 0);
+    const yearSet = new Set<number>();
+    perCityYears.forEach((arr) => arr.forEach((y) => yearSet.add(y)));
+    const list = Array.from(yearSet).sort((a, b) => b - a);
+    const resolved = list.length > 0 ? list : [2025, 2024, 2023, 2022, 2021, 2020, 2019];
+    // 优先选取全部已选城市共同拥有的最新年份（全选国内城市自动 2026，含国外城市自动对齐最新共同年 2025）
+    const commonYear = resolved.find((y) => perCityYears.every((arr) => arr.includes(y)));
+    return {
+      availableYears: resolved,
+      defaultRadarYear: commonYear ?? resolved[0],
+    };
+  }, [selectedCityIds, summaryReady]);
+
+  // 切换对比城市组合时自动对齐最新共同可用年份；若用户手动指定年份则仅在失效时回落
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (!summaryReady || availableYears.length === 0) return;
+    if (!userPinnedYearRef.current) {
+      if (radarYear !== defaultRadarYear) {
+        setRadarYear(defaultRadarYear);
+      }
+      return;
+    }
+    if (!availableYears.includes(radarYear)) {
+      setRadarYear(defaultRadarYear);
+    }
+  }, [summaryReady, availableYears, defaultRadarYear, radarYear]);
+
+  // URL 深度链接同步 (?cities=...&year=...)：等待摘要与默认共同年份对齐后再写入，避免闪跳
+  useEffect(() => {
+    if (typeof window === 'undefined' || !summaryReady) return;
+    if (!userPinnedYearRef.current && radarYear !== defaultRadarYear) return;
     const url = new URL(window.location.href);
     const nextCities = selectedCityIds.join(',');
     const nextYear = String(radarYear);
@@ -69,24 +105,7 @@ function ComparePageContent() {
     url.searchParams.set('cities', nextCities);
     url.searchParams.set('year', nextYear);
     window.history.replaceState({}, '', url.toString());
-  }, [selectedCityIds, radarYear]);
-
-  const availableYears = useMemo(() => {
-    if (!summaryReady) return [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019];
-    const yearSet = new Set<number>();
-    selectedCityIds.forEach((id) => {
-      getCityAvailableYears(id).forEach((y) => yearSet.add(y));
-    });
-    const list = Array.from(yearSet).sort((a, b) => b - a);
-    return list.length > 0 ? list : [2025, 2024, 2023, 2022, 2021, 2020, 2019];
-  }, [selectedCityIds, summaryReady]);
-
-  // 切换对比城市组合时若当前 radarYear 不在可用年份内，自动对齐最新可用年份
-  useEffect(() => {
-    if (summaryReady && availableYears.length > 0 && !availableYears.includes(radarYear)) {
-      setRadarYear(availableYears[0]);
-    }
-  }, [summaryReady, availableYears, radarYear]);
+  }, [selectedCityIds, radarYear, defaultRadarYear, summaryReady]);
 
   useEffect(() => {
     if (!summaryReady) return;
@@ -340,7 +359,10 @@ function ComparePageContent() {
                 <Calendar className="w-3.5 h-3.5 text-purple-500 shrink-0" />
                 <select
                   value={radarYear}
-                  onChange={(e) => setRadarYear(Number(e.target.value))}
+                  onChange={(e) => {
+                    userPinnedYearRef.current = true;
+                    setRadarYear(Number(e.target.value));
+                  }}
                   aria-label="选择雷达图统计年份"
                   className="text-xs font-bold text-purple-900 bg-purple-50 hover:bg-purple-100/80 border border-purple-200 rounded-lg px-2.5 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-400 transition-colors shadow-sm"
                 >

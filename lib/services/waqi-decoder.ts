@@ -1,6 +1,10 @@
 import { HourlyTrendPoint } from './realtime-trend';
 import { StandardType } from '../types';
-import { convertIAQIToConcentration, calculateCNIAQI } from '../aqi-calculator';
+import {
+  convertWaqiIAQIToConcentration,
+  calculateCNIAQI,
+  calculateUSIAQI,
+} from '../aqi-calculator';
 import { createTimeoutSignal } from '../datasources/units';
 
 export interface WaqiObsSeries {
@@ -132,48 +136,30 @@ export function build24HourPointsFromWaqiObs(
     const usIaqiSo2 = rawSo2 !== undefined && rawSo2 > 0 ? Math.round(rawSo2) : undefined;
     const usIaqiCo = rawCo !== undefined && rawCo > 0 ? Math.round(rawCo) : undefined;
 
-    // 将美标 IAQI 逆运算还原为客观物理质量浓度 (PM2.5/PM10/O3/NO2/SO2 为 μg/m³，CO 为 mg/m³)
-    const concPm25 = usIaqiPm25 !== undefined ? convertIAQIToConcentration('pm25', usIaqiPm25, 'US') : 0;
-    const concO3 = usIaqiO3 !== undefined ? convertIAQIToConcentration('o3', usIaqiO3, 'US') : undefined;
-    const concPm10 = usIaqiPm10 !== undefined ? convertIAQIToConcentration('pm10', usIaqiPm10, 'US') : undefined;
-    const concNo2 = usIaqiNo2 !== undefined ? convertIAQIToConcentration('no2', usIaqiNo2, 'US') : undefined;
-    const concSo2 = usIaqiSo2 !== undefined ? convertIAQIToConcentration('so2', usIaqiSo2, 'US') : undefined;
-    const concCo = usIaqiCo !== undefined ? convertIAQIToConcentration('co', usIaqiCo, 'US') : undefined;
+    // 按 WAQI 实际采用的 US EPA 2012 断点精确反演为客观物理质量浓度 (PM2.5/PM10/O3/NO2/SO2 为 μg/m³，CO 为 mg/m³)
+    const concPm25 = usIaqiPm25 !== undefined ? convertWaqiIAQIToConcentration('pm25', usIaqiPm25) : 0;
+    const concO3 = usIaqiO3 !== undefined ? convertWaqiIAQIToConcentration('o3', usIaqiO3) : undefined;
+    const concPm10 = usIaqiPm10 !== undefined ? convertWaqiIAQIToConcentration('pm10', usIaqiPm10) : undefined;
+    const concNo2 = usIaqiNo2 !== undefined ? convertWaqiIAQIToConcentration('no2', usIaqiNo2) : undefined;
+    const concSo2 = usIaqiSo2 !== undefined ? convertWaqiIAQIToConcentration('so2', usIaqiSo2) : undefined;
+    const concCo = usIaqiCo !== undefined ? convertWaqiIAQIToConcentration('co', usIaqiCo) : undefined;
 
-    let aqiVal: number;
-    let iaqiResult: { pm25?: number; pm10?: number; o3?: number; no2?: number; so2?: number; co?: number };
+    const decodedPollutants = {
+      pm25: concPm25 > 0 ? concPm25 : undefined,
+      pm10: concPm10 && concPm10 > 0 ? concPm10 : undefined,
+      o3: concO3 && concO3 > 0 ? concO3 : undefined,
+      no2: concNo2 && concNo2 > 0 ? concNo2 : undefined,
+      so2: concSo2 && concSo2 > 0 ? concSo2 : undefined,
+      co: concCo && concCo > 0 ? concCo : undefined,
+    };
 
-    if (standard === 'US') {
-      // 1. 美标体系 (WAQI 官方原生):
-      // 总 AQI 等于各项美标分指数的最大值：AQI = max(IAQI_pm25, IAQI_o3, ...)
-      const iaqiList = [usIaqiPm25, usIaqiO3, usIaqiPm10, usIaqiNo2, usIaqiSo2, usIaqiCo].filter(
-        (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
-      );
-      aqiVal = iaqiList.length > 0 ? Math.max(...iaqiList) : 0;
-      iaqiResult = {
-        pm25: usIaqiPm25,
-        pm10: usIaqiPm10,
-        o3: usIaqiO3,
-        no2: usIaqiNo2,
-        so2: usIaqiSo2,
-        co: usIaqiCo,
-      };
-    } else {
-      // 2. 中国国标体系 (HJ 633-2012):
-      // 单次计算各分项国标 IAQI，再取最大值作为综合 AQI（避免重复计算）
-      iaqiResult = calculateCNIAQI({
-        pm25: concPm25 > 0 ? concPm25 : undefined,
-        pm10: concPm10 && concPm10 > 0 ? concPm10 : undefined,
-        o3: concO3 && concO3 > 0 ? concO3 : undefined,
-        no2: concNo2 && concNo2 > 0 ? concNo2 : undefined,
-        so2: concSo2 && concSo2 > 0 ? concSo2 : undefined,
-        co: concCo && concCo > 0 ? concCo : undefined,
-      });
-      const cnVals = Object.values(iaqiResult).filter(
-        (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
-      );
-      aqiVal = cnVals.length > 0 ? Math.max(...cnVals) : 0;
-    }
+    // 统一基于客观物理浓度按平台标准（美标 US EPA 2024 / 国标 HJ 633-2012）计算各分项 IAQI 与综合 AQI，与前端 TrendChart 100% 对齐
+    const iaqiResult =
+      standard === 'US' ? calculateUSIAQI(decodedPollutants) : calculateCNIAQI(decodedPollutants);
+    const validIaqiVals = Object.values(iaqiResult).filter(
+      (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
+    );
+    const aqiVal = validIaqiVals.length > 0 ? Math.max(...validIaqiVals) : 0;
 
     if (aqiVal <= 0) continue;
 

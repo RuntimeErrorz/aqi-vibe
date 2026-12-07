@@ -4,6 +4,7 @@ import {
   calculateCNIAQI,
   calculateUSIAQI,
   convertIAQIToConcentration,
+  convertWaqiIAQIToConcentration,
   evaluateAQI,
   WHO_2021_GUIDELINES,
 } from '@/lib/aqi-calculator';
@@ -49,6 +50,25 @@ describe('AQI Calculator (US EPA 2024 & CN HJ 633-2012 Hourly/Daily)', () => {
     const conc150 = convertIAQIToConcentration('pm25', 150, 'US');
     expect(conc150).toBe(55.4);
     expect(calculateUSIAQI({ pm25: conc150 }).pm25).toBe(150);
+
+    // Exact 25°C 1atm O3 8h Good ceiling: 54 ppb * (48 / 24.45) = 106.0 ug/m3 -> US AQI 50
+    expect(calculateUSIAQI({ o3: 106 }).o3).toBe(50);
+  });
+
+  it('decodes WAQI upstream IAQI using EPA 2012 breakpoints while evaluating display under EPA 2024 & CN HJ 633', () => {
+    // WAQI live & historical feeds encode 12.0 ug/m3 as IAQI 50 (EPA 2012)
+    const pm25FromWaqi50 = convertWaqiIAQIToConcentration('pm25', 50);
+    expect(pm25FromWaqi50).toBe(12.0);
+    // Re-evaluating the recovered 12.0 ug/m3 under platform EPA 2024 yields Moderate (>50)
+    expect(calculatePM25AQI(pm25FromWaqi50, 'US')).toBe(56);
+    // And under CN HJ 633 yields 17 (12/35 * 50)
+    expect(calculatePM25AQI(pm25FromWaqi50, 'CN')).toBe(17);
+
+    // Heavy episode: WAQI IAQI 200 -> 150.4 ug/m3 (EPA 2012), not 125.4 ug/m3
+    const pm25FromWaqi200 = convertWaqiIAQIToConcentration('pm25', 200);
+    expect(pm25FromWaqi200).toBe(150.4);
+    expect(calculatePM25AQI(pm25FromWaqi200, 'CN')).toBe(200);
+    expect(calculatePM25AQI(pm25FromWaqi200, 'US')).toBe(225);
   });
 
   it('isolates PM2.5 strictly when onlyPm25 = true (no max with O3/PM10)', () => {

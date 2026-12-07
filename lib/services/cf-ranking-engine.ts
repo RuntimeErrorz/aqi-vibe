@@ -2,7 +2,12 @@ import RANKING_BOUNDS_RAW from '../../shared/ranking-bounds.json';
 import { CITIES_REGISTRY } from '../constants/cities';
 import type { CityMeta } from '../types';
 import type { StationCompositeSample } from './composite-aggregator';
-import { convertIAQIToConcentration, evaluateAQI, calculatePM25AQI } from '../aqi-calculator';
+import {
+  convertIAQIToConcentration,
+  convertWaqiIAQIToConcentration,
+  evaluateAQI,
+  calculatePM25AQI,
+} from '../aqi-calculator';
 import type { RankedCityItem, RankingApiResponse } from './realtime-ranking';
 import { iso1A2Code } from '@rapideditor/country-coder';
 import { isSameSovereignCountry, parseObservedTimeMs } from '../datasources/freshness';
@@ -349,15 +354,15 @@ export function buildRankingSnapshotFromDraft(
       }
     }
 
-    const repAqiUS = primaryStation.aqi;
-    const repAqiCN = evaluateAQI(
-      { pm25: convertIAQIToConcentration('pm25', primaryStation.aqi, 'US') },
-      'CN',
-      false
-    ).aqi;
     const repPm25 = primaryStation.pm25;
     const repPm25AqiUS = calculatePM25AQI(primaryStation.pm25, 'US');
     const repPm25AqiCN = calculatePM25AQI(primaryStation.pm25, 'CN');
+    const repAqiUS = Math.max(primaryStation.aqi, repPm25AqiUS);
+    const repAqiCN = evaluateAQI(
+      { pm25: convertIAQIToConcentration('pm25', repAqiUS, 'US') },
+      'CN',
+      false
+    ).aqi;
 
     allRanked.push({
       id: city.id,
@@ -501,7 +506,7 @@ export async function runRankingCronBatch(
                 const matched = findClosestCityFast(st.lat, st.lon, MAX_CITY_RADIUS_KM);
                 if (!matched) continue;
 
-                const pm25Val = convertIAQIToConcentration('pm25', aqiNum, 'US');
+                const pm25Val = convertWaqiIAQIToConcentration('pm25', aqiNum);
                 if (pm25Val <= 0) continue;
 
                 let cityStations = matchedByCity.get(matched.city.id);

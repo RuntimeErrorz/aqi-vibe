@@ -16,6 +16,7 @@ with open('shared/aqi-standards.json', 'r', encoding='utf-8') as _sf:
 
 CN_BP = _STD['cn_daily']
 US_BP = _STD['us_2024']
+WAQI_DECODE_BP = _STD['waqi_epa2012']
 
 def calc_iaqi(val, bp_conc, bp_iaqi):
     if val is None or val <= 0:
@@ -84,11 +85,11 @@ def get_level_and_color(aqi, standard='CN'):
             return 'Hazardous (有害危险)', '#7f1d1d'
 
 def aqi_to_concentration(aqi, specie):
-    """WAQI 官方数据集中污染物以美标 US EPA AQI 呈现，本函数将其精确反演为物理质量浓度 (ug/m3 或 mg/m3)"""
-    if aqi is None or aqi <= 0 or specie not in US_BP:
+    """WAQI 官方数据集中污染物以旧版 US EPA 2012 分指数呈现，本函数按 waqi_epa2012 精确反演为物理质量浓度 (ug/m3 或 mg/m3)"""
+    if aqi is None or aqi <= 0 or specie not in WAQI_DECODE_BP:
         return aqi
-    bp_aqi = US_BP['aqi']
-    bp_conc = US_BP[specie]
+    bp_aqi = WAQI_DECODE_BP['aqi']
+    bp_conc = WAQI_DECODE_BP[specie]
     max_idx = min(len(bp_aqi) - 1, len(bp_conc) - 1)
     if aqi >= bp_aqi[max_idx]:
         return bp_conc[max_idx]

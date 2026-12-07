@@ -36,11 +36,13 @@ describe('WAQI Delta Observation Decoder', () => {
     const cnPoints = build24HourPointsFromWaqiObs(obs, 'CN');
 
     expect(usPoints).toHaveLength(3);
-    // Latest point (15:00): US PM2.5 IAQI = 50 -> 9.0 ug/m3 under EPA 2024
-    expect(usPoints[2].aqi).toBe(50);
-    expect(usPoints[2].pm25).toBe(9.0);
-    // Same physical mass concentration under CN HJ 633 -> ~13 IAQI (9/35 * 50)
-    expect(cnPoints[2].pm25).toBe(9.0);
-    expect(cnPoints[2].aqi).toBeLessThan(50);
+    // Latest point (15:00): WAQI PM2.5 IAQI 50 decodes via EPA 2012 -> 12.0 ug/m3,
+    // then re-evaluates under platform EPA 2024 -> 56 (aligning server decoder with client TrendChart)
+    expect(usPoints[2].pm25).toBe(12.0);
+    expect(usPoints[2].aqi).toBe(56);
+    // Same physical mass concentration (12.0 ug/m3) under CN HJ 633 -> PM2.5 IAQI 17, O3 IAQI 20 (composite = 20)
+    expect(cnPoints[2].pm25).toBe(12.0);
+    expect(cnPoints[2].iaqi?.pm25).toBe(17);
+    expect(cnPoints[2].aqi).toBe(20);
   });
 });

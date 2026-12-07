@@ -18,7 +18,7 @@ import {
 } from '@/lib/datasources/freshness';
 import { CityMeta, StandardType, AirQualityRecord } from '@/lib/types';
 import { useStandard } from '@/components/StandardContext';
-import { convertIAQIToConcentration, evaluateAQI, getUSEvaluation } from '@/lib/aqi-calculator';
+import { convertWaqiIAQIToConcentration, evaluateAQI } from '@/lib/aqi-calculator';
 import { escapeHtml } from '@/lib/utils/common';
 
 const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_KEY || '';
@@ -94,28 +94,16 @@ function getStationPinEvaluation(
 
   const realPm25 = st.pm25 !== undefined && st.pm25 > 0 ? st.pm25 : undefined;
 
-  if (standard === 'US') {
-    const evaluation = getUSEvaluation(rawAqi);
-    return {
-      displayAqi: String(rawAqi),
-      boxClass: getBoxClassByAqi(rawAqi),
-      levelText: evaluation.level,
-      colorHex: evaluation.color,
-      pm25: realPm25,
-      isRealPm25: realPm25 !== undefined,
-    };
-  } else {
-    const estConc = realPm25 ?? convertIAQIToConcentration('pm25', rawAqi, 'US');
-    const evalCN = evaluateAQI({ pm25: estConc }, 'CN');
-    return {
-      displayAqi: String(evalCN.aqi),
-      boxClass: getBoxClassByAqi(evalCN.aqi),
-      levelText: evalCN.level,
-      colorHex: evalCN.color,
-      pm25: realPm25,
-      isRealPm25: realPm25 !== undefined,
-    };
-  }
+  const estConc = realPm25 ?? convertWaqiIAQIToConcentration('pm25', rawAqi);
+  const evalResult = evaluateAQI({ pm25: estConc }, standard);
+  return {
+    displayAqi: String(evalResult.aqi),
+    boxClass: getBoxClassByAqi(evalResult.aqi),
+    levelText: evalResult.level,
+    colorHex: evalResult.color,
+    pm25: realPm25,
+    isRealPm25: realPm25 !== undefined,
+  };
 }
 
 function filterVisibleStationsByGrid(

@@ -1,6 +1,11 @@
 import { CITIES_REGISTRY } from '../constants/cities';
 import { CityMeta } from '../types';
-import { convertIAQIToConcentration, evaluateAQI, calculatePM25AQI } from '../aqi-calculator';
+import {
+  convertIAQIToConcentration,
+  convertWaqiIAQIToConcentration,
+  evaluateAQI,
+  calculatePM25AQI,
+} from '../aqi-calculator';
 import { iso1A2Code } from '@rapideditor/country-coder';
 import { isSameSovereignCountry, parseObservedTimeMs } from '../datasources/freshness';
 import { createTimeoutSignal } from '../datasources/units';
@@ -424,7 +429,7 @@ function computeRankingSnapshot(stations: any[], isRefreshing = false): RankingA
         });
       }
       const bucket = cityCluster.get(closestCity.id)!;
-      const pm25Val = convertIAQIToConcentration('pm25', aqiNum, 'US');
+      const pm25Val = convertWaqiIAQIToConcentration('pm25', aqiNum);
 
       // 计算测站到市中心基准点的实际物理球面距离
       const dLat = (sLat - closestCity.latitude) * 111.0;
@@ -481,11 +486,11 @@ function computeRankingSnapshot(stations: any[], isRefreshing = false): RankingA
     const sortedByDist = [...validStations].sort((a, b) => a.distKm - b.distKm);
     const primaryStation = sortedByDist[0];
 
-    const repAqiUS = primaryStation.aqi;
-    const repAqiCN = evaluateAQI({ pm25: convertIAQIToConcentration('pm25', primaryStation.aqi, 'US') }, 'CN', false).aqi;
     const repPm25 = primaryStation.pm25;
     const repPm25AqiUS = calculatePM25AQI(primaryStation.pm25, 'US');
     const repPm25AqiCN = calculatePM25AQI(primaryStation.pm25, 'CN');
+    const repAqiUS = Math.max(primaryStation.aqi, repPm25AqiUS);
+    const repAqiCN = evaluateAQI({ pm25: convertIAQIToConcentration('pm25', repAqiUS, 'US') }, 'CN', false).aqi;
     const repStationName = extractCleanStationName(primaryStation.name, item.city.nameZh);
     const repStationUid = primaryStation.uid;
 
