@@ -26,11 +26,21 @@ import { extractWaqiObsFromJson, fetchWaqiHourlyRawText } from './lib/services/w
 import { encodeWaqiTarget } from './lib/utils/common';
 import type { ProviderId, StandardType } from './lib/types';
 
+export interface R2ObjectBodyLike {
+  body: ReadableStream | string | ArrayBuffer | null;
+  httpEtag?: string;
+}
+
+export interface R2BucketLike {
+  get: (key: string) => Promise<R2ObjectBodyLike | null>;
+}
+
 export interface Env {
   ASSETS: {
     fetch: (request: Request) => Promise<Response>;
   };
   RANKING_KV?: KVNamespaceLike;
+  HISTORY_R2?: R2BucketLike;
   WAQI_TOKENS?: string;
   CARTO_API_KEY?: string;
   // 多数据源密钥（和风天气 + OpenAQ）
@@ -681,6 +691,64 @@ export default {
           };
         }
       });
+    }
+
+    // 1.5 历史空气质量归档专线（Cloudflare R2 + Edge Cache 1 小时，彻底消除 200MB 静态资产打包与 Git 机器人提交）
+    if (env.HISTORY_R2 && (request.method === 'GET' || request.method === 'HEAD')) {
+      let r2Key: string | null = null;
+      if (url.pathname === '/data/history_summary.json') {
+        r2Key = 'history_summary.json';
+      } else {
+        const histMatch = url.pathname.match(/^\/data\/history\/([a-zA-Z0-9_\-]+)\.json$/);
+        if (histMatch) {
+          r2Key = `history/${histMatch[1]}.json`;
+        }
+      }
+
+      if (r2Key) {
+        const targetKey = r2Key;
+        const cacheUrl = `${url.origin}${url.pathname}`;
+        const r2Res = await withEdgeCache(cacheUrl, ctx, async () => {
+          try {
+            const obj = await env.HISTORY_R2!.get(targetKey);
+            if (!obj || obj.body === null) {
+              return {
+                cacheable: false,
+                response: new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } }),
+              };
+            }
+            const headers: Record<string, string> = {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Access-Control-Allow-Origin': '*',
+              'Cache-Control': 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400',
+              'X-History-Source': 'cloudflare-r2',
+            };
+            if (obj.httpEtag) {
+              headers.ETag = obj.httpEtag;
+            }
+            return {
+              cacheable: true,
+              response: new Response(request.method === 'HEAD' ? null : (obj.body as BodyInit), {
+                status: 200,
+                headers,
+              }),
+            };
+          } catch (err: any) {
+            return {
+              cacheable: false,
+              response: jsonResponse(
+                { error: err?.message || 'R2 read failed' },
+                502,
+                { 'Cache-Control': 'no-store' }
+              ),
+            };
+          }
+        });
+
+        if (r2Res.status !== 404) {
+          return r2Res;
+        }
+      }
     }
 
     // 2. 优先交由 Cloudflare Workers Assets 静态托管分发

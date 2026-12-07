@@ -558,4 +558,42 @@ describe('Cloudflare Workers Free-Tier Ranking Engine', () => {
     const forecastJson = (await forecastRes.json()) as any;
     expect(forecastJson.list.length).toBeGreaterThanOrEqual(4);
   });
+
+  it('serves /data/history/*.json and /data/history_summary.json from HISTORY_R2 with edge cache and path-traversal guard', async () => {
+    const r2Objects = new Map<string, string>([
+      ['history_summary.json', JSON.stringify({ 'cn-beijing': [{ year: 2026, daysCount: 339 }] })],
+      ['history/cn-beijing.json', JSON.stringify({ daily: { '2026-12-06': { pm25: 25 } } })],
+    ]);
+    const mockR2 = {
+      get: async (key: string) => {
+        const val = r2Objects.get(key);
+        return val ? { body: val, httpEtag: `"etag-${key}"` } : null;
+      },
+    };
+    const dummyAssets = { fetch: async () => new Response('asset-fallback', { status: 404 }) };
+
+    const sumRes = await worker.fetch(
+      new Request('https://aqi.example.com/data/history_summary.json'),
+      { ASSETS: dummyAssets, HISTORY_R2: mockR2 }
+    );
+    expect(sumRes.status).toBe(200);
+    expect(sumRes.headers.get('X-History-Source')).toBe('cloudflare-r2');
+    expect(sumRes.headers.get('Cache-Control')).toContain('s-maxage=3600');
+    expect((await sumRes.json() as any)['cn-beijing'][0].daysCount).toBe(339);
+
+    const cityRes = await worker.fetch(
+      new Request('https://aqi.example.com/data/history/cn-beijing.json'),
+      { ASSETS: dummyAssets, HISTORY_R2: mockR2 }
+    );
+    expect(cityRes.status).toBe(200);
+    expect(cityRes.headers.get('X-History-Source')).toBe('cloudflare-r2');
+    expect((await cityRes.json() as any).daily['2026-12-06'].pm25).toBe(25);
+
+    // Path traversal or unknown files never hit R2 outside history/{id}.json
+    const badRes = await worker.fetch(
+      new Request('https://aqi.example.com/data/history/..%2Fsecret.json'),
+      { ASSETS: dummyAssets, HISTORY_R2: mockR2 }
+    );
+    expect(badRes.status).toBe(404);
+  });
 });

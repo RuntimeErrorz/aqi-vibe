@@ -1,4 +1,4 @@
-name: 每日定时同步国内空气质量历史数据
+name: 每日定时同步国内空气质量历史数据 (R2)
 
 on:
   schedule:
@@ -14,12 +14,16 @@ on:
         description: '指定抓取特定日期 (可选，格式 YYYYMMDD，如 20261006)'
         required: false
         default: ''
+      verify_only:
+        description: '仅校验 R2 历史桶完整性 (true/false)'
+        required: false
+        default: 'false'
 
 jobs:
-  sync-data:
+  sync-data-r2:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # 授予自动提交并推送到仓库权限
+      contents: read
     steps:
       - name: 检出仓库代码
         uses: actions/checkout@v4
@@ -31,27 +35,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 执行增量同步流水线
+      - name: 执行 Cloudflare R2 增量同步（零 Git Commit）
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: aqi-vibe-history
         run: |
-          if [ -n "${{ github.event.inputs.specific_date }}" ]; then
-            python scripts/sync_daily_quotsoft.py --date "${{ github.event.inputs.specific_date }}"
+          if [ "${{ github.event.inputs.verify_only }}" = "true" ]; then
+            python scripts/r2_client.py verify
+          elif [ -n "${{ github.event.inputs.specific_date }}" ]; then
+            python scripts/sync_r2_quotsoft.py --date "${{ github.event.inputs.specific_date }}"
           else
             DAYS="${{ github.event.inputs.days || '3' }}"
-            python scripts/sync_daily_quotsoft.py --days "$DAYS"
-          fi
-
-      - name: 检查数据变更并推送到仓库
-        run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          
-          # 仅在数据目录有实质变化时提交
-          if [ -n "$(git status --porcelain data/ public/data/)" ]; then
-            git add data/processed/ public/data/history/ public/data/history_summary.json
-            SYNC_TIME=$(date -u +'%Y-%m-%d')
-            git commit -m "chore(data): auto-sync domestic air quality history for $SYNC_TIME"
-            git push origin ${{ github.ref_name }}
-            echo "::notice::历史数据已成功增量同步并推送到仓库，将自动触发 Cloudflare Workers 部署！"
-          else
-            echo "::notice::本地数据已是最新，无任何新数据变更。"
+            python scripts/sync_r2_quotsoft.py --days "$DAYS"
           fi

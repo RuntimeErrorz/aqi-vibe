@@ -34,9 +34,11 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# raw offline data cache
+# raw offline data cache & R2-hosted historical archives (local copies kept for dev)
 /data/raw/
-/data/processed/quotsoft_yearly/
+/data/processed/
+/public/data/history/
+/public/data/history_summary.json
 __pycache__/
 *.pyc
 
