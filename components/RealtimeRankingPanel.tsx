@@ -72,6 +72,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   const [pageSize, setPageSize] = useState<number>(10);
   const [populationTier, setPopulationTier] = useState<PopulationTier>(DEFAULT_POPULATION_TIER);
   const [metricMode, setMetricMode] = useState<'avg' | 'rep'>('avg'); // 'avg' = 全市多站均值, 'rep' = 官方代表站
+  const [mobileBoardTab, setMobileBoardTab] = useState<'clean' | 'polluted'>('clean'); // 移动端/中屏单栏切换：最清新 vs 最严峻
 
   // 记忆功能：从 localStorage 恢复用户之前选择的人口规模筛选
   useEffect(() => {
@@ -310,13 +311,15 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   };
 
   const renderRankBadge = (rankNum: number, isClean: boolean) => {
+    const baseClass =
+      'w-6 h-6 rounded-lg border-[1.5px] flex items-center justify-center text-xs leading-none shrink-0 tabular-nums';
     if (rankNum === 1) {
       return (
         <span
-          className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shadow-xs shrink-0 ${
+          className={`${baseClass} font-black ${
             isClean
-              ? 'bg-amber-400 text-amber-950 ring-1 ring-amber-300/80'
-              : 'bg-rose-500 text-white ring-1 ring-rose-400/80'
+              ? 'bg-amber-400 text-amber-950 border-amber-500/70'
+              : 'bg-rose-500 text-white border-rose-600/70'
           }`}
         >
           1
@@ -326,8 +329,10 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
     if (rankNum === 2) {
       return (
         <span
-          className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-            isClean ? 'bg-slate-200 text-slate-800' : 'bg-rose-400 text-white'
+          className={`${baseClass} font-black ${
+            isClean
+              ? 'bg-slate-200 text-slate-800 border-slate-300'
+              : 'bg-rose-400 text-white border-rose-500/60'
           }`}
         >
           2
@@ -337,8 +342,10 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
     if (rankNum === 3) {
       return (
         <span
-          className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-            isClean ? 'bg-amber-600/20 text-amber-900' : 'bg-rose-200 text-rose-900'
+          className={`${baseClass} font-black ${
+            isClean
+              ? 'bg-amber-600/20 text-amber-900 border-amber-600/35'
+              : 'bg-rose-200 text-rose-900 border-rose-300'
           }`}
         >
           3
@@ -346,7 +353,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
       );
     }
     return (
-      <span className="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold text-slate-500 bg-white/90 border border-slate-200/80 shrink-0">
+      <span className={`${baseClass} font-bold text-slate-600 bg-white border-slate-300/90`}>
         {rankNum}
       </span>
     );
@@ -359,18 +366,20 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
       metricMode === 'rep' ? (c.repPm25 ?? c.pm25) : (exactComp?.pollutants.pm25 ?? c.pm25);
     const evaluation = standard === 'CN' ? getCNEvaluation(currentAqi) : getUSEvaluation(currentAqi);
     const showProvince = !c.isDomestic && c.country !== 'CN' && Boolean(c.province);
-    const popPrefix = c.population ? `👥 ${formatPopulation(c.population)} · ` : '';
     const stationDesc =
       metricMode === 'rep'
         ? c.repStationName
           ? `市中心站: ${c.repStationName}`
           : '市中心最近站'
         : `${c.stationsCount} 站均值`;
-    const infoSubtitle = `${popPrefix}${showProvince ? `${c.province} · ` : ''}${stationDesc}${
-      currentPm25 !== undefined ? ` · PM2.5: ${currentPm25} μg/m³` : ''
-    }`;
+    const metaParts: string[] = [];
+    if (c.population) metaParts.push(formatPopulation(c.population));
+    if (showProvince && c.province) metaParts.push(c.province);
+    metaParts.push(stationDesc);
+    const metaLeftText = metaParts.join(' · ');
+
     const popFull = c.population
-      ? ` · 常住人口: ${c.population.toLocaleString()} 人 (${formatPopulation(c.population)})`
+      ? ` · ${c.populationScope === 'metro' ? '都会区人口' : '常住人口'}: ${c.population.toLocaleString()} 人 (${formatPopulation(c.population)})`
       : '';
     const countryNameZh = getCountryInfo(c.country).nameZh;
     const fullTooltip = `${c.nameZh}${c.nameEn ? ` (${c.nameEn})` : ''} · ${countryNameZh}${
@@ -384,53 +393,62 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
         key={c.id}
         onClick={() => handleSelectAndFly(c)}
         title={fullTooltip}
-        className={`group flex items-center justify-between py-1.5 px-1 sm:px-1.5 rounded-xl hover:bg-white hover:shadow-xs border border-transparent transition-all cursor-pointer ${
+        className={`group py-2 px-1 rounded-xl hover:bg-white hover:shadow-xs border border-transparent transition-all cursor-pointer space-y-1 ${
           isClean ? 'hover:border-emerald-200/80' : 'hover:border-rose-200/80'
         }`}
       >
-        <div className="flex items-center space-x-2 flex-1 min-w-0 pr-2">
-          {renderRankBadge(isClean ? c.cleanRank : c.pollutedRank, isClean)}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center space-x-1.5 flex-wrap">
+        {/* 第一行：排名 + 城市名 + 纯文本国家名（禁止折行） ｜ AQI + 等级标签（统一 24px 行轨居中对齐） */}
+        <div className="flex items-center justify-between gap-2 min-h-[24px]">
+          <div className="flex items-center space-x-1.5 min-w-0 flex-1">
+            {renderRankBadge(isClean ? c.cleanRank : c.pollutedRank, isClean)}
+            <div className="flex items-baseline space-x-1.5 min-w-0 flex-1">
               <span
                 title={`${c.nameZh}${c.nameEn ? ` (${c.nameEn})` : ''} · ${countryNameZh}`}
-                className={`font-semibold text-xs sm:text-[13.5px] text-slate-800 transition-colors truncate ${
+                className={`font-bold text-[15px] text-slate-900 transition-colors truncate leading-6 ${
                   isClean ? 'group-hover:text-emerald-700' : 'group-hover:text-rose-700'
                 }`}
               >
                 {c.nameZh}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200/90 shrink-0 select-none">
+              <span className="text-xs font-medium text-slate-400 shrink-0 whitespace-nowrap leading-6 select-none">
                 {countryNameZh}
               </span>
             </div>
-            <p title={fullTooltip} className="text-[11px] text-slate-400 mt-0.5 truncate">
-              {infoSubtitle}
-            </p>
+          </div>
+
+          <div className="flex items-center space-x-1.5 shrink-0">
+            <div className="flex items-baseline space-x-1 leading-6">
+              <span
+                className={`text-[15px] sm:text-base font-black tabular-nums leading-6 ${
+                  isClean ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
+                {currentAqi}
+              </span>
+              <span className="text-[10px] text-slate-400 font-semibold leading-6">AQI</span>
+            </div>
+            <span
+              className="h-6 inline-flex items-center text-[11px] px-1.5 rounded-md font-bold shrink-0 whitespace-nowrap leading-none"
+              style={{
+                backgroundColor: `${evaluation.color}15`,
+                color: evaluation.color,
+                border: `1px solid ${evaluation.color}35`,
+              }}
+            >
+              {evaluation.level}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center space-x-1.5 shrink-0">
-          <div className="text-right">
-            <span
-              className={`text-sm sm:text-base font-bold ${
-                isClean ? 'text-emerald-700' : 'text-rose-700'
-              }`}
-            >
-              {currentAqi}
+        {/* 第二行：满宽明细栏（与城市名左齐）— 左侧人口/站点，右侧完整展示 PM2.5 浓度 */}
+        <div className="pl-[30px] flex items-center justify-between gap-2 text-xs text-slate-400 leading-tight">
+          <span className="truncate min-w-0">{metaLeftText}</span>
+          {currentPm25 !== undefined && (
+            <span className="whitespace-nowrap shrink-0 tabular-nums">
+              PM2.5 <b className="text-slate-600 font-semibold">{currentPm25}</b>
+              <span className="text-[10px] ml-0.5">μg/m³</span>
             </span>
-            <span className="text-[9px] text-slate-400 ml-0.5">AQI</span>
-          </div>
-          <span
-            className="text-[11px] px-1.5 py-0.5 rounded-md font-bold shrink-0 whitespace-nowrap"
-            style={{
-              backgroundColor: `${evaluation.color}15`,
-              color: evaluation.color,
-              border: `1px solid ${evaluation.color}35`,
-            }}
-          >
-            {evaluation.level}
-          </span>
+          )}
         </div>
       </div>
     );
@@ -483,7 +501,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   );
 
   return (
-    <div id="realtime-ranking-section" className={`glass-panel rounded-2xl p-4 sm:p-5 flex flex-col ${className || 'space-y-3.5'}`}>
+    <div id="realtime-ranking-section" className={`glass-panel rounded-2xl px-2.5 py-3 sm:p-4 flex flex-col ${className || 'space-y-3.5'}`}>
       {/* 头部区域：第一行（标题 + 更新时间 + 桌面端快捷控制），第二行（搜索 + 范围Tab + 人口筛选 + 移动端控制） */}
       <div className="space-y-3 pb-3 border-b border-slate-100 shrink-0">
         {/* 第一行：标题与更新时间 */}
@@ -594,7 +612,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                         ? (c.repStationName ? `市中心站: ${c.repStationName}` : '市中心最近站')
                         : `${c.stationsCount} 站均值`;
                       const infoSubtitle = `${popPrefix}${showProvince ? `${c.province} · ` : ''}${stationDesc}${currentPm25 !== undefined ? ` · PM2.5: ${currentPm25} μg/m³` : ''}`;
-                      const popFull = c.population ? ` · 常住人口: ${c.population.toLocaleString()} 人 (${formatPopulation(c.population)})` : '';
+                      const popFull = c.population ? ` · ${c.populationScope === 'metro' ? '都会区人口' : '常住人口'}: ${c.population.toLocaleString()} 人 (${formatPopulation(c.population)})` : '';
                       const fullTooltip = `${c.nameZh}${c.nameEn ? ` (${c.nameEn})` : ''} · ${getCountryInfo(c.country).nameZh}${showProvince ? ` · ${c.province}` : ''}${popFull} · ${stationDesc} · PM2.5: ${currentPm25 !== undefined ? `${currentPm25} μg/m³` : '暂无'} · 实时 AQI: ${currentAqi} (${evaluation.level})`;
                       return (
                         <div
@@ -692,7 +710,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                 value={populationTier}
                 onChange={(e) => handlePopulationTierChange(e.target.value as PopulationTier)}
                 className="pl-7 pr-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer transition-colors"
-                title="按常住人口规模筛选城市"
+                title="按人口规模筛选（国内采用统计公报/普查市域常住人口，海外采用 GeoNames 官方库；核心区偏小的欧美日澳名城采用官方都会区口径）"
               >
                 <option value="all">不限人口</option>
                 <option value="1000w">≥1000万 (超大城市)</option>
@@ -714,15 +732,29 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
 
       {/* 内容区域 (支持在大屏下 flex-1 独立平滑纵向滚动) */}
       {loading && !data ? (
-        <div className="grid grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-slate-100 py-4 flex-1 min-h-0 overflow-y-auto mt-3">
-          {[1, 2].map((i) => (
-            <div key={i} className={`space-y-2.5 ${i === 1 ? 'xl:pr-4 pb-4 xl:pb-0' : 'xl:pl-4 pt-4 xl:pt-0'}`}>
-              <div className="h-4 w-36 bg-slate-200 rounded animate-pulse" />
-              {[...Array(pageSize)].map((_, idx) => (
-                <div key={idx} className="h-10 bg-slate-100 rounded-xl animate-pulse" />
-              ))}
-            </div>
-          ))}
+        <div className="flex flex-col flex-1 min-h-0 mt-3 space-y-2.5 xl:space-y-0">
+          {/* 移动端/中屏 (< xl) 顶部双榜切换栏 1:1 骨架占位 */}
+          <div className="xl:hidden h-9 rounded-xl bg-slate-100/90 border border-slate-200/60 animate-pulse shrink-0" />
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3 flex-1 min-h-0 overflow-y-auto">
+            {[1, 2].map((i) => (
+              <div
+                key={i}
+                className={`${
+                  i === 2 ? 'hidden xl:block' : 'block'
+                } rounded-2xl bg-slate-50/70 border border-slate-100 px-1 py-2 space-y-2`}
+              >
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 px-1">
+                  <div className="h-4 w-32 bg-slate-200/80 rounded animate-pulse" />
+                  <div className="h-3.5 w-12 bg-slate-100 rounded animate-pulse" />
+                </div>
+                <div className="space-y-1.5">
+                  {[...Array(pageSize)].map((_, idx) => (
+                    <div key={idx} className="h-10 bg-white/90 border border-slate-100/80 rounded-xl animate-pulse" />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : error ? (
         <div className="p-8 text-center space-y-2 text-slate-500 text-xs flex-1 flex flex-col items-center justify-center">
@@ -735,10 +767,43 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
           </button>
         </div>
       ) : (
-        /* ========= 优雅微渐变双榜并列 (flex-1 独立内部平滑滚动) ========= */
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3 flex-1 min-h-0 overflow-y-auto pr-0.5 custom-scrollbar mt-3">
-          {/* 左半区：空气最清新榜 */}
-          <div className="flex flex-col justify-between rounded-2xl bg-gradient-to-b from-emerald-50/60 via-emerald-50/20 to-white/95 p-2.5 sm:p-3 border border-emerald-100/90 shadow-2xs space-y-2">
+        /* ========= 移动端/中屏单栏切换 + 超大屏双榜并列 ========= */
+        <div className="flex flex-col flex-1 min-h-0 mt-3 space-y-2.5 xl:space-y-0">
+          {/* 移动端/中屏 (< xl) 空气最清新 / 污染最严峻 切换栏 */}
+          <div className="xl:hidden grid grid-cols-2 p-1 rounded-xl bg-slate-100/90 border border-slate-200/80 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileBoardTab('clean')}
+              className={`flex items-center justify-center space-x-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                mobileBoardTab === 'clean'
+                  ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-emerald-200/80'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Leaf className="w-3.5 h-3.5 shrink-0" />
+              <span>{scope === 'global' ? '全球空气最清新' : '全国空气最清新'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileBoardTab('polluted')}
+              className={`flex items-center justify-center space-x-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                mobileBoardTab === 'polluted'
+                  ? 'bg-white text-rose-700 shadow-xs ring-1 ring-rose-200/80'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5 shrink-0" />
+              <span>{scope === 'global' ? '全球污染最严峻' : '全国污染最严峻'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+            {/* 左半区：空气最清新榜 */}
+            <div
+              className={`${
+                mobileBoardTab === 'clean' ? 'flex' : 'hidden xl:flex'
+              } flex-col justify-between rounded-2xl bg-gradient-to-b from-emerald-50/60 via-emerald-50/20 to-white/95 px-1 py-2 border border-emerald-100/90 shadow-2xs space-y-2`}
+            >
             <div>
               {/* 子标题条 */}
               <div className="flex items-center justify-between pb-2 border-b border-emerald-100/80 px-1 flex-wrap gap-2">
@@ -781,7 +846,11 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
           </div>
 
           {/* 右半区：污染最严峻榜 */}
-          <div className="flex flex-col justify-between rounded-2xl bg-gradient-to-b from-rose-50/60 via-rose-50/20 to-white/95 p-2.5 sm:p-3 border border-rose-100/90 shadow-2xs space-y-2">
+          <div
+            className={`${
+              mobileBoardTab === 'polluted' ? 'flex' : 'hidden xl:flex'
+            } flex-col justify-between rounded-2xl bg-gradient-to-b from-rose-50/60 via-rose-50/20 to-white/95 px-1 py-2 border border-rose-100/90 shadow-2xs space-y-2`}
+          >
             <div>
               {/* 子标题条 */}
               <div className="flex items-center justify-between pb-2 border-b border-rose-100/80 px-1 flex-wrap gap-2">
@@ -821,6 +890,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                 />
               </div>
             )}
+          </div>
           </div>
         </div>
       )}

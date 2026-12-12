@@ -10,6 +10,10 @@ import {
   loadHistorySummary,
 } from '@/lib/services/history-data';
 import { PaginationJumper } from './PaginationJumper';
+import {
+  CityRankingMobileCards,
+  CountryRankingMobileCards,
+} from './GlobalRankingMobileCards';
 import { COUNTRIES_META } from '@/lib/constants/countries';
 import { getCNEvaluation, getUSEvaluation } from '@/lib/aqi-calculator';
 import {
@@ -18,13 +22,16 @@ import {
   Search,
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
+  ArrowUpNarrowWide,
+  ArrowDownWideNarrow,
+  RotateCcw,
   TrendingDown,
   TrendingUp,
   Plus,
   Check,
   Building2,
   Calendar,
-  ExternalLink,
   X,
   Users,
 } from 'lucide-react';
@@ -301,6 +308,75 @@ export function GlobalRankingSandbox({
     handleFilterChange();
   };
 
+  const sortOptions = useMemo<Array<{ key: SortMetric; label: string }>>(
+    () =>
+      activeTab === 'cities'
+        ? [
+            { key: 'aqi', label: onlyPm25 ? 'PM2.5 AQI' : '综合 AQI' },
+            { key: 'pm25', label: 'PM2.5 均值' },
+            { key: 'pm10', label: 'PM10 均值' },
+            { key: 'goodRatio', label: '达标优良率' },
+            { key: 'heavyDays', label: '重污染天数' },
+            { key: 'improved', label: '治理改善' },
+          ]
+        : [
+            { key: 'aqi', label: onlyPm25 ? '全国 PM2.5 AQI' : '全国综合 AQI' },
+            { key: 'pm25', label: 'PM2.5 均值' },
+            { key: 'pm10', label: 'PM10 均值' },
+            { key: 'goodRatio', label: '平均优良率' },
+          ],
+    [activeTab, onlyPm25]
+  );
+
+  const hasActiveFilters =
+    (activeTab === 'cities' &&
+      (geoScope !== 'all' || selectedCountry !== 'ALL' || populationTier !== 'all')) ||
+    searchQuery.trim().length > 0 ||
+    sortMetric !== 'aqi' ||
+    sortOrder !== 'asc';
+
+  const handleResetAllFilters = () => {
+    setGeoScope('all');
+    setSelectedCountry('ALL');
+    setPopulationTier('all');
+    setSearchQuery('');
+    setIsSearchPreviewOpen(false);
+    setSortMetric('aqi');
+    setSortOrder('asc');
+    setCurrentPage(1);
+  };
+
+  const renderSortableTh = (metric: SortMetric, label: string, minWidthClass: string) => {
+    const isActive = sortMetric === metric;
+    return (
+      <th className={`py-3 px-2.5 ${minWidthClass} whitespace-nowrap`}>
+        <button
+          type="button"
+          onClick={() => handleSortMetricClick(metric)}
+          className={`inline-flex items-center space-x-1 font-bold uppercase tracking-wider transition-colors cursor-pointer group ${
+            isActive ? 'text-sky-700' : 'text-slate-600 hover:text-slate-900'
+          }`}
+          title={
+            isActive
+              ? `当前按【${label}】${sortOrder === 'asc' ? '优→差' : '差→优'}排序，点击切换方向`
+              : `点击按【${label}】排序`
+          }
+        >
+          <span>{label}</span>
+          {isActive ? (
+            sortOrder === 'asc' ? (
+              <ArrowUp className="w-3.5 h-3.5 text-sky-600 stroke-[2.5] shrink-0" />
+            ) : (
+              <ArrowDown className="w-3.5 h-3.5 text-rose-500 stroke-[2.5] shrink-0" />
+            )
+          ) : (
+            <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-500 transition-colors shrink-0" />
+          )}
+        </button>
+      </th>
+    );
+  };
+
   // 统一规范的排名展示（移除前三名特殊的金银铜与奖牌 Emoji 表示）
   const renderRankBadge = (rank: number) => {
     return (
@@ -344,7 +420,7 @@ export function GlobalRankingSandbox({
           <div className="flex items-center space-x-2">
             <Trophy className="w-5 h-5 text-amber-500" />
             <h2 className="text-lg font-bold text-slate-900 flex items-center flex-wrap gap-1.5">
-              <span>全球与多国空气质量多维全景排行榜</span>
+              <span>全球空气质量排行榜</span>
               {onlyPm25 && (
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold border border-sky-200/80">
                   仅看 PM2.5
@@ -383,371 +459,393 @@ export function GlobalRankingSandbox({
         </div>
       </div>
 
-      {/* 综合多维筛选工具栏 */}
-      <div className="bg-slate-50/70 rounded-xl p-3 border border-slate-200/60 space-y-2.5">
-        {/* 第一行筛选器：地理范围、国家单选、年份 */}
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          {/* 地理范围单选（仅城市榜有效） */}
-          {activeTab === 'cities' && (
-            <div className="flex items-center bg-white rounded-lg p-0.5 border border-slate-200 max-w-full overflow-x-auto">
-              <button
-                onClick={() => {
-                  setGeoScope('all');
-                  handleFilterChange();
-                }}
-                className={`px-2.5 py-1 rounded-md font-semibold transition-all ${
-                  geoScope === 'all'
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                全部全球
-              </button>
-              <button
-                onClick={() => {
-                  setGeoScope('domestic');
-                  if (selectedCountry !== 'ALL' && !['CN', 'HK', 'MO', 'TW'].includes(selectedCountry)) {
-                    setSelectedCountry('ALL');
-                  }
-                  handleFilterChange();
-                }}
-                className={`px-2.5 py-1 rounded-md font-semibold transition-all ${
-                  geoScope === 'domestic'
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                中国国内 ({DOMESTIC_CITY_COUNT})
-              </button>
-              <button
-                onClick={() => {
-                  setGeoScope('international');
-                  if (['CN', 'HK', 'MO', 'TW'].includes(selectedCountry)) {
-                    setSelectedCountry('ALL');
-                  }
-                  handleFilterChange();
-                }}
-                className={`px-2.5 py-1 rounded-md font-semibold transition-all ${
-                  geoScope === 'international'
-                    ? 'bg-sky-600 text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                海外国际 ({GLOBAL_CITY_COUNT})
-              </button>
-            </div>
-          )}
-
-          {/* 特定国家快捷筛选下拉 */}
-          {activeTab === 'cities' && (
-            <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 min-w-0 max-w-full">
-              <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <select
-                value={selectedCountry}
-                onChange={(e) => {
-                  setSelectedCountry(e.target.value);
-                  handleFilterChange();
-                }}
-                aria-label="筛选国家或地区"
-                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 max-w-full truncate"
-              >
-                <option value="ALL">全部国家 / 地区 ({countryOptions.length || Object.keys(COUNTRIES_META).length}国)</option>
-                {countryOptions.map((co) => (
-                  <option key={co.code} value={co.code}>
-                    {co.code} · {co.nameZh} ({co.count}城)
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* 常住人口规模快捷筛选下拉（仅城市榜有效） */}
-          {activeTab === 'cities' && (
-            <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 min-w-0 max-w-full">
-              <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <select
-                value={populationTier}
-                onChange={(e) => {
-                  setPopulationTier(e.target.value as PopulationTier);
-                  handleFilterChange();
-                }}
-                aria-label="筛选常住人口规模"
-                className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 max-w-full truncate"
-                title="常住人口规模筛选"
-              >
-                <option value="all">不限人口规模</option>
-                <option value="1000w">≥1000万 (超大都会)</option>
-                <option value="500w">≥500万 (特大城市)</option>
-                <option value="100w">≥100万 (重点都会)</option>
-                <option value="10w">≥10万 (中等城市)</option>
-              </select>
-            </div>
-          )}
-
-          {/* 归档年份单选 */}
-          <div className="flex items-center space-x-1 bg-white px-2.5 py-1 rounded-lg border border-slate-200 sm:ml-auto">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <select
-              value={selectedYear}
-              onChange={(e) => {
-                setSelectedYear(Number(e.target.value));
-                handleFilterChange();
-              }}
-              aria-label="选择归档年份"
-              className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer"
-            >
-              {availableYears.map((y) => (
-                <option key={y} value={y}>
-                  {y} 年度 {y === 2026 ? '(进行中)' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* 第二行筛选器：指标排序与正反序切换、即时预览搜索框 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-          {/* 指标排序维度与顺序翻转 */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(activeTab === 'cities'
-              ? [
-                  { key: 'aqi', label: onlyPm25 ? 'PM2.5 AQI' : '综合 AQI' },
-                  { key: 'pm25', label: 'PM2.5 均值' },
-                  { key: 'pm10', label: 'PM10 均值' },
-                  { key: 'goodRatio', label: '达标优良率' },
-                  { key: 'heavyDays', label: '重污染天数' },
-                  { key: 'improved', label: '治理改善' },
-                ]
-              : [
-                  { key: 'aqi', label: onlyPm25 ? '全国 PM2.5 AQI' : '全国综合 AQI' },
-                  { key: 'pm25', label: 'PM2.5 均值' },
-                  { key: 'pm10', label: 'PM10 均值' },
-                  { key: 'goodRatio', label: '平均优良率' },
-                ]
-            ).map((m) => {
-              const isActive = sortMetric === m.key;
-              return (
+      {/* 综合多维筛选工具栏：桌面端单行精简（表头直点排序），移动端规整 2×2 网格含一体化排序图标切换 */}
+      <div className="bg-slate-50/75 rounded-xl p-2.5 sm:p-3 border border-slate-200/70 text-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+          {/* 左侧筛选条件组（桌面端纯筛选；移动端紧接年份嵌入排序控件，形成规整 2×2 网格） */}
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
+            {/* 地理范围分段器（仅城市榜有效） */}
+            {activeTab === 'cities' && (
+              <div className="grid grid-cols-3 sm:inline-flex items-center h-8 bg-white rounded-lg p-0.5 border border-slate-200/90 shadow-2xs w-full sm:w-auto shrink-0">
                 <button
-                  key={m.key}
                   type="button"
-                  onClick={() => handleSortMetricClick(m.key as SortMetric)}
-                  className={`flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-sky-600 text-white shadow-sm ring-1 ring-sky-600/20'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                  onClick={() => {
+                    setGeoScope('all');
+                    handleFilterChange();
+                  }}
+                  className={`h-full px-2 sm:px-2.5 rounded-md font-semibold transition-all text-center whitespace-nowrap cursor-pointer ${
+                    geoScope === 'all'
+                      ? 'bg-sky-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
-                  title={
-                    isActive
-                      ? `当前按【${m.label}】${
-                          sortOrder === 'asc' ? '正序 (优良/低值在前)' : '逆序 (污染/高值在前)'
-                        }，再次点击直接切换顺序`
-                      : `按【${m.label}】排序`
-                  }
                 >
-                  <span>{m.label}</span>
-                  {isActive && (
-                    <span className="flex items-center text-white ml-0.5">
-                      {sortOrder === 'asc' ? (
-                        <ArrowUp className="w-3.5 h-3.5 stroke-[2.5]" />
-                      ) : (
-                        <ArrowDown className="w-3.5 h-3.5 stroke-[2.5]" />
-                      )}
-                    </span>
-                  )}
+                  全部全球
                 </button>
-              );
-            })}
-          </div>
-
-          {/* 即时搜索框与预览悬浮下拉面板 */}
-          <div ref={searchContainerRef} className="relative w-full sm:w-auto flex-1 min-w-0 sm:min-w-[240px] max-w-sm">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onFocus={() => {
-                if (searchQuery.trim()) setIsSearchPreviewOpen(true);
-              }}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setIsSearchPreviewOpen(true);
-                handleFilterChange();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setIsSearchPreviewOpen(false);
-              }}
-              placeholder={
-                activeTab === 'cities'
-                  ? geoScope === 'domestic'
-                    ? `搜索国内 ${DOMESTIC_CITY_COUNT} 城市查排名 (如: 成都 / 北京)...`
-                    : geoScope === 'international'
-                    ? `搜索海外 ${GLOBAL_CITY_COUNT} 城市查排名 (如: 伦敦 / 东京)...`
-                    : `搜索全球 ${TOTAL_CITY_COUNT} 城市查排名 (如: 成都 / 纽约)...`
-                  : '搜索国家名称 / 代码 (如: 中国 / CN)...'
-              }
-              className="w-full pl-8 pr-8 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 placeholder:text-slate-400 text-xs shadow-sm"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setIsSearchPreviewOpen(false);
-                  handleFilterChange();
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-                title="清空搜索"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGeoScope('domestic');
+                    if (selectedCountry !== 'ALL' && !['CN', 'HK', 'MO', 'TW'].includes(selectedCountry)) {
+                      setSelectedCountry('ALL');
+                    }
+                    handleFilterChange();
+                  }}
+                  className={`h-full px-2 sm:px-2.5 rounded-md font-semibold transition-all text-center whitespace-nowrap cursor-pointer ${
+                    geoScope === 'domestic'
+                      ? 'bg-sky-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  国内 ({DOMESTIC_CITY_COUNT})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGeoScope('international');
+                    if (['CN', 'HK', 'MO', 'TW'].includes(selectedCountry)) {
+                      setSelectedCountry('ALL');
+                    }
+                    handleFilterChange();
+                  }}
+                  className={`h-full px-2 sm:px-2.5 rounded-md font-semibold transition-all text-center whitespace-nowrap cursor-pointer ${
+                    geoScope === 'international'
+                      ? 'bg-sky-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  海外 ({GLOBAL_CITY_COUNT})
+                </button>
+              </div>
             )}
 
-            {/* 即时搜索智能预览卡片面板（桌面端右对齐防溢出右视口边缘） */}
-            {isSearchPreviewOpen && searchQuery.trim() && (
-              <div className="absolute left-0 right-0 sm:left-auto sm:right-0 sm:w-[420px] max-w-[calc(100vw-2rem)] top-full mt-1.5 z-50 bg-white rounded-xl border border-slate-200/90 shadow-2xl overflow-hidden">
-                <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>
-                    找到 <b className="text-slate-900">{totalItems}</b> 个符合条件的{activeTab === 'cities' ? '城市' : '国家/地区'}
-                  </span>
-                  <span className="text-[10px] text-slate-400">点击直达定位</span>
+            {/* 国家 / 人口 / 年份 / 移动端排序等高下拉组 */}
+            <div className="grid grid-cols-2 gap-2 sm:contents">
+              {activeTab === 'cities' && (
+                <div className="h-8 flex items-center space-x-1.5 bg-white px-2.5 rounded-lg border border-slate-200/90 shadow-2xs min-w-0">
+                  <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <select
+                    value={selectedCountry}
+                    onChange={(e) => {
+                      setSelectedCountry(e.target.value);
+                      handleFilterChange();
+                    }}
+                    aria-label="筛选国家或地区"
+                    className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 w-full sm:w-auto truncate"
+                  >
+                    <option value="ALL">全部国家 / 地区 ({countryOptions.length || Object.keys(COUNTRIES_META).length}国)</option>
+                    {countryOptions.map((co) => (
+                      <option key={co.code} value={co.code}>
+                        {co.code} · {co.nameZh} ({co.count}城)
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              )}
 
-                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                  {activeTab === 'cities' ? (
-                    filteredCities.slice(0, 6).length > 0 ? (
-                      filteredCities.slice(0, 6).map((c) => (
-                        <div
-                          key={c.id}
-                          onClick={() => {
-                            setSearchQuery(c.nameZh);
-                            setIsSearchPreviewOpen(false);
-                          }}
-                          className="px-3 py-2 flex items-center justify-between hover:bg-sky-50/70 cursor-pointer transition-colors group"
-                        >
-                          <div className="flex items-center space-x-2 min-w-0">
-                            <span className="min-w-[28px] h-5 px-1 flex items-center justify-center shrink-0 rounded bg-slate-100 text-slate-700 font-bold text-[11px] border border-slate-200 tabular-nums">
-                              #{c.rank}
-                            </span>
-                            <span className="px-1.5 py-0.5 flex items-center justify-center shrink-0 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200/90 select-none">
-                              {c.countryZh}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="flex items-center space-x-1">
-                                <span className="font-bold text-xs text-slate-900 group-hover:text-sky-600 transition-colors truncate">
-                                  {c.nameZh}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-mono truncate">
-                                  ({c.nameEn})
-                                </span>
-                                {c.population ? (
-                                  <span className="text-[10px] text-slate-400 truncate">
-                                    · {formatPopulation(c.population)}
-                                  </span>
-                                ) : null}
-                              </div>
-                              {!c.isDomestic && c.country !== 'CN' && c.province && (
-                                <div className="text-[10px] text-slate-500 truncate">
-                                  {c.province}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center space-x-2 shrink-0">
-                            <div className="text-right">
-                              <div className="text-xs font-black text-slate-900">AQI {c.aqiAvg}</div>
-                              <div className="text-[10px] text-slate-400">PM2.5 {c.pm25Avg}</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onToggleCity(c.id);
-                              }}
-                              className={`p-1 rounded-md text-xs transition-colors cursor-pointer ${
-                                selectedCityIds.includes(c.id)
-                                  ? 'bg-sky-100 text-sky-700'
-                                  : 'bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-600'
-                              }`}
-                              title={selectedCityIds.includes(c.id) ? '已加入沙盘，点击移出' : '加入沙盘对比'}
-                            >
-                              {selectedCityIds.includes(c.id) ? (
-                                <Check className="w-3.5 h-3.5 text-sky-600" />
-                              ) : (
-                                <Plus className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="py-4 text-center text-xs text-slate-400">无匹配城市</div>
-                    )
-                  ) : (
-                    filteredCountries.slice(0, 6).length > 0 ? (
-                      filteredCountries.slice(0, 6).map((co) => (
-                        <div
-                          key={co.countryCode}
-                          onClick={() => {
-                            setSearchQuery(co.nameZh);
-                            setIsSearchPreviewOpen(false);
-                          }}
-                          className="px-3 py-2 flex items-center justify-between hover:bg-sky-50/70 cursor-pointer transition-colors group"
-                        >
-                          <div className="flex items-center space-x-2 min-w-0">
-                            <span className="min-w-[28px] h-5 px-1 flex items-center justify-center shrink-0 rounded bg-slate-100 text-slate-700 font-bold text-[11px] border border-slate-200 tabular-nums">
-                              #{co.rank}
-                            </span>
-                            <span className="text-base flex items-center justify-center shrink-0 select-none">
-                              {co.flag}
-                            </span>
-                            <div>
-                              <div className="font-bold text-xs text-slate-900 group-hover:text-sky-600 transition-colors">
-                                {co.nameZh} ({co.nameEn})
-                              </div>
-                              <div className="text-[10px] text-slate-500">
-                                纳入 {co.cityCount} 城 · 最清洁: {co.cleanestCity.nameZh}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="text-right shrink-0">
-                            <div className="text-xs font-black text-slate-900">AQI {co.aqiAvg}</div>
-                            <div className="text-[10px] text-slate-400">PM2.5 {co.pm25Avg}</div>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="py-4 text-center text-xs text-slate-400">无匹配国家</div>
-                    )
-                  )}
+              {activeTab === 'cities' && (
+                <div className="h-8 flex items-center space-x-1.5 bg-white px-2.5 rounded-lg border border-slate-200/90 shadow-2xs min-w-0">
+                  <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <select
+                    value={populationTier}
+                    onChange={(e) => {
+                      setPopulationTier(e.target.value as PopulationTier);
+                      handleFilterChange();
+                    }}
+                    aria-label="筛选常住人口规模"
+                    className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 w-full sm:w-auto truncate"
+                    title="按人口规模筛选（国内采用统计公报/普查市域常住人口，海外采用 GeoNames 官方库；核心区偏小的欧美日澳名城采用官方都会区口径）"
+                  >
+                    <option value="all">不限人口规模</option>
+                    <option value="1000w">≥1000万 (超大都会)</option>
+                    <option value="500w">≥500万 (特大城市)</option>
+                    <option value="100w">≥100万 (重点都会)</option>
+                    <option value="10w">≥10万 (中等城市)</option>
+                  </select>
                 </div>
+              )}
+
+              <div className="h-8 flex items-center space-x-1.5 bg-white px-2.5 rounded-lg border border-slate-200/90 shadow-2xs min-w-0 shrink-0">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <select
+                  value={selectedYear}
+                  onChange={(e) => {
+                    setSelectedYear(Number(e.target.value));
+                    handleFilterChange();
+                  }}
+                  aria-label="选择归档年份"
+                  className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer min-w-0 w-full sm:w-auto"
+                >
+                  {availableYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y} 年度 {y === 2026 ? '(进行中)' : ''}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              {/* 仅在移动端/平板卡片视图 (< lg) 展示排序控件；点击左侧排序图标直接翻转正/逆序，零分割线阴影 */}
+              <div className="lg:hidden h-8 flex items-center pr-2.5 bg-white rounded-lg border border-slate-200/90 shadow-2xs min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+                    handleFilterChange();
+                  }}
+                  className={`h-full pl-2.5 pr-1.5 inline-flex items-center space-x-1 rounded-l-lg transition-colors cursor-pointer shrink-0 ${
+                    sortOrder === 'asc'
+                      ? 'text-sky-600 hover:bg-sky-50/70'
+                      : 'text-rose-600 hover:bg-rose-50/70'
+                  }`}
+                  title={
+                    sortOrder === 'asc'
+                      ? '当前按最优在前排序，点击切换为最严峻在前'
+                      : '当前按最严峻在前排序，点击切换为最优在前'
+                  }
+                  aria-label={sortOrder === 'asc' ? '当前正序，点击切换逆序' : '当前逆序，点击切换正序'}
+                >
+                  {sortOrder === 'asc' ? (
+                    <ArrowUpNarrowWide className="w-3.5 h-3.5 stroke-[2.2]" />
+                  ) : (
+                    <ArrowDownWideNarrow className="w-3.5 h-3.5 stroke-[2.2]" />
+                  )}
+                </button>
+                <select
+                  value={sortMetric}
+                  onChange={(e) => {
+                    setSortMetric(e.target.value as SortMetric);
+                    setSortOrder('asc');
+                    handleFilterChange();
+                  }}
+                  aria-label="选择排序指标"
+                  className="h-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer min-w-0 w-full truncate"
+                >
+                  {sortOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* 右侧即时搜索框 + 条件激活时按需显现的紧凑重置按钮 */}
+          <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+            <div ref={searchContainerRef} className="relative flex-1 lg:w-64 xl:w-72 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={() => {
+                  if (searchQuery.trim()) setIsSearchPreviewOpen(true);
+                }}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setIsSearchPreviewOpen(true);
+                  handleFilterChange();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setIsSearchPreviewOpen(false);
+                }}
+                placeholder={
+                  activeTab === 'cities'
+                    ? geoScope === 'domestic'
+                      ? `搜索国内 ${DOMESTIC_CITY_COUNT} 城查排名...`
+                      : geoScope === 'international'
+                      ? `搜索海外 ${GLOBAL_CITY_COUNT} 城查排名...`
+                      : `搜索全球 ${TOTAL_CITY_COUNT} 城查排名...`
+                    : '搜索国家名称 / 代码 (如: 中国 / CN)...'
+                }
+                className="w-full h-8 pl-8 pr-8 bg-white border border-slate-200/90 rounded-lg text-slate-800 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/10 placeholder:text-slate-400 text-xs shadow-2xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setIsSearchPreviewOpen(false);
+                    handleFilterChange();
+                  }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                  title="清空搜索"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {/* 即时搜索智能预览卡片面板（桌面端右对齐防溢出右视口边缘） */}
+              {isSearchPreviewOpen && searchQuery.trim() && (
+                <div className="absolute left-0 right-0 sm:left-auto sm:right-0 sm:w-[420px] max-w-[calc(100vw-2rem)] top-full mt-1.5 z-50 bg-white rounded-xl border border-slate-200/90 shadow-2xl overflow-hidden">
+                  <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>
+                      找到 <b className="text-slate-900">{totalItems}</b> 个符合条件的{activeTab === 'cities' ? '城市' : '国家/地区'}
+                    </span>
+                    <span className="text-[10px] text-slate-400">点击直达定位</span>
+                  </div>
+
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {activeTab === 'cities' ? (
+                      filteredCities.slice(0, 6).length > 0 ? (
+                        filteredCities.slice(0, 6).map((c) => (
+                          <div
+                            key={c.id}
+                            onClick={() => {
+                              setSearchQuery(c.nameZh);
+                              setIsSearchPreviewOpen(false);
+                            }}
+                            className="px-3 py-2 flex items-center justify-between hover:bg-sky-50/70 cursor-pointer transition-colors group"
+                          >
+                            <div className="flex items-center space-x-2 min-w-0">
+                              <span className="min-w-[28px] h-5 px-1 flex items-center justify-center shrink-0 rounded bg-slate-100 text-slate-700 font-bold text-[11px] border border-slate-200 tabular-nums">
+                                #{c.rank}
+                              </span>
+                              <span className="px-1.5 py-0.5 flex items-center justify-center shrink-0 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold border border-slate-200/90 select-none">
+                                {c.countryZh}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center space-x-1">
+                                  <span className="font-bold text-xs text-slate-900 group-hover:text-sky-600 transition-colors truncate">
+                                    {c.nameZh}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-mono truncate">
+                                    ({c.nameEn})
+                                  </span>
+                                  {c.population ? (
+                                    <span className="text-[10px] text-slate-400 truncate">
+                                      · {formatPopulation(c.population)}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                {!c.isDomestic && c.country !== 'CN' && c.province && (
+                                  <div className="text-[10px] text-slate-500 truncate">
+                                    {c.province}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-2 shrink-0">
+                              <div className="text-right">
+                                <div className="text-xs font-black text-slate-900">AQI {c.aqiAvg}</div>
+                                <div className="text-[10px] text-slate-400">PM2.5 {c.pm25Avg}</div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleCity(c.id);
+                                }}
+                                className={`p-1 rounded-md text-xs transition-colors cursor-pointer ${
+                                  selectedCityIds.includes(c.id)
+                                    ? 'bg-sky-100 text-sky-700'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-600'
+                                }`}
+                                title={selectedCityIds.includes(c.id) ? '已加入沙盘，点击移出' : '加入沙盘对比'}
+                              >
+                                {selectedCityIds.includes(c.id) ? (
+                                  <Check className="w-3.5 h-3.5 text-sky-600" />
+                                ) : (
+                                  <Plus className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="py-4 text-center text-xs text-slate-400">无匹配城市</div>
+                      )
+                    ) : (
+                      filteredCountries.slice(0, 6).length > 0 ? (
+                        filteredCountries.slice(0, 6).map((co) => (
+                          <div
+                            key={co.countryCode}
+                            onClick={() => {
+                              setSearchQuery(co.nameZh);
+                              setIsSearchPreviewOpen(false);
+                            }}
+                            className="px-3 py-2 flex items-center justify-between hover:bg-sky-50/70 cursor-pointer transition-colors group"
+                          >
+                            <div className="flex items-center space-x-2 min-w-0">
+                              <span className="min-w-[28px] h-5 px-1 flex items-center justify-center shrink-0 rounded bg-slate-100 text-slate-700 font-bold text-[11px] border border-slate-200 tabular-nums">
+                                #{co.rank}
+                              </span>
+                              <span className="text-base flex items-center justify-center shrink-0 select-none">
+                                {co.flag}
+                              </span>
+                              <div>
+                                <div className="font-bold text-xs text-slate-900 group-hover:text-sky-600 transition-colors">
+                                  {co.nameZh} ({co.nameEn})
+                                </div>
+                                <div className="text-[10px] text-slate-500">
+                                  纳入 {co.cityCount} 城 · 最清洁: {co.cleanestCity.nameZh}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="text-xs font-black text-slate-900">AQI {co.aqiAvg}</div>
+                              <div className="text-[10px] text-slate-400">PM2.5 {co.pm25Avg}</div>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="py-4 text-center text-xs text-slate-400">无匹配国家</div>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetAllFilters}
+                title="重置全部筛选与排序"
+                className="h-8 px-2.5 inline-flex items-center space-x-1 rounded-lg bg-white border border-slate-200/90 text-slate-600 hover:text-sky-600 hover:border-sky-300 font-semibold transition-colors cursor-pointer shrink-0 shadow-2xs"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>重置</span>
+              </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* 搜索提示（未搜索时不占任何高度，彻底消除多余空隙） */}
-      {searchQuery.trim() && (
-        <div className="text-xs text-slate-500 px-1 py-0.5">
-          已找到 <span className="font-bold text-sky-600">{totalItems}</span> 个符合条件的对象
-        </div>
-      )}
-
-      {/* 榜单表格展示 */}
+      {/* 榜单展示：移动端/平板采用双端字段 100% 一致的卡片视图（零横向滚动），桌面端呈现多维数据表格 */}
       {activeTab === 'cities' ? (
-        <div className="overflow-x-auto rounded-xl border border-slate-200/80 shadow-sm bg-white custom-scrollbar">
+        <>
+          <div className="lg:hidden">
+            <CityRankingMobileCards
+              loading={!mounted || !summaryReady}
+              pageSize={pageSize}
+              items={paginatedCities}
+              onlyPm25={onlyPm25}
+              sortMetric={sortMetric}
+              selectedCityIds={selectedCityIds}
+              geoScope={geoScope}
+              searchQuery={searchQuery}
+              onResetGeoScope={() => {
+                setGeoScope('all');
+                setSelectedCountry('ALL');
+              }}
+              onSelectCityHistory={(cityId, year) => router.push(`/history?city=${cityId}&year=${year}`)}
+              onToggleCity={onToggleCity}
+              renderRankBadge={renderRankBadge}
+              renderAqiLevelTag={renderAqiLevelTag}
+            />
+          </div>
+          <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200/80 shadow-sm bg-white custom-scrollbar">
           <table className="w-full min-w-[740px] text-left text-sm text-slate-700">
             <thead className="bg-slate-50/90 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3 px-2.5 w-12 text-center whitespace-nowrap">排名</th>
                 <th className="py-3 px-2.5 min-w-[155px] whitespace-nowrap">城市 / 国家</th>
-                <th className="py-3 px-2.5 min-w-[96px] whitespace-nowrap">{onlyPm25 ? 'PM2.5 AQI' : '综合 AQI'}</th>
-                <th className="py-3 px-2.5 min-w-[96px] whitespace-nowrap">PM2.5 年均</th>
-                <th className="py-3 px-2.5 min-w-[96px] whitespace-nowrap">PM10 年均</th>
-                <th className="py-3 px-2.5 min-w-[100px] whitespace-nowrap">优良达标率</th>
-                <th className="py-3 px-2.5 min-w-[110px] whitespace-nowrap">较基准改善</th>
+                {renderSortableTh('aqi', onlyPm25 ? 'PM2.5 AQI' : '综合 AQI', 'min-w-[96px]')}
+                {renderSortableTh('pm25', 'PM2.5 年均', 'min-w-[96px]')}
+                {renderSortableTh('pm10', 'PM10 年均', 'min-w-[96px]')}
+                {renderSortableTh('goodRatio', '优良达标率', 'min-w-[100px]')}
+                {renderSortableTh('improved', '较基准改善', 'min-w-[110px]')}
                 <th className="py-3 px-2.5 min-w-[80px] text-right whitespace-nowrap">操作</th>
               </tr>
             </thead>
@@ -818,15 +916,14 @@ export function GlobalRankingSandbox({
                           </span>
                           <div className="min-w-0">
                             <div className="flex items-center space-x-1.5">
-                              <span className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-sky-600 transition-colors inline-flex items-center space-x-1 whitespace-nowrap">
-                                <span>{item.nameZh}</span>
-                                <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600 transition-colors" />
+                              <span className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-sky-600 transition-colors whitespace-nowrap">
+                                {item.nameZh}
                               </span>
                               <span className="text-xs text-slate-500 whitespace-nowrap">({item.nameEn})</span>
                               {item.population ? (
                                 <span
                                   className="text-[11px] text-slate-400 font-normal whitespace-nowrap"
-                                  title={`常住人口: ${item.population.toLocaleString()} 人`}
+                                  title={`${item.populationScope === 'metro' ? '都会区人口' : '常住人口'}: ${item.population.toLocaleString()} 人`}
                                 >
                                   · 👥 {formatPopulation(item.population)}
                                 </span>
@@ -935,18 +1032,33 @@ export function GlobalRankingSandbox({
             </tbody>
           </table>
         </div>
+        </>
       ) : (
         /* 国家聚合榜单 */
-        <div className="overflow-x-auto rounded-xl border border-slate-200/80 shadow-sm bg-white custom-scrollbar">
+        <>
+          <div className="lg:hidden">
+            <CountryRankingMobileCards
+              loading={!mounted || !summaryReady}
+              pageSize={pageSize}
+              items={paginatedCountries}
+              onlyPm25={onlyPm25}
+              sortMetric={sortMetric}
+              selectedYear={selectedYear}
+              onAddCity={onAddCity}
+              renderRankBadge={renderRankBadge}
+              renderAqiLevelTag={renderAqiLevelTag}
+            />
+          </div>
+          <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200/80 shadow-sm bg-white custom-scrollbar">
           <table className="w-full min-w-[780px] text-left text-sm text-slate-700">
             <thead className="bg-slate-50/90 text-xs sm:text-[13px] font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
               <tr>
                 <th className="py-3.5 px-3 w-14 text-center whitespace-nowrap">排名</th>
                 <th className="py-3.5 px-3 min-w-[150px] whitespace-nowrap">国家 / 地区</th>
                 <th className="py-3.5 px-3 min-w-[120px] whitespace-nowrap">纳入监测城市数</th>
-                <th className="py-3.5 px-3 min-w-[110px] whitespace-nowrap">{onlyPm25 ? '全国 PM2.5 AQI' : '全国平均 AQI'}</th>
-                <th className="py-3.5 px-3 min-w-[130px] whitespace-nowrap">PM2.5 全国均值 (μg/m³)</th>
-                <th className="py-3.5 px-3 min-w-[110px] whitespace-nowrap">平均优良达标率</th>
+                {renderSortableTh('aqi', onlyPm25 ? '全国 PM2.5 AQI' : '全国平均 AQI', 'min-w-[110px]')}
+                {renderSortableTh('pm25', 'PM2.5 全国均值 (μg/m³)', 'min-w-[130px]')}
+                {renderSortableTh('goodRatio', '平均优良达标率', 'min-w-[110px]')}
                 <th className="py-3.5 px-3 min-w-[170px] whitespace-nowrap">最清洁代表城市</th>
                 <th className="py-3.5 px-3 min-w-[170px] whitespace-nowrap">污染最重代表城市</th>
               </tr>
@@ -1038,7 +1150,6 @@ export function GlobalRankingSandbox({
                             <span className="text-xs text-slate-400 whitespace-nowrap font-normal">
                               (AQI {cItem.cleanestCity.aqiAvg})
                             </span>
-                            <ExternalLink className="w-3 h-3 text-slate-400 group-hover/c1:text-sky-600 shrink-0" />
                           </Link>
                           <button
                             onClick={(e) => {
@@ -1066,7 +1177,6 @@ export function GlobalRankingSandbox({
                             <span className="text-[10px] text-slate-400 whitespace-nowrap">
                               (AQI {cItem.worstCity.aqiAvg})
                             </span>
-                            <ExternalLink className="w-2.5 h-2.5 text-slate-400 group-hover/c2:text-rose-600 shrink-0" />
                           </Link>
                           <button
                             onClick={(e) => {
@@ -1087,6 +1197,7 @@ export function GlobalRankingSandbox({
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {/* 分页控制栏 */}
