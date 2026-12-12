@@ -277,7 +277,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={toggleOnlyPm25}
-            className={`flex items-center space-x-1 px-1.5 sm:px-2 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0 ${
+            className={`flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0 ${
               onlyPm25
                 ? 'bg-sky-600 text-white border-sky-600'
                 : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -285,7 +285,7 @@ export const Navbar: React.FC = () => {
             title="点击开启/关闭只看 PM2.5 模式"
           >
             <Filter className="hidden xs:block w-3 h-3 shrink-0" />
-            <span>PM2.5</span>
+            <span>只看 PM2.5</span>
           </button>
 
           {/* 移动端 1 键快速切换胶囊 */}

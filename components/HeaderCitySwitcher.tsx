@@ -259,7 +259,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         title={`当前城市: ${activeCity.nameZh} (${activeCity.nameEn}) — 点击搜索城市或管理关注列表 (Ctrl+K)`}
-        className={`group flex items-center space-x-1 sm:space-x-1.5 rounded-xl border transition-all cursor-pointer select-none shadow-2xs text-xs px-2 lg:px-2.5 py-1.5 max-w-[146px] sm:max-w-[200px] lg:max-w-none ${
+        className={`group flex items-center space-x-1 sm:space-x-1.5 rounded-xl border transition-all cursor-pointer select-none shadow-2xs text-xs px-2 lg:px-2.5 py-1.5 max-w-[136px] xs:max-w-[172px] sm:max-w-[200px] lg:max-w-none ${
           isOpen
             ? 'bg-white border-sky-400 ring-2 ring-sky-500/15 text-slate-900'
             : 'bg-slate-50/90 hover:bg-white border-slate-200/90 hover:border-slate-300 text-slate-800'

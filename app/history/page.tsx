@@ -281,7 +281,7 @@ function HistoryPageContent() {
           <h1 className="text-lg font-bold text-slate-900 tracking-tight">空气质量历史数据</h1>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 text-xs flex-1 md:max-w-3xl justify-end">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 text-xs flex-1 md:max-w-3xl justify-end">
           <CitySearchAutocomplete
             selectedCity={city}
             onSelectCity={(newCity) => {
@@ -293,46 +293,51 @@ function HistoryPageContent() {
             filterCity={(c) => !summaryReady || hasCityHistory(c.id)}
           />
 
-          <select
-            value={selectedYear}
-            onChange={(e) => {
-              userPinnedYearRef.current = true;
-              setSelectedYear(Number(e.target.value));
-            }}
-            aria-label="选择统计年份"
-            className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-sky-500 shadow-sm shrink-0 cursor-pointer hover:bg-slate-100 transition-colors"
-          >
-            {availableYears.map((y) => (
-              <option key={y} value={y}>
-                {y} 年度
-              </option>
-            ))}
-          </select>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <select
+              value={selectedYear}
+              onChange={(e) => {
+                userPinnedYearRef.current = true;
+                setSelectedYear(Number(e.target.value));
+              }}
+              aria-label="选择统计年份"
+              className="w-full sm:w-auto px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-sky-500 shadow-sm shrink-0 cursor-pointer hover:bg-slate-100 transition-colors"
+            >
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  {y} 年度
+                </option>
+              ))}
+            </select>
 
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={calendarData.length === 0}
-            className="flex items-center justify-center space-x-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold transition-colors shrink-0 shadow-sm cursor-pointer"
-            title="导出为 CSV 电子表格"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>导出 CSV</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              disabled={calendarData.length === 0}
+              className="w-full sm:w-auto flex items-center justify-center space-x-1.5 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold transition-colors shrink-0 shadow-sm cursor-pointer"
+              title="导出为 CSV 电子表格"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>导出 CSV</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* 年度总体成就 Scorecard */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between">
-          <div className="flex-1 min-w-0 pr-3">
-            <p className="text-xs text-slate-500 font-medium">年度综合等效 AQI</p>
-            <div className="flex items-baseline space-x-2 mt-1 sm:mt-1.5 min-h-[32px]">
+      {/* 年度总体成就 Scorecard：移动端 2×2 紧凑矩阵，桌面端 4 列平铺，信息双端 100% 一致 */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="glass-panel rounded-2xl p-3 sm:p-4 lg:p-5 flex flex-col justify-between lg:flex-row lg:items-center">
+          <div className="flex-1 min-w-0 lg:pr-3">
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-tight">年度综合等效 AQI</p>
+              <Gauge className="w-4 h-4 shrink-0 lg:hidden" style={{ color: `${avgEvaluation.color}70` }} />
+            </div>
+            <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-1 mt-1.5 min-h-[28px] sm:min-h-[32px]">
               {!mounted || !summaryReady ? (
-                <span className="h-7 w-20 bg-slate-200/70 rounded-md animate-pulse inline-block" />
+                <span className="h-7 w-16 sm:w-20 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : (
                 <>
-                  <span className="text-2xl sm:text-3xl font-black" style={{ color: avgEvaluation.color }}>
+                  <span className="text-2xl sm:text-3xl font-black leading-none" style={{ color: avgEvaluation.color }}>
                     {avgAQI}
                   </span>
                   <span
@@ -344,87 +349,104 @@ function HistoryPageContent() {
                 </>
               )}
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-400 mt-1">
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-1.5 leading-snug">
               {onlyPm25 ? '基于年均 PM2.5 浓度折算' : '全年在册日均实测均值'}
             </p>
           </div>
-          <Gauge className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" style={{ color: `${avgEvaluation.color}50` }} />
+          <Gauge className="hidden lg:block w-8 h-8 shrink-0" style={{ color: `${avgEvaluation.color}50` }} />
         </div>
 
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between">
-          <div className="flex-1 min-w-0 pr-3">
-            <p className="text-xs text-slate-500 font-medium">优良天数比例</p>
-            <div className="flex items-baseline space-x-2 mt-1 sm:mt-1.5 min-h-[32px]">
+        <div className="glass-panel rounded-2xl p-3 sm:p-4 lg:p-5 flex flex-col justify-between lg:flex-row lg:items-center">
+          <div className="flex-1 min-w-0 lg:pr-3">
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-tight">优良天数比例</p>
+              <CheckCircle2 className="w-4 h-4 text-emerald-500/45 shrink-0 lg:hidden" />
+            </div>
+            <div className="flex items-baseline space-x-2 mt-1.5 min-h-[28px] sm:min-h-[32px]">
               {!mounted || !summaryReady ? (
-                <span className="h-7 w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
+                <span className="h-7 w-14 sm:w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : (
-                <span className="text-2xl sm:text-3xl font-black text-emerald-600">{compliantRatio}%</span>
+                <span className="text-2xl sm:text-3xl font-black leading-none text-emerald-600">{compliantRatio}%</span>
               )}
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-500 mt-1">
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-snug">
               {!mounted || !summaryReady ? (
-                <span className="h-3.5 w-28 bg-slate-100 rounded animate-pulse inline-block" />
+                <span className="h-3.5 w-24 sm:w-28 bg-slate-100 rounded animate-pulse inline-block" />
               ) : (
                 `共 ${compliantDaysCount} 天达标 / 实测 ${validTotalDays} 天`
               )}
             </p>
           </div>
-          <CheckCircle2 className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-500/20 shrink-0" />
+          <CheckCircle2 className="hidden lg:block w-8 h-8 text-emerald-500/20 shrink-0" />
         </div>
 
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between">
-          <div className="flex-1 min-w-0 pr-3">
-            <p className="text-xs text-slate-500 font-medium">超标污染天数</p>
-            <div className="flex items-baseline space-x-2 mt-1 sm:mt-1.5 min-h-[32px]">
+        <div className="glass-panel rounded-2xl p-3 sm:p-4 lg:p-5 flex flex-col justify-between lg:flex-row lg:items-center">
+          <div className="flex-1 min-w-0 lg:pr-3">
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-tight">超标污染天数</p>
+              <AlertCircle className="w-4 h-4 text-rose-500/45 shrink-0 lg:hidden" />
+            </div>
+            <div className="flex items-baseline space-x-2 mt-1.5 min-h-[28px] sm:min-h-[32px]">
               {!mounted || !summaryReady ? (
-                <span className="h-7 w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
+                <span className="h-7 w-14 sm:w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : (
-                <span className="text-2xl sm:text-3xl font-black text-rose-600">{pollutedDaysCount} 天</span>
+                <span className="text-2xl sm:text-3xl font-black leading-none text-rose-600">{pollutedDaysCount} 天</span>
               )}
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-500 mt-1">
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-snug">
               {!mounted || !summaryReady ? (
-                <span className="h-3.5 w-24 bg-slate-100 rounded animate-pulse inline-block" />
+                <span className="h-3.5 w-20 sm:w-24 bg-slate-100 rounded animate-pulse inline-block" />
               ) : (
                 `超标占比 ${validTotalDays > 0 ? ((pollutedDaysCount / validTotalDays) * 100).toFixed(1) : 0}%`
               )}
             </p>
           </div>
-          <AlertCircle className="w-7 h-7 sm:w-8 sm:h-8 text-rose-500/20 shrink-0" />
+          <AlertCircle className="hidden lg:block w-8 h-8 text-rose-500/20 shrink-0" />
         </div>
 
-        <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between">
-          <div className="flex-1 min-w-0 pr-3">
-            <p className="text-xs text-slate-500 font-medium">
-              {isBaselineYear ? '治理监测基准' : `治理改善成效 ${firstYearObj ? `(较 ${firstYearObj.year})` : ''}`}
-            </p>
-            <div className="flex items-baseline space-x-2 mt-1 sm:mt-1.5 min-h-[32px]">
+        <div className="glass-panel rounded-2xl p-3 sm:p-4 lg:p-5 flex flex-col justify-between lg:flex-row lg:items-center">
+          <div className="flex-1 min-w-0 lg:pr-3">
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-tight">
+                {isBaselineYear ? '治理监测基准' : `治理改善成效 ${firstYearObj ? `(较 ${firstYearObj.year})` : ''}`}
+              </p>
+              {isBaselineYear ? (
+                <Gauge className="w-4 h-4 text-slate-400/50 shrink-0 lg:hidden" />
+              ) : Number(baselineRate ?? 0) <= 0 ? (
+                <TrendingDown className="w-4 h-4 text-sky-500/55 shrink-0 lg:hidden" />
+              ) : (
+                <TrendingUp className="w-4 h-4 text-rose-500/55 shrink-0 lg:hidden" />
+              )}
+            </div>
+            <div className="flex items-baseline space-x-2 mt-1.5 min-h-[28px] sm:min-h-[32px]">
               {!mounted || !summaryReady ? (
-                <span className="h-7 w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
+                <span className="h-7 w-14 sm:w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : isBaselineYear ? (
-                <span className="text-xl sm:text-2xl md:text-3xl font-black text-slate-700">基准首年</span>
+                <span className="text-xl sm:text-2xl md:text-3xl font-black leading-none text-slate-700">基准首年</span>
               ) : baselineRate !== null ? (
                 <span
-                  className={`text-2xl sm:text-3xl font-black ${
+                  className={`text-2xl sm:text-3xl font-black leading-none ${
                     Number(baselineRate) <= 0 ? 'text-sky-600' : 'text-rose-600'
                   }`}
                 >
                   {Number(baselineRate) > 0 ? `+${baselineRate}%` : `${baselineRate}%`}
                 </span>
               ) : (
-                <span className="text-2xl sm:text-3xl font-black text-slate-400">--</span>
+                <span className="text-2xl sm:text-3xl font-black leading-none text-slate-400">--</span>
               )}
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-snug">
               {!mounted || !summaryReady ? (
-                <span className="h-3.5 w-28 bg-slate-100 rounded animate-pulse inline-block" />
+                <span className="h-3.5 w-24 sm:w-28 bg-slate-100 rounded animate-pulse inline-block" />
               ) : isBaselineYear ? (
                 `起始首年 PM2.5: ${firstYearPM25} μg/m³`
               ) : firstYearObj && currentYearPM25 > 0 ? (
-                <span>
-                  {firstYearPM25} → {currentYearPM25} μg/m³
+                <span className="inline-flex flex-wrap items-baseline gap-x-1">
+                  <span className="whitespace-nowrap">
+                    {firstYearPM25} → {currentYearPM25} μg/m³
+                  </span>
                   {yoyRate !== null && (
-                    <span className="ml-1 text-slate-400 font-normal">
+                    <span className="text-slate-400 font-normal whitespace-nowrap">
                       (环比{Number(yoyRate) > 0 ? `+${yoyRate}` : yoyRate}%)
                     </span>
                   )}
@@ -435,11 +457,11 @@ function HistoryPageContent() {
             </p>
           </div>
           {isBaselineYear ? (
-            <Gauge className="w-7 h-7 sm:w-8 sm:h-8 text-slate-400/20 shrink-0" />
+            <Gauge className="hidden lg:block w-8 h-8 text-slate-400/20 shrink-0" />
           ) : Number(baselineRate ?? 0) <= 0 ? (
-            <TrendingDown className="w-7 h-7 sm:w-8 sm:h-8 text-sky-500/20 shrink-0" />
+            <TrendingDown className="hidden lg:block w-8 h-8 text-sky-500/20 shrink-0" />
           ) : (
-            <TrendingUp className="w-7 h-7 sm:w-8 sm:h-8 text-rose-500/20 shrink-0" />
+            <TrendingUp className="hidden lg:block w-8 h-8 text-rose-500/20 shrink-0" />
           )}
         </div>
       </div>

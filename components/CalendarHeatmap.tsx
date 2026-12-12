@@ -13,6 +13,7 @@ import {
 import { StandardType, CalendarHeatmapDay } from '@/lib/types';
 import { escapeHtml } from '@/lib/utils/common';
 import { PaginationJumper } from './PaginationJumper';
+import { MobileCalendarHeatmap } from './MobileCalendarHeatmap';
 
 interface CalendarHeatmapProps {
   data: CalendarHeatmapDay[];
@@ -98,6 +99,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   availableYears,
 }) => {
   const [mounted, setMounted] = useState(false);
+  const [isDesktopHeatmap, setIsDesktopHeatmap] = useState(true);
   const [filterRange, setFilterRange] = useState<[number, number]>([0, 300]);
   const [activeThumb, setActiveThumb] = useState<'min' | 'max' | null>(null);
   const echartsRef = useRef<ReactECharts>(null);
@@ -108,7 +110,12 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   const [worstPage, setWorstPage] = useState<number>(1);
 
   useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const syncViewport = () => setIsDesktopHeatmap(mq.matches);
+    syncViewport();
     setMounted(true);
+    mq.addEventListener('change', syncViewport);
+    return () => mq.removeEventListener('change', syncViewport);
   }, []);
 
   // 当年份、城市、页面大小变化时，重置分页到第 1 页
@@ -143,6 +150,50 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
 
   // 统计有效在册总天数
   const totalDays = validDays.length;
+
+  // 客观计算实测覆盖分母（绝不用 totalDays / totalDays 恒等 100% 掩盖缺测）：
+  // - 已完结年份：分母为当年真实自然日总数（365 / 366）；
+  // - 进行中当年：分母为 1 月 1 日至最新归档日之间的自然日总数。
+  const coverageMeta = useMemo(() => {
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const daysInYear = isLeap ? 366 : 365;
+    const currentYear = new Date().getFullYear();
+
+    let latestDateStr = '';
+    for (const d of validDays) {
+      if (d.date > latestDateStr) latestDateStr = d.date;
+    }
+
+    const isInProgressYear = year === currentYear && latestDateStr.length === 10;
+    let expectedDays = daysInYear;
+    if (isInProgressYear) {
+      const startMs = Date.UTC(year, 0, 1);
+      const [yy, mm, dd] = latestDateStr.split('-').map(Number);
+      const endMs = Date.UTC(yy, mm - 1, dd);
+      const elapsed = Math.floor((endMs - startMs) / 86_400_000) + 1;
+      expectedDays = Math.max(totalDays, Math.min(daysInYear, elapsed));
+    }
+
+    const missingDays = Math.max(0, expectedDays - totalDays);
+    const pct =
+      expectedDays > 0
+        ? missingDays === 0
+          ? '100'
+          : ((totalDays / expectedDays) * 100).toFixed(1)
+        : '0.0';
+    const label = isInProgressYear
+      ? `截至 ${latestDateStr.slice(5).replace('-', '/')}:`
+      : '全年实测:';
+    const title = isInProgressYear
+      ? `统计区间 ${year}-01-01 ~ ${latestDateStr}（共 ${expectedDays} 天，有效实测 ${totalDays} 天${
+          missingDays > 0 ? `，缺测 ${missingDays} 天` : '，无缺测'
+        }）`
+      : `${year} 全年共 ${expectedDays} 天，有效实测 ${totalDays} 天${
+          missingDays > 0 ? `，缺测 ${missingDays} 天` : '，全勤无缺测'
+        }`;
+
+    return { expectedDays, missingDays, pct, label, title, latestDateStr };
+  }, [year, validDays, totalDays]);
 
   // 计算落在当前 visualMap 上下限区间内的天数与占比
   const { matchedDays, isFiltered } = useMemo(() => {
@@ -526,77 +577,83 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   ) => {
     const actualRank = (currentPage - 1) * pageSize + index + 1;
     const meta = formatDateMeta(item.date);
+    // 精简首要污染物括号说明（如 "PM2.5 (细颗粒物)" -> "PM2.5"），杜绝窄屏截断成 "(细..."
+    const shortPrimary = item.primaryPollutantName
+      ? item.primaryPollutantName.replace(/\s*[（(].*?[）)]\s*$/, '').trim()
+      : '';
 
     return (
       <div
         key={item.date}
-        className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-2.5 sm:gap-3 group shadow-2xs ${
+        className={`px-3 py-2.5 rounded-xl border transition-all space-y-1.5 group shadow-2xs ${
           isClean
             ? 'bg-emerald-50/20 border-emerald-100/90 hover:border-emerald-300 hover:bg-emerald-50/50'
             : 'bg-rose-50/20 border-rose-100/90 hover:border-rose-300 hover:bg-rose-50/50'
         }`}
       >
-        {/* 左侧：排名徽标 + 日期 + 星期/季节 + 污染物指标 */}
-        <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-          {renderRankBadge(actualRank, isClean)}
-          <div className="min-w-0 flex-1">
-            {/* 日期栏：强制单行不换行，杜绝字词垂直折叠 */}
-            <div className="flex items-center space-x-1.5 whitespace-nowrap shrink-0">
-              <span className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-sky-600 transition-colors whitespace-nowrap shrink-0">
+        {/* 第一行：排名 + 日期/星期/季节（左） ｜ AQI 数值 + 等级标签（右） */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 min-w-0">
+            {renderRankBadge(actualRank, isClean)}
+            <div className="flex items-center space-x-1.5 whitespace-nowrap min-w-0">
+              <span className="font-bold text-[13px] sm:text-sm text-slate-900 group-hover:text-sky-600 transition-colors shrink-0">
                 {meta.monthDay}
               </span>
-              <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap shrink-0">
+              <span className="text-[11px] font-medium text-slate-500 shrink-0">
                 {meta.weekDay}
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium whitespace-nowrap shrink-0">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium shrink-0 leading-none">
                 {meta.season}
               </span>
             </div>
-
-            {/* 污染物浓度明细 */}
-            <div className="text-[11px] text-slate-400 flex items-center space-x-1.5 sm:space-x-2 mt-0.5 flex-wrap">
-              <span className="whitespace-nowrap">
-                PM2.5: <b className="text-slate-600 font-semibold">{item.pm25 ?? '--'}</b>
-              </span>
-              {item.pm10 !== undefined && (
-                <span className="whitespace-nowrap">
-                  · PM10: <b className="text-slate-600 font-semibold">{item.pm10}</b>
-                </span>
-              )}
-              {item.o3 !== undefined && (
-                <span className="whitespace-nowrap">
-                  · O₃: <b className="text-slate-600 font-semibold">{item.o3}</b>
-                </span>
-              )}
-            </div>
           </div>
-        </div>
 
-        {/* 右侧：AQI 大字 + 等级胶囊 + 首要污染物 */}
-        <div className="flex items-center space-x-2 shrink-0 text-right pl-1">
-          <div className="shrink-0">
-            <div className="flex items-baseline justify-end space-x-1">
-              <span className="text-sm sm:text-base font-black text-slate-900">
+          <div className="flex items-center space-x-1.5 shrink-0">
+            <div className="flex items-baseline space-x-0.5">
+              <span className="text-sm sm:text-base font-black text-slate-900 tabular-nums leading-none">
                 {item.aqi}
               </span>
               <span className="text-[10px] text-slate-400 font-semibold">AQI</span>
             </div>
-            {item.primaryPollutantName && item.aqi > 50 && (
-              <div className="text-[10px] text-slate-400 truncate max-w-[80px] sm:max-w-[120px] whitespace-nowrap">
-                首要: {item.primaryPollutantName}
-              </div>
+            <span
+              className="text-[11px] sm:text-xs px-2 py-0.5 rounded-md font-bold whitespace-nowrap shrink-0 leading-tight"
+              style={{
+                backgroundColor: `${item.color}15`,
+                color: item.color,
+                border: `1px solid ${item.color}35`,
+              }}
+            >
+              {item.level}
+            </span>
+          </div>
+        </div>
+
+        {/* 第二行：满宽污染物实测明细（与日期左齐，杜绝被右侧挤压换行及悬空圆点） + 首要污染物 */}
+        <div className="pl-8 flex items-center justify-between gap-2 text-xs leading-tight">
+          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-slate-400 min-w-0">
+            <span className="whitespace-nowrap">
+              PM2.5 <b className="text-slate-700 font-semibold tabular-nums">{item.pm25 ?? '--'}</b>
+            </span>
+            {item.pm10 !== undefined && (
+              <span className="whitespace-nowrap">
+                PM10 <b className="text-slate-700 font-semibold tabular-nums">{item.pm10}</b>
+              </span>
+            )}
+            {item.o3 !== undefined && (
+              <span className="whitespace-nowrap">
+                O₃ <b className="text-slate-700 font-semibold tabular-nums">{item.o3}</b>
+              </span>
             )}
           </div>
-          <span
-            className="text-[10px] sm:text-xs px-2 py-0.5 rounded-md font-bold whitespace-nowrap shrink-0"
-            style={{
-              backgroundColor: `${item.color}15`,
-              color: item.color,
-              border: `1px solid ${item.color}35`,
-            }}
-          >
-            {item.level}
-          </span>
+
+          {shortPrimary && item.aqi > 50 && (
+            <span
+              className="text-[11px] text-slate-400 whitespace-nowrap shrink-0"
+              title={`首要污染物: ${item.primaryPollutantName}`}
+            >
+              首要 <b className="text-slate-600 font-semibold">{shortPrimary}</b>
+            </span>
+          )}
         </div>
       </div>
     );
@@ -716,11 +773,11 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
           </div>
         </div>
 
-        {/* 右列：天数统计徽标 (桌面靠右对齐，移动端居中满宽不交错) */}
-        <div className="flex items-center justify-self-center lg:justify-self-end text-xs shrink-0 w-full sm:w-auto justify-center">
+        {/* 右列：天数统计徽标 (桌面靠右对齐，移动端紧凑居中胶囊，杜绝多余留白拉伸) */}
+        <div className="flex items-center justify-self-center lg:justify-self-end text-xs shrink-0 justify-center">
           {totalDays > 0 &&
             (isFiltered ? (
-              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/80 font-medium transition-all shadow-2xs w-full sm:w-auto sm:min-w-[220px] justify-between">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/80 font-medium transition-all shadow-2xs lg:min-w-[220px] lg:justify-between">
                 <span className="text-slate-500 font-mono text-[11px] tabular-nums shrink-0">{rangeLabel}:</span>
                 <span className="font-extrabold text-sky-800 font-mono tabular-nums shrink-0">{matchedDays} 天</span>
                 <span className="text-slate-400 text-[11px] font-mono tabular-nums shrink-0">/ {totalDays} 天</span>
@@ -737,20 +794,31 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-100/90 text-slate-600 font-medium w-full sm:w-auto sm:min-w-[220px] justify-between">
-                <span className="text-slate-500 font-mono text-[11px] shrink-0">全年在册:</span>
+              <div
+                title={coverageMeta.title}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100/90 text-slate-600 font-medium lg:min-w-[220px] lg:justify-between"
+              >
+                <span className="text-slate-500 font-mono text-[11px] shrink-0">{coverageMeta.label}</span>
                 <span className="font-extrabold text-slate-800 font-mono tabular-nums shrink-0">{totalDays} 天</span>
-                <span className="text-slate-400 text-[11px] font-mono tabular-nums shrink-0">/ {totalDays} 天</span>
-                <span className="px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 text-[11px] font-bold font-mono tabular-nums shrink-0">
-                  100%
+                <span className="text-slate-400 text-[11px] font-mono tabular-nums shrink-0">
+                  / {coverageMeta.expectedDays} 天
                 </span>
-                <span className="w-3.5 h-3.5 invisible shrink-0" />
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold font-mono tabular-nums shrink-0 ${
+                    coverageMeta.missingDays > 0
+                      ? 'bg-amber-100/90 text-amber-800'
+                      : 'bg-slate-200/80 text-slate-700'
+                  }`}
+                >
+                  {coverageMeta.pct}%
+                </span>
+                <span className="hidden lg:inline-block w-3.5 h-3.5 invisible shrink-0" />
               </div>
             ))}
         </div>
       </div>
 
-      {/* 2. 365 天日历矩阵热力全景图 (加载期呈现 1:1 鱼骨占位，绝不误闪暂无记录或残留旧城) */}
+      {/* 2. 365 天日历矩阵热力全景图：桌面端 53 周 ECharts 全景，移动端 12 月季度矩阵 + 点击内联展开逐日六项详情 */}
       {!mounted || (loadingDaily && totalDays === 0) ? (
         <div className="space-y-2.5 py-2 animate-pulse">
           <div className="h-[142px] w-full rounded-xl bg-slate-50/90 border border-slate-100 p-3 flex flex-col justify-between">
@@ -767,19 +835,30 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
           </div>
         </div>
       ) : totalDays > 0 ? (
-        <div className="w-full overflow-x-auto pb-1 custom-scrollbar">
-          <div className="min-w-[760px] h-[142px]">
-            <ReactECharts
-              ref={echartsRef}
-              option={option}
-              style={{ height: '100%', width: '100%' }}
-              notMerge={false}
-              lazyUpdate={true}
-              shouldSetOption={(prevProps, currentProps) => prevProps.option !== currentProps.option}
-              onEvents={onEvents}
-            />
+        isDesktopHeatmap ? (
+          <div className="w-full overflow-x-auto pb-1 custom-scrollbar">
+            <div className="min-w-[760px] h-[142px]">
+              <ReactECharts
+                ref={echartsRef}
+                option={option}
+                style={{ height: '100%', width: '100%' }}
+                notMerge={false}
+                lazyUpdate={true}
+                shouldSetOption={(prevProps, currentProps) => prevProps.option !== currentProps.option}
+                onEvents={onEvents}
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <MobileCalendarHeatmap
+            dataMap={dataMap}
+            year={year}
+            onlyPm25={onlyPm25}
+            filterRange={filterRange}
+            isFiltered={isFiltered}
+            latestDateStr={coverageMeta.latestDateStr}
+          />
+        )
       ) : (
         <div className="h-44 flex flex-col items-center justify-center text-slate-400 text-sm space-y-2">
           <Calendar className="w-8 h-8 text-slate-300" />
