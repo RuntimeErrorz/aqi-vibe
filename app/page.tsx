@@ -72,6 +72,7 @@ import {
   Layers,
   Loader2,
   Heart,
+  Star,
 } from 'lucide-react';
 
 function DashboardPageContent() {
@@ -82,6 +83,8 @@ function DashboardPageContent() {
     setFavoriteCityId,
     activeCityId,
     setActiveCityId,
+    watchlistIds,
+    toggleWatchlistCity,
     reportCityCompositeRecord,
     mounted,
   } = useStandard();
@@ -930,36 +933,70 @@ function DashboardPageContent() {
 
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center space-x-2.5 sm:space-x-3 flex-wrap gap-y-2">
+                <div className="flex items-center flex-wrap gap-2 sm:gap-2.5">
                   <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight truncate">
                     {selectedCity.nameZh}
                   </h1>
 
-                  {/* 设为最爱城市（城市实况 / 实时全景 / 历史档案全局默认联动） */}
-                  {findCity(selectedCity.id) && (
-                    <button
-                      type="button"
-                      onClick={() => setFavoriteCityId(selectedCity.id)}
-                      disabled={favoriteCityId === selectedCity.id}
-                      className={`inline-flex items-center space-x-1 px-2 py-1 rounded-xl text-[11px] font-bold border transition-all shrink-0 ${
-                        favoriteCityId === selectedCity.id
-                          ? 'bg-rose-50 text-rose-600 border-rose-200 cursor-default'
-                          : 'bg-white text-slate-500 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer'
-                      }`}
-                      title={
-                        favoriteCityId === selectedCity.id
-                          ? '当前城市已设为默认最爱城市（打开城市实况与实时全景默认展示此城市）'
-                          : '设为最爱城市（下次打开城市实况与实时全景默认展示此城市）'
-                      }
-                    >
-                      <Heart
-                        className={`w-3 h-3 ${
-                          favoriteCityId === selectedCity.id ? 'fill-rose-500 text-rose-500' : ''
-                        }`}
-                      />
-                      <span>{favoriteCityId === selectedCity.id ? '最爱城市' : '设为最爱'}</span>
-                    </button>
-                  )}
+                  {/* 设为最爱城市 & 关注城市（全局实时看板与顶栏关注列表联动） */}
+                  {findCity(selectedCity.id) && (() => {
+                    const isFav = favoriteCityId === selectedCity.id;
+                    const isWatched = watchlistIds.includes(selectedCity.id);
+                    const isOnlyWatched = isWatched && watchlistIds.length <= 1;
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setFavoriteCityId(selectedCity.id)}
+                          disabled={isFav}
+                          className={`inline-flex items-center space-x-1 px-2 py-1 rounded-xl text-[11px] font-bold border transition-all shrink-0 ${
+                            isFav
+                              ? 'bg-rose-50 text-rose-600 border-rose-200 cursor-default'
+                              : 'bg-white text-slate-500 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer'
+                          }`}
+                          title={
+                            isFav
+                              ? '当前城市已设为默认最爱城市（打开城市实况与实时全景默认展示此城市）'
+                              : '设为最爱城市（下次打开城市实况与实时全景默认展示此城市）'
+                          }
+                        >
+                          <Heart
+                            className={`w-3 h-3 ${
+                              isFav ? 'fill-rose-500 text-rose-500' : ''
+                            }`}
+                          />
+                          <span>{isFav ? '最爱城市' : '设为最爱'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleWatchlistCity(selectedCity.id)}
+                          disabled={isOnlyWatched}
+                          className={`inline-flex items-center space-x-1 px-2 py-1 rounded-xl text-[11px] font-bold border transition-all shrink-0 ${
+                            isWatched
+                              ? isOnlyWatched
+                                ? 'bg-amber-50 text-amber-700 border-amber-200 cursor-default'
+                                : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/70 cursor-pointer'
+                              : 'bg-white text-slate-500 border-slate-200 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 cursor-pointer'
+                          }`}
+                          title={
+                            isOnlyWatched
+                              ? '至少保留 1 个关注城市'
+                              : isWatched
+                              ? '取消关注该城市（从顶部关注列表移除）'
+                              : '关注该城市（加入顶部关注列表，随时快速切换）'
+                          }
+                        >
+                          <Star
+                            className={`w-3 h-3 ${
+                              isWatched ? 'fill-amber-400 text-amber-500' : ''
+                            }`}
+                          />
+                          <span>{isWatched ? '已关注' : '关注'}</span>
+                        </button>
+                      </>
+                    );
+                  })()}
 
                   {/* 测站选择器 */}
                   <div className="relative inline-block" ref={dropdownRef}>

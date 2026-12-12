@@ -33,7 +33,16 @@ import { getAllAvailableHistoryYears } from '@/lib/services/history-data';
 import { build24HourPointsFromWaqiObs, extractWaqiObsFromJson } from '@/lib/services/waqi-decoder';
 import { CITIES_REGISTRY, findCity, searchCities } from '@/lib/constants/cities';
 import { encodeWaqiTarget, escapeHtml, mergeWeatherInfo } from '@/lib/utils/common';
-import { resolveInitialActiveCityId, DEFAULT_FAVORITE_CITY_ID } from '@/components/StandardContext';
+import {
+  resolveInitialActiveCityId,
+  DEFAULT_FAVORITE_CITY_ID,
+  reorderWatchlistIds,
+} from '@/components/StandardContext';
+import {
+  computeDisplacedSlotIndex,
+  resolveTargetSlotIndex,
+  SlotRect,
+} from '@/components/WatchlistSortableGrid';
 import type { AirQualityRecord } from '@/lib/types';
 import type { ProviderRuntimeContext } from '@/lib/datasources/types';
 
@@ -1161,5 +1170,65 @@ describe('Codebase Audit Regression Guards', () => {
     // Invalid ?city= falls back cleanly to saved favorite or default
     expect(resolveInitialActiveCityId('?city=nonexistent-xyz-999', 'cn-beijing')).toBe('cn-beijing');
     expect(resolveInitialActiveCityId('?city=nonexistent-xyz-999', null)).toBe(DEFAULT_FAVORITE_CITY_ID);
+  });
+
+  it('reorders watchlist IDs and computes matching displaced slot indices with gap hysteresis', () => {
+    const ids = ['cn-chengdu', 'cn-beijing', 'cn-shanghai', 'gl-tokyo', 'gl-london'];
+
+    // Forward drag: 0 -> 3
+    expect(reorderWatchlistIds(ids, 0, 3)).toEqual([
+      'cn-beijing',
+      'cn-shanghai',
+      'gl-tokyo',
+      'cn-chengdu',
+      'gl-london',
+    ]);
+    // Backward drag: 3 -> 1
+    expect(reorderWatchlistIds(ids, 3, 1)).toEqual([
+      'cn-chengdu',
+      'gl-tokyo',
+      'cn-beijing',
+      'cn-shanghai',
+      'gl-london',
+    ]);
+    // No-op & out-of-bounds return original reference unchanged
+    expect(reorderWatchlistIds(ids, 2, 2)).toBe(ids);
+    expect(reorderWatchlistIds(ids, -1, 2)).toBe(ids);
+    expect(reorderWatchlistIds(ids, 0, 99)).toBe(ids);
+
+    // Every displaced visual slot must match the exact post-commit array index for every (origin, target) pair
+    for (let origin = 0; origin < ids.length; origin++) {
+      for (let target = 0; target < ids.length; target++) {
+        const reordered = reorderWatchlistIds(ids, origin, target);
+        ids.forEach((id, itemIdx) => {
+          const visualSlot = computeDisplacedSlotIndex(itemIdx, origin, target);
+          expect(reordered[visualSlot]).toBe(id);
+        });
+      }
+    }
+
+    // 2-column grid with 5 items (gap = 6px, width = 200px, height = 36px)
+    const slots: SlotRect[] = [
+      { left: 0, top: 0, width: 200, height: 36, relLeft: 0, relTop: 0 },
+      { left: 206, top: 0, width: 200, height: 36, relLeft: 206, relTop: 0 },
+      { left: 0, top: 42, width: 200, height: 36, relLeft: 0, relTop: 42 },
+      { left: 206, top: 42, width: 200, height: 36, relLeft: 206, relTop: 42 },
+      { left: 0, top: 84, width: 200, height: 36, relLeft: 0, relTop: 84 },
+    ];
+
+    // Direct slot hit
+    expect(resolveTargetSlotIndex(250, 18, slots, 0)).toBe(1);
+    expect(resolveTargetSlotIndex(250, 60, slots, 0)).toBe(3);
+
+    // Center inside the 6px gap preserves currentTargetIndex (anti-jitter hysteresis)
+    expect(resolveTargetSlotIndex(203, 18, slots, 0)).toBe(0);
+    expect(resolveTargetSlotIndex(203, 18, slots, 1)).toBe(1);
+
+    // Odd-count trailing empty cell (row 2 col 1) resolves to last slot (index 4)
+    expect(resolveTargetSlotIndex(300, 100, slots, 0)).toBe(4);
+
+    // Dragging above top-left snaps to slot 0; below bottom-right snaps to slot 4/3
+    expect(resolveTargetSlotIndex(-40, -30, slots, 3)).toBe(0);
+    expect(resolveTargetSlotIndex(80, 200, slots, 0)).toBe(4);
   });
 });

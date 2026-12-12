@@ -6,13 +6,13 @@ import {
   Search,
   ChevronDown,
   Heart,
-  Star,
   X,
   MapPin,
   Globe,
   ChevronRight,
 } from 'lucide-react';
 import { useStandard, resolveCachedCityEvaluation } from './StandardContext';
+import { WatchlistSortableGrid } from './WatchlistSortableGrid';
 import {
   CITIES_REGISTRY,
   findCity,
@@ -45,8 +45,8 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
     activeCityId,
     setActiveCityId,
     watchlistIds,
-    toggleWatchlistCity,
     removeWatchlistCity,
+    reorderWatchlist,
     cityCompositeRecords,
     isCityCompositeFresh,
     reportCityCompositeRecord,
@@ -78,6 +78,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isWatchlistDraggingRef = useRef<boolean>(false);
 
   const activeCity = useMemo(
     () => findCity(activeCityId) || findCity(favoriteCityId) || CITIES_REGISTRY[0],
@@ -102,6 +103,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
         e.preventDefault();
         setIsOpen((prev) => !prev);
       } else if (e.key === 'Escape' && isOpen) {
+        if (isWatchlistDraggingRef.current) return;
         setIsOpen(false);
       }
     };
@@ -124,6 +126,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
+      if (isWatchlistDraggingRef.current) return;
       const target = e.target as Node | null;
       if (!target) return;
       if (target instanceof Element && target.closest('[data-navbar-overlay-trigger]')) {
@@ -221,7 +224,6 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
   const isActiveFailed = Boolean(
     failedAtMap[activeCity.id] && Date.now() - failedAtMap[activeCity.id] < FAILED_RETRY_TTL_MS
   );
-  const isCurrentWatched = watchlistIds.includes(activeCity.id);
   const isCurrentFavorite = favoriteCityId === activeCity.id;
 
   const handleSelectCity = (city: CityMeta) => {
@@ -430,148 +432,24 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
                 )}
               </div>
             ) : (
-              /* 默认态：当前城市快捷操作 + 我的关注城市实时看板 */
-              <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
-                {/* 当前城市快捷控制行 */}
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                  <div className="min-w-0">
-                    <div className="text-[10px] text-slate-400 font-medium">当前查看城市</div>
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center space-x-1.5 truncate">
-                      <span>{activeCity.nameZh}</span>
-                      <span className="text-[11px] font-normal text-slate-400 font-mono truncate">
-                        {activeCity.nameEn}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => toggleWatchlistCity(activeCity.id)}
-                      className={`inline-flex items-center space-x-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                        isCurrentWatched
-                          ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/70'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-sky-50 hover:text-sky-700'
-                      }`}
-                    >
-                      <Star className={`w-3 h-3 ${isCurrentWatched ? 'fill-amber-400 text-amber-500' : ''}`} />
-                      <span>{isCurrentWatched ? '已关注' : '关注'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFavoriteCityId(activeCity.id)}
-                      disabled={isCurrentFavorite}
-                      className={`inline-flex items-center space-x-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
-                        isCurrentFavorite
-                          ? 'bg-rose-50 text-rose-600 border-rose-200 cursor-default'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer'
-                      }`}
-                      title="设为最爱城市（打开城市实况与实时全景默认展示）"
-                    >
-                      <Heart className={`w-3 h-3 ${isCurrentFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
-                      <span>{isCurrentFavorite ? '最爱' : '设为最爱'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 我的关注城市实时网格 */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-slate-500">我的关注城市 ({watchlistIds.length})</span>
-                    <span className="text-[10px] text-slate-400">全城实测均值 · 红心为默认主城</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {watchlistIds.map((cid) => {
-                      const city = findCity(cid);
-                      if (!city) return null;
-                      const ev = getCityEval(cid);
-                      const rec = cityCompositeRecords[cid];
-                      const isFailed = Boolean(failedAtMap[cid] && Date.now() - failedAtMap[cid] < FAILED_RETRY_TTL_MS);
-                      const isActive = activeCity.id === cid;
-                      const isFav = favoriteCityId === cid;
-
-                      return (
-                        <div
-                          key={cid}
-                          onClick={() => handleSelectCity(city)}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleSelectCity(city);
-                            }
-                          }}
-                          title={
-                            rec
-                              ? `${city.nameZh} · ${rec.sourceAttribution?.[0]?.name || '全城实测均值'}${
-                                  rec.pollutants.pm25 !== undefined ? ` · PM2.5 ${rec.pollutants.pm25} μg/m³` : ''
-                                }`
-                              : city.nameZh
-                          }
-                          className={`group flex items-center justify-between px-2.5 py-2 rounded-xl border text-xs transition-all cursor-pointer ${
-                            isActive
-                              ? 'bg-sky-50/90 border-sky-300 text-sky-900 font-bold shadow-2xs'
-                              : 'bg-white border-slate-200/80 hover:border-slate-300 hover:bg-slate-50 text-slate-700 font-medium'
-                          }`}
-                        >
-                          <div className="flex items-center space-x-1.5 min-w-0 pr-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setFavoriteCityId(cid);
-                              }}
-                              title={isFav ? '当前最爱城市' : `将 ${city.nameZh} 设为最爱城市`}
-                              aria-label={`将 ${city.nameZh} 设为最爱城市`}
-                              className="p-0.5 rounded hover:bg-rose-50 cursor-pointer shrink-0"
-                            >
-                              <Heart
-                                className={`w-3 h-3 transition-colors ${
-                                  isFav
-                                    ? 'fill-rose-500 text-rose-500'
-                                    : 'text-slate-300 group-hover:text-rose-400'
-                                }`}
-                              />
-                            </button>
-                            <span className="truncate">{city.nameZh}</span>
-                          </div>
-
-                          <div className="flex items-center space-x-1 shrink-0">
-                            {ev && ev.aqi > 0 ? (
-                              <span
-                                className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white leading-none"
-                                style={{ backgroundColor: ev.color }}
-                              >
-                                {ev.aqi}
-                              </span>
-                            ) : isFailed ? (
-                              <span className="px-1 py-0.5 rounded text-[10px] bg-slate-100 text-slate-400 leading-none">
-                                --
-                              </span>
-                            ) : (
-                              <span className="w-6 h-3.5 rounded bg-slate-100 animate-pulse inline-block" />
-                            )}
-
-                            {watchlistIds.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  removeWatchlistCity(cid);
-                                }}
-                                aria-label={`移出关注 ${city.nameZh}`}
-                                className="p-0.5 rounded text-slate-300 hover:text-slate-600 hover:bg-slate-200/70 opacity-60 group-hover:opacity-100 transition-opacity cursor-pointer"
-                              >
-                                <X className="w-2.5 h-2.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+              /* 默认态：我的关注城市实时看板（支持长按拖动排序） */
+              <div className="flex-1 min-h-0 overflow-y-auto p-3">
+                <WatchlistSortableGrid
+                  watchlistIds={watchlistIds}
+                  activeCityId={activeCity.id}
+                  favoriteCityId={favoriteCityId}
+                  cityCompositeRecords={cityCompositeRecords}
+                  failedAtMap={failedAtMap}
+                  failedRetryTtlMs={FAILED_RETRY_TTL_MS}
+                  getCityEval={getCityEval}
+                  onSelectCity={handleSelectCity}
+                  onSetFavorite={setFavoriteCityId}
+                  onRemoveCity={removeWatchlistCity}
+                  onReorder={reorderWatchlist}
+                  onDraggingChange={(dragging) => {
+                    isWatchlistDraggingRef.current = dragging;
+                  }}
+                />
               </div>
             )}
           </div>

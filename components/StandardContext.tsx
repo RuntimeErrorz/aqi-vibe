@@ -52,6 +52,29 @@ const DEFAULT_WATCHLIST = ['cn-chengdu', 'cn-beijing', 'cn-shanghai', 'gl-tokyo'
 const MAX_WATCHLIST = 8;
 
 /**
+ * 纯函数：将关注城市列表中的某一项从 fromIndex 平滑移动到 toIndex
+ */
+export function reorderWatchlistIds(
+  ids: string[],
+  fromIndex: number,
+  toIndex: number
+): string[] {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= ids.length ||
+    toIndex >= ids.length
+  ) {
+    return ids;
+  }
+  const next = [...ids];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+/**
  * 单一事实源：从前端内存缓存中按当前标准与「只看 PM2.5」口径读取城市实时评估结果
  * 优先精确多站实测缓存 (fresh cityCompositeRecords)，其次边缘排行快照 (rankingAqiMap)。
  */
@@ -116,6 +139,7 @@ interface StandardContextProps {
   watchlistIds: string[];
   toggleWatchlistCity: (cityId: string) => void;
   removeWatchlistCity: (cityId: string) => void;
+  reorderWatchlist: (nextIds: string[]) => void;
   cityCompositeRecords: Record<string, AirQualityRecord>;
   cityCompositeTimestamps: Record<string, number>;
   isCityCompositeFresh: (cityId: string) => boolean;
@@ -150,6 +174,7 @@ const StandardContext = createContext<StandardContextProps>({
   watchlistIds: DEFAULT_WATCHLIST,
   toggleWatchlistCity: () => {},
   removeWatchlistCity: () => {},
+  reorderWatchlist: () => {},
   cityCompositeRecords: {},
   cityCompositeTimestamps: {},
   isCityCompositeFresh: () => false,
@@ -372,9 +397,10 @@ export const StandardProvider: React.FC<{
     try {
       localStorage.setItem(STORAGE_KEY_FAVORITE_CITY, cityId);
     } catch {}
-    // 设为最爱城市时自动置顶加入关注列表
+    // 设为最爱城市时确保在关注列表中（若已在列表内则保留用户自定义拖动顺序）
     setWatchlistIdsState((prev) => {
-      const next = [cityId, ...prev.filter((id) => id !== cityId)].slice(0, MAX_WATCHLIST);
+      if (prev.includes(cityId)) return prev;
+      const next = [cityId, ...prev].slice(0, MAX_WATCHLIST);
       try {
         localStorage.setItem(STORAGE_KEY_WATCHLIST, JSON.stringify(next));
       } catch {}
@@ -415,6 +441,34 @@ export const StandardProvider: React.FC<{
     });
   }, []);
 
+  const reorderWatchlist = useCallback((nextIds: string[]) => {
+    if (!Array.isArray(nextIds) || nextIds.length === 0) return;
+    setWatchlistIdsState((prev) => {
+      const prevSet = new Set(prev);
+      const seen = new Set<string>();
+      const validNext: string[] = [];
+      for (const id of nextIds) {
+        if (prevSet.has(id) && !seen.has(id)) {
+          seen.add(id);
+          validNext.push(id);
+        }
+      }
+      for (const id of prev) {
+        if (!seen.has(id)) validNext.push(id);
+      }
+      if (
+        validNext.length === prev.length &&
+        validNext.every((id, idx) => id === prev[idx])
+      ) {
+        return prev;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_WATCHLIST, JSON.stringify(validNext));
+      } catch {}
+      return validNext;
+    });
+  }, []);
+
   const contextValue = useMemo<StandardContextProps>(
     () => ({
       standard,
@@ -430,6 +484,7 @@ export const StandardProvider: React.FC<{
       watchlistIds,
       toggleWatchlistCity,
       removeWatchlistCity,
+      reorderWatchlist,
       cityCompositeRecords,
       cityCompositeTimestamps,
       isCityCompositeFresh,
@@ -453,6 +508,7 @@ export const StandardProvider: React.FC<{
       watchlistIds,
       toggleWatchlistCity,
       removeWatchlistCity,
+      reorderWatchlist,
       cityCompositeRecords,
       cityCompositeTimestamps,
       isCityCompositeFresh,
