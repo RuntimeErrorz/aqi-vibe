@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import ReactECharts from 'echarts-for-react';
+import type ReactECharts from 'echarts-for-react';
+import { ResponsiveEChart } from './ResponsiveEChart';
 import {
   Calendar,
   RotateCcw,
@@ -400,7 +401,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
         trigger: 'item',
         appendToBody: true,
         confine: false,
-        extraCssText: 'pointer-events: none; z-index: 99999; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1); border-radius: 8px;',
+        extraCssText: 'pointer-events: none; z-index: 30; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1); border-radius: 8px;',
         position: (
           point: [number, number],
           params: any,
@@ -427,7 +428,8 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 if (maxPosX >= minPosX) {
                   posX = Math.max(minPosX, Math.min(maxPosX, posX));
                 }
-                if (chartRect.top + posY < 8) {
+                // 预留顶栏高度 (64px) + 8px 安全间距，防止顶部悬停时弹出层滑入吸顶导航栏后方
+                if (chartRect.top + posY < 72) {
                   posY = y + 22;
                 }
               }
@@ -837,17 +839,16 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
       ) : totalDays > 0 ? (
         isDesktopHeatmap ? (
           <div className="w-full overflow-x-auto pb-1 custom-scrollbar">
-            <div className="min-w-[760px] h-[142px]">
-              <ReactECharts
-                ref={echartsRef}
-                option={option}
-                style={{ height: '100%', width: '100%' }}
-                notMerge={false}
-                lazyUpdate={true}
-                shouldSetOption={(prevProps, currentProps) => prevProps.option !== currentProps.option}
-                onEvents={onEvents}
-              />
-            </div>
+            <ResponsiveEChart
+              ref={echartsRef}
+              option={option}
+              containerClassName="min-w-[760px] h-[142px]"
+              confineTooltip={false}
+              notMerge={false}
+              lazyUpdate={true}
+              shouldSetOption={(prevProps, currentProps) => prevProps.option !== currentProps.option}
+              onEvents={onEvents}
+            />
           </div>
         ) : (
           <MobileCalendarHeatmap

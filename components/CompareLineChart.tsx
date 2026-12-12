@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import ReactECharts from 'echarts-for-react';
+import { ResponsiveEChart } from './ResponsiveEChart';
 import { getAnnualTrends, isHistorySummaryLoaded, loadHistorySummary } from '@/lib/services/history-data';
 import { useStandard } from './StandardContext';
 
@@ -109,8 +109,10 @@ export const CompareLineChart: React.FC<CompareLineChartProps> = ({ cities }) =>
   }
 
   return (
-    <div className="w-full h-80 sm:h-[360px]">
-      <ReactECharts option={option} style={{ height: '100%', width: '100%' }} notMerge={true} />
-    </div>
+    <ResponsiveEChart
+      option={option}
+      containerClassName="w-full h-80 sm:h-[360px]"
+      notMerge={true}
+    />
   );
 };

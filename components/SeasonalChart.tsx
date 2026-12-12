@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
-import ReactECharts from 'echarts-for-react';
+import { ResponsiveEChart } from './ResponsiveEChart';
 import { CalendarRange, Layers } from 'lucide-react';
 import { MonthlySeasonalStat } from '@/lib/services/history-data';
 
@@ -141,9 +141,11 @@ export const SeasonalChart: React.FC<SeasonalChartProps> = ({
           暂无该时间范围的逐月实测归档
         </div>
       ) : (
-        <div className="w-full h-64 sm:h-72">
-          <ReactECharts option={option} style={{ height: '100%', width: '100%' }} notMerge={true} />
-        </div>
+        <ResponsiveEChart
+          option={option}
+          containerClassName="w-full h-64 sm:h-72"
+          notMerge={true}
+        />
       )}
     </div>
   );

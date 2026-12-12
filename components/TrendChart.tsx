@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import ReactECharts from 'echarts-for-react';
+import { ResponsiveEChart } from './ResponsiveEChart';
 import { Activity } from 'lucide-react';
 import { HourlyTrendPoint } from '@/lib/services/realtime-trend';
 import { useStandard } from './StandardContext';
@@ -407,14 +407,12 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         </div>
       </div>
 
-      <div className="w-full h-64 sm:h-72">
-        <ReactECharts
-          option={option}
-          onEvents={onEvents}
-          style={{ height: '100%', width: '100%' }}
-          notMerge={true}
-        />
-      </div>
+      <ResponsiveEChart
+        option={option}
+        onEvents={onEvents}
+        containerClassName="w-full h-64 sm:h-72"
+        notMerge={true}
+      />
     </div>
   );
 };

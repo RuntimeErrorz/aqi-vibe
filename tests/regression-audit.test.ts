@@ -43,6 +43,10 @@ import {
   resolveTargetSlotIndex,
   SlotRect,
 } from '@/components/WatchlistSortableGrid';
+import {
+  enhanceEChartTooltipOption,
+  shouldDismissOnTouchClick,
+} from '@/components/ResponsiveEChart';
 import type { AirQualityRecord } from '@/lib/types';
 import type { ProviderRuntimeContext } from '@/lib/datasources/types';
 
@@ -1230,5 +1234,108 @@ describe('Codebase Audit Regression Guards', () => {
     // Dragging above top-left snaps to slot 0; below bottom-right snaps to slot 4/3
     expect(resolveTargetSlotIndex(-40, -30, slots, 3)).toBe(0);
     expect(resolveTargetSlotIndex(80, 200, slots, 0)).toBe(4);
+  });
+
+  it('caps ECharts tooltip z-index below sticky navbar and handles mobile touch dismiss rules', () => {
+    // 1. Default charts get confine: true and z-index: 30 (replacing ECharts default 9999999)
+    const enhanced = enhanceEChartTooltipOption({
+      tooltip: { trigger: 'axis', backgroundColor: '#ffffff' },
+      series: [],
+    });
+    expect(enhanced.tooltip.confine).toBe(true);
+    expect(enhanced.tooltip.extraCssText).toContain('z-index: 30');
+
+    // 2. Preserves explicit confine: false and custom z-index (e.g., desktop CalendarHeatmap)
+    const calendarOpt = enhanceEChartTooltipOption(
+      {
+        tooltip: {
+          trigger: 'item',
+          confine: false,
+          extraCssText: 'pointer-events: none; z-index: 30; border-radius: 8px;',
+        },
+      },
+      true
+    );
+    expect(calendarOpt.tooltip.confine).toBe(false);
+    expect(calendarOpt.tooltip.extraCssText).toBe(
+      'pointer-events: none; z-index: 30; border-radius: 8px;'
+    );
+
+    // 3. Appends z-index: 30 when extraCssText exists without z-index
+    const customStyleOpt = enhanceEChartTooltipOption({
+      tooltip: { trigger: 'axis', extraCssText: 'border-radius: 10px' },
+    });
+    expect(customStyleOpt.tooltip.extraCssText).toBe('border-radius: 10px; z-index: 30;');
+
+    // 4. Mobile touch dismiss rules
+    // First tap when closed -> do not dismiss
+    expect(
+      shouldDismissOnTouchClick({
+        wasOpen: false,
+        moved: false,
+        isLegendTap: false,
+        didShowDuringTap: true,
+        prevActiveKey: null,
+        nextActiveKey: 'axis:12',
+      })
+    ).toBe(false);
+
+    // Tapping a different point -> switch to new point, do not dismiss
+    expect(
+      shouldDismissOnTouchClick({
+        wasOpen: true,
+        moved: false,
+        isLegendTap: false,
+        didShowDuringTap: true,
+        prevActiveKey: 'axis:12',
+        nextActiveKey: 'axis:18',
+      })
+    ).toBe(false);
+
+    // Tapping the same point again -> dismiss
+    expect(
+      shouldDismissOnTouchClick({
+        wasOpen: true,
+        moved: false,
+        isLegendTap: false,
+        didShowDuringTap: true,
+        prevActiveKey: 'axis:12',
+        nextActiveKey: 'axis:12',
+      })
+    ).toBe(true);
+
+    // Tapping blank space inside chart -> dismiss
+    expect(
+      shouldDismissOnTouchClick({
+        wasOpen: true,
+        moved: false,
+        isLegendTap: false,
+        didShowDuringTap: false,
+        prevActiveKey: 'item:0:1',
+        nextActiveKey: 'item:0:1',
+      })
+    ).toBe(true);
+
+    // Dragging or tapping legend -> do not dismiss
+    expect(
+      shouldDismissOnTouchClick({
+        wasOpen: true,
+        moved: true,
+        isLegendTap: false,
+        didShowDuringTap: false,
+        prevActiveKey: 'axis:12',
+        nextActiveKey: 'axis:12',
+      })
+    ).toBe(false);
+    expect(
+      shouldDismissOnTouchClick({
+        wasOpen: true,
+        moved: false,
+        isLegendTap: true,
+        didShowDuringTap: false,
+        prevActiveKey: 'axis:12',
+        nextActiveKey: 'axis:12',
+      })
+    ).toBe(false);
   });
 });

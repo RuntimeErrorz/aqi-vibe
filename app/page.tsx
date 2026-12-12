@@ -965,7 +965,7 @@ function DashboardPageContent() {
                               isFav ? 'fill-rose-500 text-rose-500' : ''
                             }`}
                           />
-                          <span>{isFav ? '最爱城市' : '设为最爱'}</span>
+                          <span>{isFav ? '最爱' : '设为最爱'}</span>
                         </button>
 
                         <button

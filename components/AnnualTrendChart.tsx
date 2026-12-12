@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import ReactECharts from 'echarts-for-react';
+import { ResponsiveEChart } from './ResponsiveEChart';
 import { AnnualTrend, StandardType } from '@/lib/types';
 import { calculatePM25AQI } from '@/lib/aqi-calculator';
 import { escapeHtml } from '@/lib/utils/common';
@@ -171,8 +171,10 @@ export const AnnualTrendChart: React.FC<AnnualTrendChartProps> = ({ data, cityNa
   }
 
   return (
-    <div className="w-full h-72 sm:h-80">
-      <ReactECharts option={option} style={{ height: '100%', width: '100%' }} notMerge={true} />
-    </div>
+    <ResponsiveEChart
+      option={option}
+      containerClassName="w-full h-72 sm:h-80"
+      notMerge={true}
+    />
   );
 };

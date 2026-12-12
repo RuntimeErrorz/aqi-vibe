@@ -249,7 +249,7 @@ function MapPageContent() {
                       }`}
                     />
                     <span className="hidden sm:inline">
-                      {favoriteCityId === focusCity.id ? '最爱城市' : '设为最爱'}
+                      {favoriteCityId === focusCity.id ? '最爱' : '设为最爱'}
                     </span>
                   </button>
                 )
