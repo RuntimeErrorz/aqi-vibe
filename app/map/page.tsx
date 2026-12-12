@@ -28,6 +28,7 @@ function MapPageContent() {
   const defaultCity = findCity(activeCityId) || findCity('cn-chengdu') || CITIES_REGISTRY[0];
   const favInitRef = useRef(false);
   const lastSyncedActiveIdRef = useRef<string | null>(null);
+  const [cityReady, setCityReady] = useState<boolean>(() => Boolean(cityParam && findCity(cityParam)));
 
   const [focusCity, setFocusCity] = useState<CityMeta>(() => {
     if (cityParam) {
@@ -71,7 +72,8 @@ function MapPageContent() {
         lastSyncedActiveIdRef.current = focusCity.id;
       }
     }
-  }, [mounted, favoriteCityId, cityParam]);
+    setCityReady(true);
+  }, [mounted, favoriteCityId, activeCityId, cityParam]);
 
   // 响应 Header 全局城市切换器（仅在 activeCityId 真实变为新城市时飞抵，忽略首帧旧值回弹）
   useEffect(() => {
@@ -210,80 +212,100 @@ function MapPageContent() {
             <div className="w-full flex items-center gap-2">
               <CitySearchAutocomplete
                 selectedCity={focusCity}
+                loading={!cityReady}
                 onSelectCity={handleSelectCity}
                 placeholder={`定位国内 ${DOMESTIC_CITY_COUNT} 城市或全球 ${GLOBAL_CITY_COUNT} 城市并在地图上飞抵...`}
                 className="flex-1 min-w-0"
                 showCachedAqi={true}
               />
-              {findCity(focusCity.id) && (
-                <button
-                  type="button"
-                  onClick={() => setFavoriteCityId(focusCity.id)}
-                  disabled={favoriteCityId === focusCity.id}
-                  className={`inline-flex items-center space-x-1 px-2.5 py-2.5 rounded-xl text-xs font-bold border transition-all shrink-0 shadow-sm ${
-                    favoriteCityId === focusCity.id
-                      ? 'bg-rose-50 text-rose-600 border-rose-200 cursor-default'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer'
-                  }`}
-                  title={
-                    favoriteCityId === focusCity.id
-                      ? '当前焦点城市已是您的默认最爱城市'
-                      : `将 ${focusCity.nameZh} 设为最爱城市（城市实况与实时全景默认定位至此）`
-                  }
+              {!mounted || !cityReady ? (
+                <div
+                  aria-hidden="true"
+                  className="inline-flex items-center space-x-1 px-2.5 py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-400 shrink-0 shadow-sm"
                 >
-                  <Heart
-                    className={`w-3.5 h-3.5 ${
-                      favoriteCityId === focusCity.id ? 'fill-rose-500 text-rose-500' : ''
+                  <Heart className="w-3.5 h-3.5 text-slate-300" />
+                  <span className="hidden sm:inline w-12 h-3.5 rounded bg-slate-200/80 animate-pulse" />
+                </div>
+              ) : (
+                findCity(focusCity.id) && (
+                  <button
+                    type="button"
+                    onClick={() => setFavoriteCityId(focusCity.id)}
+                    disabled={favoriteCityId === focusCity.id}
+                    className={`inline-flex items-center space-x-1 px-2.5 py-2.5 rounded-xl text-xs font-bold border transition-all shrink-0 shadow-sm ${
+                      favoriteCityId === focusCity.id
+                        ? 'bg-rose-50 text-rose-600 border-rose-200 cursor-default'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer'
                     }`}
-                  />
-                  <span className="hidden sm:inline">
-                    {favoriteCityId === focusCity.id ? '最爱城市' : '设为最爱'}
-                  </span>
-                </button>
+                    title={
+                      favoriteCityId === focusCity.id
+                        ? '当前焦点城市已是您的默认最爱城市'
+                        : `将 ${focusCity.nameZh} 设为最爱城市（城市实况与实时全景默认定位至此）`
+                    }
+                  >
+                    <Heart
+                      className={`w-3.5 h-3.5 ${
+                        favoriteCityId === focusCity.id ? 'fill-rose-500 text-rose-500' : ''
+                      }`}
+                    />
+                    <span className="hidden sm:inline">
+                      {favoriteCityId === focusCity.id ? '最爱城市' : '设为最爱'}
+                    </span>
+                  </button>
+                )
               )}
             </div>
           </div>
 
           <div className="relative isolate z-10 w-full flex-1 min-h-[440px] sm:min-h-[480px] lg:min-h-0 rounded-b-2xl overflow-hidden">
-            <AirMap
-              center={mapCenter}
-              zoom={mapZoom}
-              focusCity={focusCity}
-              onStationCountChange={(count, loading, focusInfo) => {
-                if (focusInfo) setFocusCityInfo(focusInfo);
-                if (count >= 0) setStationStatus({ count, loading });
-              }}
-            />
+            {cityReady ? (
+              <AirMap
+                center={mapCenter}
+                zoom={mapZoom}
+                focusCity={focusCity}
+                onStationCountChange={(count, loading, focusInfo) => {
+                  if (focusInfo) setFocusCityInfo(focusInfo);
+                  if (count >= 0) setStationStatus({ count, loading });
+                }}
+              />
+            ) : (
+              <div className="w-full h-[440px] sm:h-[480px] lg:h-full rounded-2xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-500 shadow-sm">
+                <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+                <p className="text-xs sm:text-sm font-medium">正在定位目标城市与全景瓦片底图...</p>
+              </div>
+            )}
 
             {/* 底部浮动图例 (上移 36px 彻底避开移动端双行 Leaflet 版权条，零遮挡零折行) */}
-            <div className="absolute bottom-9 sm:bottom-7 left-2 right-2 sm:left-2.5 sm:right-auto z-[1000] pointer-events-auto max-w-[calc(100%-1rem)]">
-              <div className="bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-lg px-2 py-1 flex items-center gap-1 text-[10px] font-bold overflow-x-auto no-scrollbar">
-                <span className="text-slate-400 font-normal shrink-0 hidden sm:inline">AQI:</span>
-                <div className="flex items-center gap-1 shrink-0">
-                  {[
-                    { name: '优', range: '0-50', bg: '#25a77b', text: '#fff' },
-                    { name: '良', range: '51-100', bg: '#fee24f', text: '#1a1a1a' },
-                    { name: standard === 'CN' ? '轻度' : '敏感', range: '101-150', bg: '#fea74f', text: '#fff' },
-                    { name: standard === 'CN' ? '中度' : '不健康', range: '151-200', bg: '#d3254f', text: '#fff' },
-                    { name: standard === 'CN' ? '重度' : '极差', range: '201-300', bg: '#8f3f97', text: '#fff' },
-                    { name: standard === 'CN' ? '严重' : '危害', range: '>300', bg: '#7e0023', text: '#fff' },
-                    { name: '无数据', range: '-', bg: '#64748b', text: '#fff' },
-                  ].map((lvl) => (
-                    <div
-                      key={lvl.name}
-                      className="flex items-center space-x-1 px-1.5 py-0.5 rounded shadow-2xs select-none whitespace-nowrap shrink-0"
-                      style={{ backgroundColor: lvl.bg, color: lvl.text }}
-                      title={`${lvl.name} (AQI ${lvl.range})`}
-                    >
-                      <span className="leading-none text-[9.5px] sm:text-[10px]">{lvl.name}</span>
-                      <span className="opacity-80 text-[8.5px] hidden 2xl:inline leading-none font-normal">
-                        {lvl.range}
-                      </span>
-                    </div>
-                  ))}
+            {mounted && (
+              <div className="absolute bottom-9 sm:bottom-7 left-2 right-2 sm:left-2.5 sm:right-auto z-[1000] pointer-events-auto max-w-[calc(100%-1rem)]">
+                <div className="bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-lg px-2 py-1 flex items-center gap-1 text-[10px] font-bold overflow-x-auto no-scrollbar">
+                  <span className="text-slate-400 font-normal shrink-0 hidden sm:inline">AQI:</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {[
+                      { name: '优', range: '0-50', bg: '#25a77b', text: '#fff' },
+                      { name: '良', range: '51-100', bg: '#fee24f', text: '#1a1a1a' },
+                      { name: standard === 'CN' ? '轻度' : '敏感', range: '101-150', bg: '#fea74f', text: '#fff' },
+                      { name: standard === 'CN' ? '中度' : '不健康', range: '151-200', bg: '#d3254f', text: '#fff' },
+                      { name: standard === 'CN' ? '重度' : '极差', range: '201-300', bg: '#8f3f97', text: '#fff' },
+                      { name: standard === 'CN' ? '严重' : '危害', range: '>300', bg: '#7e0023', text: '#fff' },
+                      { name: '无数据', range: '-', bg: '#64748b', text: '#fff' },
+                    ].map((lvl) => (
+                      <div
+                        key={lvl.name}
+                        className="flex items-center space-x-1 px-1.5 py-0.5 rounded shadow-2xs select-none whitespace-nowrap shrink-0"
+                        style={{ backgroundColor: lvl.bg, color: lvl.text }}
+                        title={`${lvl.name} (AQI ${lvl.range})`}
+                      >
+                        <span className="leading-none text-[9.5px] sm:text-[10px]">{lvl.name}</span>
+                        <span className="opacity-80 text-[8.5px] hidden 2xl:inline leading-none font-normal">
+                          {lvl.range}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 

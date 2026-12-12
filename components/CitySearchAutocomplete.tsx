@@ -14,6 +14,7 @@ interface CitySearchAutocompleteProps {
   className?: string;
   filterCity?: (city: CityMeta) => boolean;
   showCachedAqi?: boolean;
+  loading?: boolean;
 }
 
 export const CitySearchAutocomplete: React.FC<CitySearchAutocompleteProps> = ({
@@ -23,6 +24,7 @@ export const CitySearchAutocomplete: React.FC<CitySearchAutocompleteProps> = ({
   className = '',
   filterCity,
   showCachedAqi = false,
+  loading = false,
 }) => {
   const { standard, onlyPm25, cityCompositeRecords, isCityCompositeFresh, rankingAqiMap, ensureRankingAqiLoaded } = useStandard();
   const [isOpen, setIsOpen] = useState(false);
@@ -113,29 +115,40 @@ export const CitySearchAutocomplete: React.FC<CitySearchAutocompleteProps> = ({
       {/* 搜索输入框 */}
       <div className="relative flex items-center">
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-        <input
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          aria-expanded={isOpen}
-          aria-autocomplete="list"
-          aria-label="搜索城市或国家"
-          value={isOpen ? query : `${selectedCity.nameZh} (${selectedCity.nameEn})`}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            if (!isOpen) setIsOpen(true);
-          }}
-          onFocus={() => {
-            setIsOpen(true);
-            setQuery('');
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20 transition-all font-medium shadow-sm"
-        />
+        {loading ? (
+          <div
+            aria-label="正在加载当前城市"
+            className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm leading-5 shadow-sm flex items-center"
+          >
+            <span className="inline-flex items-center h-5">
+              <span className="h-3.5 w-32 rounded bg-slate-200/80 animate-pulse inline-block" />
+            </span>
+          </div>
+        ) : (
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-autocomplete="list"
+            aria-label="搜索城市或国家"
+            value={isOpen ? query : `${selectedCity.nameZh} (${selectedCity.nameEn})`}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!isOpen) setIsOpen(true);
+            }}
+            onFocus={() => {
+              setIsOpen(true);
+              setQuery('');
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/20 transition-all font-medium shadow-sm"
+          />
+        )}
 
         {/* 清空按钮 / 状态图标 */}
-        {query && (
+        {!loading && query && (
           <button
             type="button"
             onClick={() => {

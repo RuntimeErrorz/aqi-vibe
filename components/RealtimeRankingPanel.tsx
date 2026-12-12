@@ -71,6 +71,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   const [pollutedPage, setPollutedPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const [populationTier, setPopulationTier] = useState<PopulationTier>(DEFAULT_POPULATION_TIER);
+  const [tierReady, setTierReady] = useState(false);
   const [metricMode, setMetricMode] = useState<'avg' | 'rep'>('avg'); // 'avg' = 全市多站均值, 'rep' = 官方代表站
   const [mobileBoardTab, setMobileBoardTab] = useState<'clean' | 'polluted'>('clean'); // 移动端/中屏单栏切换：最清新 vs 最严峻
 
@@ -82,6 +83,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
         setPopulationTier(saved);
       }
     } catch {}
+    setTierReady(true);
   }, []);
 
   const handlePopulationTierChange = (newTier: PopulationTier) => {
@@ -702,14 +704,18 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             </button>
           </div>
 
-          {/* 人口规模手动筛选 */}
+          {/* 人口规模手动筛选（未恢复本地档位前保留不可见原生 select 占位，1:1 锁定真实宽度零位移） */}
           <div className="flex items-center shrink-0">
             <div className="relative flex items-center">
-              <Users className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+              <Users className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 z-10 pointer-events-none" />
               <select
                 value={populationTier}
                 onChange={(e) => handlePopulationTierChange(e.target.value as PopulationTier)}
-                className="pl-7 pr-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer transition-colors"
+                aria-hidden={!tierReady}
+                tabIndex={tierReady ? 0 : -1}
+                className={`pl-7 pr-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer transition-colors ${
+                  tierReady ? '' : 'invisible pointer-events-none'
+                }`}
                 title="按人口规模筛选（国内采用统计公报/普查市域常住人口，海外采用 GeoNames 官方库；核心区偏小的欧美日澳名城采用官方都会区口径）"
               >
                 <option value="all">不限人口</option>
@@ -718,6 +724,14 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                 <option value="100w">≥100万 (重点都会)</option>
                 <option value="10w">≥10万 (中等城市)</option>
               </select>
+              {!tierReady && (
+                <div
+                  aria-label="加载人口筛选"
+                  className="absolute inset-0 pl-7 pr-2.5 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs flex items-center pointer-events-none"
+                >
+                  <span className="h-3 w-20 rounded bg-slate-200/80 animate-pulse inline-block" />
+                </div>
+              )}
             </div>
           </div>
 

@@ -205,4 +205,53 @@ body {
   }
 }
 
+/* ========================================================
+   顶栏首帧零闪烁预水合样式（由 <head> 同步脚本写入 html[data-aqi-*]）
+   无论「只看 PM2.5」处于开启还是关闭、标准处于美标还是国标，首帧与水合后 100% 一致
+   ======================================================== */
+.pm25-toggle-btn {
+  background-color: #ffffff;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+.pm25-toggle-btn:hover {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+.pm25-toggle-dot {
+  background-color: #cbd5e1;
+}
+
+html[data-aqi-only-pm25="true"] .pm25-toggle-btn:not([data-active]),
+.pm25-toggle-btn[data-active="true"],
+.pm25-toggle-btn[data-active="true"]:hover {
+  background-color: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+html[data-aqi-only-pm25="true"] .pm25-toggle-btn-desktop:not([data-active]),
+.pm25-toggle-btn-desktop[data-active="true"] {
+  box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.4), 0 1px 2px 0 rgba(2, 132, 199, 0.25);
+}
+@keyframes aqi-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+html[data-aqi-only-pm25="true"] .pm25-toggle-btn:not([data-active]) .pm25-toggle-dot,
+.pm25-toggle-btn[data-active="true"] .pm25-toggle-dot {
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  animation: aqi-dot-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.aqi-std-cn {
+  display: none;
+}
+html[data-aqi-standard="CN"] .aqi-std-us {
+  display: none;
+}
+html[data-aqi-standard="CN"] .aqi-std-cn {
+  display: inline;
+}
+
 

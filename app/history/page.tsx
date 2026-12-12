@@ -47,9 +47,30 @@ function HistoryPageContent() {
     if (active) return active.id;
     return 'cn-chengdu';
   });
+  const mountAlignedRef = React.useRef(false);
   const initStartedRef = React.useRef(false);
+  const [cityAligned, setCityAligned] = useState<boolean>(() => Boolean(cityParam && findCity(cityParam)));
 
-  // 挂载且摘要就绪后，单次完成初始城市对齐（避免在 URL replaceState 前后与 cityParam 形成双向循环）
+  // 第一阶段：挂载即刻对齐 URL/最爱/当前城市，不等 1.8MB history_summary.json 加载完，彻底杜绝搜索框长时间闪现「成都」
+  useEffect(() => {
+    if (!mounted || mountAlignedRef.current) return;
+    mountAlignedRef.current = true;
+    if (cityParam) {
+      const found = findCity(cityParam);
+      if (found) {
+        setSelectedCityId(found.id);
+        if (found.id !== activeCityId) setActiveCityId(found.id);
+      }
+    } else {
+      const target = findCity(activeCityId) || findCity(favoriteCityId);
+      if (target) {
+        setSelectedCityId(target.id);
+      }
+    }
+    setCityAligned(true);
+  }, [mounted, cityParam, activeCityId, favoriteCityId, setActiveCityId]);
+
+  // 第二阶段：摘要就绪后校验所选城市是否存在历史归档，不存在时安全回落，并解锁 URL 同步与逐日拉取
   useEffect(() => {
     if (!mounted || !summaryReady || initStartedRef.current) return;
     initStartedRef.current = true;
@@ -58,12 +79,17 @@ function HistoryPageContent() {
       if (found && hasCityHistory(found.id)) {
         setSelectedCityId(found.id);
         if (found.id !== activeCityId) setActiveCityId(found.id);
+      } else {
+        const fallbackId = hasCityHistory(favoriteCityId) ? favoriteCityId : 'cn-chengdu';
+        setSelectedCityId(fallbackId);
       }
     } else {
-      const targetId = hasCityHistory(activeCityId) ? activeCityId : favoriteCityId;
-      if (targetId && hasCityHistory(targetId)) {
-        setSelectedCityId(targetId);
-      }
+      const targetId = hasCityHistory(activeCityId)
+        ? activeCityId
+        : hasCityHistory(favoriteCityId)
+        ? favoriteCityId
+        : 'cn-chengdu';
+      setSelectedCityId(targetId);
     }
     setInitReady(true);
   }, [mounted, summaryReady, cityParam, activeCityId, favoriteCityId, setActiveCityId]);
@@ -152,9 +178,9 @@ function HistoryPageContent() {
     window.history.replaceState({}, '', url.toString());
   }, [city.id, selectedYear, availableYears, summaryReady, initReady]);
 
-  // 异步获取逐日实测全量历史：切换城市时立即清空旧城市逐日记录，彻底杜绝旧城市日历/季节图残留
+  // 异步获取逐日实测全量历史：等待初始城市对齐后再拉取，彻底杜绝先误拉默认城市再切换
   useEffect(() => {
-    if (!summaryReady) return;
+    if (!summaryReady || !initReady) return;
     let active = true;
     setDailyRecords({});
     setLoadingDaily(true);
@@ -167,7 +193,7 @@ function HistoryPageContent() {
     return () => {
       active = false;
     };
-  }, [city.id, summaryReady]);
+  }, [city.id, summaryReady, initReady]);
 
   const calendarData = useMemo(
     () => get365CalendarHeatmap(city.id, selectedYear, standard, dailyRecords, onlyPm25),
@@ -284,6 +310,7 @@ function HistoryPageContent() {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 text-xs flex-1 md:max-w-3xl justify-end">
           <CitySearchAutocomplete
             selectedCity={city}
+            loading={!cityAligned}
             onSelectCity={(newCity) => {
               setSelectedCityId(newCity.id);
               setActiveCityId(newCity.id);
@@ -301,9 +328,9 @@ function HistoryPageContent() {
                 setSelectedYear(Number(e.target.value));
               }}
               aria-label="选择统计年份"
-              className="w-full sm:w-auto px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-sky-500 shadow-sm shrink-0 cursor-pointer hover:bg-slate-100 transition-colors"
+              className="w-full sm:w-auto min-w-[104px] px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-semibold focus:outline-none focus:border-sky-500 shadow-sm shrink-0 cursor-pointer hover:bg-slate-100 transition-colors"
             >
-              {availableYears.map((y) => (
+              {(availableYears.length > 0 ? availableYears : [selectedYear]).map((y) => (
                 <option key={y} value={y}>
                   {y} 年度
                 </option>
@@ -350,7 +377,13 @@ function HistoryPageContent() {
               )}
             </div>
             <p className="text-[11px] sm:text-xs text-slate-400 mt-1.5 leading-snug">
-              {onlyPm25 ? '基于年均 PM2.5 浓度折算' : '全年在册日均实测均值'}
+              {!mounted || !summaryReady ? (
+                <span className="h-3.5 w-24 sm:w-28 bg-slate-100 rounded animate-pulse inline-block" />
+              ) : onlyPm25 ? (
+                '基于年均 PM2.5 浓度折算'
+              ) : (
+                '全年在册日均实测均值'
+              )}
             </p>
           </div>
           <Gauge className="hidden lg:block w-8 h-8 shrink-0" style={{ color: `${avgEvaluation.color}50` }} />

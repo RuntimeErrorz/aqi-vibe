@@ -74,9 +74,9 @@ export const Navbar: React.FC = () => {
       />
 
       {/* 主导航条 */}
-      <div className="relative max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-1.5 sm:gap-2">
+      <div className="relative max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-1.5 sm:gap-2">
         {/* 左侧：Logo + 全局城市检索与关注胶囊 */}
-        <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0 flex-1 lg:flex-initial lg:justify-self-start">
+        <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0 flex-1 lg:flex-initial lg:max-w-full lg:justify-self-start">
           <Link
             href="/"
             onClick={() => setActiveOverlay('none')}
@@ -134,20 +134,13 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={toggleOnlyPm25}
-              className={`flex items-center space-x-1.5 px-2.5 xl:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap ${
-                onlyPm25
-                  ? 'bg-sky-600 text-white border-sky-600 shadow-sky-600/25 ring-2 ring-sky-300/40'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
-              }`}
+              data-active={mounted ? (onlyPm25 ? 'true' : 'false') : undefined}
+              className="pm25-toggle-btn pm25-toggle-btn-desktop flex items-center space-x-1.5 px-2.5 xl:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap"
               title="开启/关闭仅看 PM2.5 模式 (全站实时指标、日历与排行仅按 PM2.5 评级)"
             >
               <Filter className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap">只看 PM2.5</span>
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 transition-all ${
-                  onlyPm25 ? 'bg-white shadow-xs animate-pulse' : 'bg-slate-300'
-                }`}
-              />
+              <span className="pm25-toggle-dot w-2 h-2 rounded-full shrink-0 transition-all" />
             </button>
 
             {/* 悬停 Tip 浮层说明卡片 */}
@@ -185,7 +178,14 @@ export const Navbar: React.FC = () => {
               <span className="hidden xl:inline text-slate-500 shrink-0">标准:</span>
               <span className="inline-flex items-center text-left shrink-0">
                 {!mounted ? (
-                  <span className="h-3.5 w-14 bg-slate-200/90 rounded-md animate-pulse inline-block" />
+                  <>
+                    <span className="aqi-std-us font-bold text-slate-900 whitespace-nowrap">
+                      美标 (EPA)
+                    </span>
+                    <span className="aqi-std-cn font-bold text-slate-900 whitespace-nowrap">
+                      国标 (HJ633)
+                    </span>
+                  </>
                 ) : (
                   <span className="font-bold text-slate-900 whitespace-nowrap">
                     {standard === 'US' ? '美标 (EPA)' : '国标 (HJ633)'}
@@ -277,11 +277,8 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={toggleOnlyPm25}
-            className={`flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0 ${
-              onlyPm25
-                ? 'bg-sky-600 text-white border-sky-600'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-            }`}
+            data-active={mounted ? (onlyPm25 ? 'true' : 'false') : undefined}
+            className="pm25-toggle-btn flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0"
             title="点击开启/关闭只看 PM2.5 模式"
           >
             <Filter className="hidden xs:block w-3 h-3 shrink-0" />
@@ -298,7 +295,10 @@ export const Navbar: React.FC = () => {
             <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
             <span className="text-slate-800 whitespace-nowrap">
               {!mounted ? (
-                <span className="inline-block w-6 h-3 bg-slate-200 rounded animate-pulse" />
+                <>
+                  <span className="aqi-std-us">美标</span>
+                  <span className="aqi-std-cn">国标</span>
+                </>
               ) : standard === 'US' ? (
                 '美标'
               ) : (

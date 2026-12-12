@@ -33,6 +33,7 @@ import { getAllAvailableHistoryYears } from '@/lib/services/history-data';
 import { build24HourPointsFromWaqiObs, extractWaqiObsFromJson } from '@/lib/services/waqi-decoder';
 import { CITIES_REGISTRY, findCity, searchCities } from '@/lib/constants/cities';
 import { encodeWaqiTarget, escapeHtml, mergeWeatherInfo } from '@/lib/utils/common';
+import { resolveInitialActiveCityId, DEFAULT_FAVORITE_CITY_ID } from '@/components/StandardContext';
 import type { AirQualityRecord } from '@/lib/types';
 import type { ProviderRuntimeContext } from '@/lib/datasources/types';
 
@@ -1144,5 +1145,21 @@ describe('Codebase Audit Regression Guards', () => {
     const publicSh = await readHotCityFromKV(kv, 'cn-shanghai', nowMs + 60_000);
     expect(publicSh?.hourlyRingPoints).toBeUndefined();
     expect(publicSh?.stations[0].pm25).toBeGreaterThan(0);
+  });
+
+  it('prioritizes URL ?city= over saved favorite and default on initial mount', () => {
+    // Deep link with ?city=cn-shanghai wins regardless of favorite city
+    expect(resolveInitialActiveCityId('?city=cn-shanghai', null)).toBe('cn-shanghai');
+    expect(resolveInitialActiveCityId('?city=cn-shanghai', 'cn-chengdu')).toBe('cn-shanghai');
+    expect(resolveInitialActiveCityId('?city=cn-shanghai&station=1234', 'cn-beijing')).toBe('cn-shanghai');
+
+    // No ?city= falls back to saved favorite, then DEFAULT_FAVORITE_CITY_ID
+    expect(resolveInitialActiveCityId('', 'cn-shanghai')).toBe('cn-shanghai');
+    expect(resolveInitialActiveCityId('?foo=bar', 'gl-tokyo')).toBe('gl-tokyo');
+    expect(resolveInitialActiveCityId('', null)).toBe(DEFAULT_FAVORITE_CITY_ID);
+
+    // Invalid ?city= falls back cleanly to saved favorite or default
+    expect(resolveInitialActiveCityId('?city=nonexistent-xyz-999', 'cn-beijing')).toBe('cn-beijing');
+    expect(resolveInitialActiveCityId('?city=nonexistent-xyz-999', null)).toBe(DEFAULT_FAVORITE_CITY_ID);
   });
 });

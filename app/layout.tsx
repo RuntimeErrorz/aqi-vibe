@@ -27,13 +27,21 @@ export const metadata: Metadata = {
   },
 };
 
+// 在浏览器首帧绘制前同步读取本地偏好写入 <html data-aqi-*>，彻底消灭顶栏按钮的预水合闪烁（蓝↔白 / 美标↔国标）
+const PRE_HYDRATION_BOOTSTRAP_SCRIPT = `(function(){var r=document.documentElement;r.dataset.aqiOnlyPm25='true';r.dataset.aqiStandard='US';try{var p=localStorage.getItem('aqi_only_pm25_v2');if(p==='false')r.dataset.aqiOnlyPm25='false';var s=localStorage.getItem('aqi_standard_v2')||localStorage.getItem('aqi_standard');if(s==='CN')r.dataset.aqiStandard='CN';}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: PRE_HYDRATION_BOOTSTRAP_SCRIPT }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased selection:bg-sky-500 selection:text-white">
         <StandardProvider>
           <Navbar />
