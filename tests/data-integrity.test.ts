@@ -18,6 +18,37 @@ describe('Repository Data Integrity Guard', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('contains authoritative city population without legacy synthetic fallbacks', () => {
+    const globalFallbackCount = CITIES_REGISTRY.filter(
+      (c) => !c.isDomestic && c.population === 450000
+    ).length;
+    const domesticFallbackCount = CITIES_REGISTRY.filter(
+      (c) => c.isDomestic && c.population === 2500000
+    ).length;
+    expect(globalFallbackCount).toBe(0);
+    expect(domesticFallbackCount).toBe(0);
+
+    for (const c of CITIES_REGISTRY) {
+      expect(typeof c.population === 'number' && Number.isFinite(c.population) && c.population > 0).toBe(true);
+      if (c.populationScope !== undefined) {
+        expect(c.populationScope).toBe('metro');
+        expect(c.isDomestic).toBe(false);
+      }
+    }
+
+    const harbin = CITIES_REGISTRY.find((c) => c.id === 'cn-harbin');
+    expect(harbin?.population).toBeGreaterThan(9_000_000);
+    expect(harbin?.population).toBeLessThan(10_000_000);
+
+    const paris = CITIES_REGISTRY.find((c) => c.id === 'gl-paris');
+    expect(paris?.populationScope).toBe('metro');
+    expect(paris?.population).toBeGreaterThan(10_000_000);
+
+    const sf = CITIES_REGISTRY.find((c) => c.id === 'gl-sanfrancisco');
+    expect(sf?.populationScope).toBe('metro');
+    expect(sf?.population).toBeGreaterThan(4_000_000);
+  });
+
   it('keeps local history_summary.json copies in sync when present on disk', () => {
     if (!hasLocalArchive || !fs.existsSync(dataSummaryPath)) return;
     expect(fs.readFileSync(dataSummaryPath, 'utf-8')).toBe(fs.readFileSync(publicSummaryPath, 'utf-8'));

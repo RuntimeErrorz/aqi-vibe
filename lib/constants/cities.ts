@@ -12,7 +12,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 116.4074,
     "isDomestic": true,
     "waqiSlug": "beijing",
-    "population": 21893095
+    "population": 21832000
   },
   {
     "id": "cn-tianjin",
@@ -24,7 +24,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 117.2009,
     "isDomestic": true,
     "waqiSlug": "tianjin",
-    "population": 13866009
+    "population": 13640000
   },
   {
     "id": "cn-shijiazhuang",
@@ -36,7 +36,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 114.5149,
     "isDomestic": true,
     "waqiSlug": "shijiazhuang",
-    "population": 11235086
+    "population": 11246600
   },
   {
     "id": "cn-tangshan",
@@ -72,7 +72,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 114.4907,
     "isDomestic": true,
     "waqiSlug": "handan",
-    "population": 9413990
+    "population": 9182100
   },
   {
     "id": "cn-baoding",
@@ -84,7 +84,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 115.4648,
     "isDomestic": true,
     "waqiSlug": "baoding",
-    "population": 11544036
+    "population": 9046200
   },
   {
     "id": "cn-zhangjiakou",
@@ -132,7 +132,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 116.8388,
     "isDomestic": true,
     "waqiSlug": "cangzhou",
-    "population": 7300783
+    "population": 7227700
   },
   {
     "id": "cn-hengshui",
@@ -168,7 +168,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 112.5489,
     "isDomestic": true,
     "waqiSlug": "taiyuan",
-    "population": 5304061
+    "population": 5514700
   },
   {
     "id": "cn-hohhot",
@@ -180,7 +180,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 111.7492,
     "isDomestic": true,
     "waqiSlug": "hohhot",
-    "population": 3446100
+    "population": 3639400
   },
   {
     "id": "cn-shenyang",
@@ -192,7 +192,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 123.4315,
     "isDomestic": true,
     "waqiSlug": "shenyang",
-    "population": 9070093
+    "population": 9243000
   },
   {
     "id": "cn-dalian",
@@ -204,7 +204,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 121.6147,
     "isDomestic": true,
     "waqiSlug": "dalian",
-    "population": 7450785
+    "population": 7544000
   },
   {
     "id": "cn-changchun",
@@ -216,7 +216,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 125.3235,
     "isDomestic": true,
     "waqiSlug": "changchun",
-    "population": 9066906
+    "population": 9085100
   },
   {
     "id": "cn-harbin",
@@ -228,7 +228,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 126.5349,
     "isDomestic": true,
     "waqiSlug": "harbin",
-    "population": 10009854
+    "population": 9858000
   },
   {
     "id": "cn-shanghai",
@@ -240,7 +240,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 121.4737,
     "isDomestic": true,
     "waqiSlug": "shanghai",
-    "population": 24870895
+    "population": 24803000
   },
   {
     "id": "cn-nanjing",
@@ -252,7 +252,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 118.7969,
     "isDomestic": true,
     "waqiSlug": "nanjing",
-    "population": 9314685
+    "population": 9577000
   },
   {
     "id": "cn-suzhou",
@@ -264,7 +264,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.5853,
     "isDomestic": true,
     "waqiSlug": "suzhou",
-    "population": 12748262
+    "population": 12987000
   },
   {
     "id": "cn-nantong",
@@ -276,7 +276,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.8943,
     "isDomestic": true,
     "waqiSlug": "nantong",
-    "population": 7726634
+    "population": 7750000
   },
   {
     "id": "cn-lianyungang",
@@ -300,7 +300,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 117.2841,
     "isDomestic": true,
     "waqiSlug": "xuzhou",
-    "population": 9083790
+    "population": 9010000
   },
   {
     "id": "cn-yangzhou",
@@ -324,7 +324,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.3119,
     "isDomestic": true,
     "waqiSlug": "wuxi",
-    "population": 7462135
+    "population": 7505000
   },
   {
     "id": "cn-changzhou",
@@ -336,7 +336,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 119.9741,
     "isDomestic": true,
     "waqiSlug": "changzhou",
-    "population": 5278121
+    "population": 5386000
   },
   {
     "id": "cn-zhenjiang",
@@ -408,7 +408,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.1551,
     "isDomestic": true,
     "waqiSlug": "hangzhou",
-    "population": 11936010
+    "population": 12624000
   },
   {
     "id": "cn-ningbo",
@@ -420,7 +420,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 121.544,
     "isDomestic": true,
     "waqiSlug": "ningbo",
-    "population": 9404283
+    "population": 9777000
   },
   {
     "id": "cn-wenzhou",
@@ -432,7 +432,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.6994,
     "isDomestic": true,
     "waqiSlug": "wenzhou",
-    "population": 9572903
+    "population": 9852000
   },
   {
     "id": "cn-shaoxing",
@@ -444,7 +444,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.5821,
     "isDomestic": true,
     "waqiSlug": "shaoxing",
-    "population": 5270977
+    "population": 5429000
   },
   {
     "id": "cn-huzhou",
@@ -468,7 +468,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.7555,
     "isDomestic": true,
     "waqiSlug": "jiaxing",
-    "population": 5400868
+    "population": 5608000
   },
   {
     "id": "cn-taizhouzj",
@@ -540,7 +540,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 117.2272,
     "isDomestic": true,
     "waqiSlug": "hefei",
-    "population": 9369881
+    "population": 10002000
   },
   {
     "id": "cn-fuzhou",
@@ -552,7 +552,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 119.2965,
     "isDomestic": true,
     "waqiSlug": "fuzhou",
-    "population": 8291268
+    "population": 8501000
   },
   {
     "id": "cn-xiamen",
@@ -564,7 +564,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 118.0894,
     "isDomestic": true,
     "waqiSlug": "xiamen",
-    "population": 5163970
+    "population": 5350000
   },
   {
     "id": "cn-nanchang",
@@ -576,7 +576,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 115.8582,
     "isDomestic": true,
     "waqiSlug": "nanchang",
-    "population": 6255000
+    "population": 6670400
   },
   {
     "id": "cn-jinan",
@@ -588,7 +588,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 117.1201,
     "isDomestic": true,
     "waqiSlug": "jinan",
-    "population": 9202432
+    "population": 9515000
   },
   {
     "id": "cn-qingdao",
@@ -600,7 +600,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.3826,
     "isDomestic": true,
     "waqiSlug": "qingdao",
-    "population": 10071722
+    "population": 10442500
   },
   {
     "id": "cn-zhengzhou",
@@ -612,7 +612,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 113.6253,
     "isDomestic": true,
     "waqiSlug": "zhengzhou",
-    "population": 12600574
+    "population": 13086000
   },
   {
     "id": "cn-wuhan",
@@ -624,7 +624,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 114.3055,
     "isDomestic": true,
     "waqiSlug": "wuhan",
-    "population": 12326518
+    "population": 13809000
   },
   {
     "id": "cn-changsha",
@@ -636,7 +636,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 112.9388,
     "isDomestic": true,
     "waqiSlug": "changsha",
-    "population": 10047914
+    "population": 10617000
   },
   {
     "id": "cn-guangzhou",
@@ -648,7 +648,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 113.2644,
     "isDomestic": true,
     "waqiSlug": "@9845",
-    "population": 18676605
+    "population": 18978000
   },
   {
     "id": "cn-shenzhen",
@@ -660,7 +660,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 114.0579,
     "isDomestic": true,
     "waqiSlug": "shenzhen",
-    "population": 17560061
+    "population": 17990000
   },
   {
     "id": "cn-zhuhai",
@@ -672,7 +672,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 113.5767,
     "isDomestic": true,
     "waqiSlug": "zhuhai",
-    "population": 2439585
+    "population": 2518500
   },
   {
     "id": "cn-foshan",
@@ -684,7 +684,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 113.1214,
     "isDomestic": true,
     "waqiSlug": "foshan",
-    "population": 9498863
+    "population": 9698900
   },
   {
     "id": "cn-zhongshan",
@@ -696,7 +696,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 113.3928,
     "isDomestic": true,
     "waqiSlug": "zhongshan",
-    "population": 4418060
+    "population": 4494600
   },
   {
     "id": "cn-jiangmen",
@@ -720,7 +720,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 113.7518,
     "isDomestic": true,
     "waqiSlug": "dongguan",
-    "population": 10466625
+    "population": 10570800
   },
   {
     "id": "cn-huizhou",
@@ -732,7 +732,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 114.4162,
     "isDomestic": true,
     "waqiSlug": "huizhou",
-    "population": 6042852
+    "population": 6116800
   },
   {
     "id": "cn-zhaoqing",
@@ -756,7 +756,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 108.3665,
     "isDomestic": true,
     "waqiSlug": "nanning",
-    "population": 8741584
+    "population": 8971900
   },
   {
     "id": "cn-haikou",
@@ -768,7 +768,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 110.1999,
     "isDomestic": true,
     "waqiSlug": "haikou",
-    "population": 2873358
+    "population": 3031400
   },
   {
     "id": "cn-chongqing",
@@ -780,7 +780,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 106.5516,
     "isDomestic": true,
     "waqiSlug": "chongqing",
-    "population": 32054159
+    "population": 31905000
   },
   {
     "id": "cn-chengdu",
@@ -792,7 +792,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 104.0668,
     "isDomestic": true,
     "waqiSlug": "chengdu",
-    "population": 20937757
+    "population": 21474000
   },
   {
     "id": "cn-guiyang",
@@ -804,7 +804,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 106.6302,
     "isDomestic": true,
     "waqiSlug": "guiyang",
-    "population": 5987018
+    "population": 6602500
   },
   {
     "id": "cn-kunming",
@@ -816,7 +816,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 102.8332,
     "isDomestic": true,
     "waqiSlug": "kunming",
-    "population": 8460088
+    "population": 8687000
   },
   {
     "id": "cn-lhasa",
@@ -828,7 +828,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 91.1721,
     "isDomestic": true,
     "waqiSlug": "lhasa",
-    "population": 867891
+    "population": 876400
   },
   {
     "id": "cn-xian",
@@ -840,7 +840,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 108.9398,
     "isDomestic": true,
     "waqiSlug": "xian",
-    "population": 12952907
+    "population": 13168000
   },
   {
     "id": "cn-lanzhou",
@@ -852,7 +852,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 103.8343,
     "isDomestic": true,
     "waqiSlug": "lanzhou",
-    "population": 4359446
+    "population": 4436500
   },
   {
     "id": "cn-xining",
@@ -864,7 +864,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 101.7782,
     "isDomestic": true,
     "waqiSlug": "xining",
-    "population": 2467965
+    "population": 2481000
   },
   {
     "id": "cn-yinchuan",
@@ -876,7 +876,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 106.2309,
     "isDomestic": true,
     "waqiSlug": "yinchuan",
-    "population": 2859074
+    "population": 2914700
   },
   {
     "id": "cn-urumqi",
@@ -888,7 +888,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 87.6168,
     "isDomestic": true,
     "waqiSlug": "urumqi",
-    "population": 4054369
+    "population": 4128400
   },
   {
     "id": "cn-xiangtan",
@@ -996,7 +996,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 118.6757,
     "isDomestic": true,
     "waqiSlug": "quanzhou",
-    "population": 8782285
+    "population": 8914000
   },
   {
     "id": "cn-linyi",
@@ -1008,7 +1008,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 118.3564,
     "isDomestic": true,
     "waqiSlug": "linyi",
-    "population": 11018365
+    "population": 10848400
   },
   {
     "id": "cn-dezhou",
@@ -1080,7 +1080,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 121.4479,
     "isDomestic": true,
     "waqiSlug": "yantai",
-    "population": 7102116
+    "population": 7035200
   },
   {
     "id": "cn-weifang",
@@ -1092,7 +1092,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 119.1618,
     "isDomestic": true,
     "waqiSlug": "weifang",
-    "population": 9386705
+    "population": 9319900
   },
   {
     "id": "cn-jining",
@@ -1104,7 +1104,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 116.5872,
     "isDomestic": true,
     "waqiSlug": "jining",
-    "population": 8357897
+    "population": 8187300
   },
   {
     "id": "cn-taian",
@@ -3108,7 +3108,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 112.5283,
     "isDomestic": true,
     "waqiSlug": "nanyang",
-    "population": 9713112
+    "population": 9454000
   },
   {
     "id": "cn-shangqiu",
@@ -4511,7 +4511,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 139.6503,
     "isDomestic": false,
     "waqiSlug": "tokyo",
-    "population": 13960000
+    "population": 14270748,
+    "populationScope": "metro"
   },
   {
     "id": "gl-osaka",
@@ -4522,7 +4523,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 135.5023,
     "isDomestic": false,
     "waqiSlug": "osaka",
-    "population": 2750000
+    "population": 8760000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-kyoto",
@@ -4533,7 +4535,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 135.7681,
     "isDomestic": false,
     "waqiSlug": "kyoto",
-    "population": 1460000
+    "population": 1463723
   },
   {
     "id": "gl-nagoya",
@@ -4544,7 +4546,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 136.9066,
     "isDomestic": false,
     "waqiSlug": "nagoya",
-    "population": 2330000
+    "population": 2332176
   },
   {
     "id": "gl-sapporo",
@@ -4555,7 +4557,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 141.3545,
     "isDomestic": false,
     "waqiSlug": "sapporo",
-    "population": 1970000
+    "population": 1973832
   },
   {
     "id": "gl-fukuoka",
@@ -4566,7 +4568,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 130.4017,
     "isDomestic": false,
     "waqiSlug": "fukuoka",
-    "population": 1610000
+    "population": 1612392
   },
   {
     "id": "gl-seoul",
@@ -4577,7 +4579,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 126.978,
     "isDomestic": false,
     "waqiSlug": "seoul",
-    "population": 9776000
+    "population": 10349312
   },
   {
     "id": "gl-busan",
@@ -4588,7 +4590,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 129.0756,
     "isDomestic": false,
     "waqiSlug": "busan",
-    "population": 3410000
+    "population": 3285147
   },
   {
     "id": "gl-incheon",
@@ -4599,7 +4601,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 126.7052,
     "isDomestic": false,
     "waqiSlug": "incheon",
-    "population": 2950000
+    "population": 3015482
   },
   {
     "id": "gl-singapore",
@@ -4610,7 +4612,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 103.8198,
     "isDomestic": false,
     "waqiSlug": "singapore",
-    "population": 5637000
+    "population": 5638700
   },
   {
     "id": "gl-bangkok",
@@ -4621,7 +4623,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 100.5018,
     "isDomestic": false,
     "waqiSlug": "bangkok",
-    "population": 10539000
+    "population": 5104476
   },
   {
     "id": "gl-chiangmai",
@@ -4654,7 +4656,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 106.6297,
     "isDomestic": false,
     "waqiSlug": "ho-chi-minh-city",
-    "population": 8993082
+    "population": 14002598
   },
   {
     "id": "gl-kualalumpur",
@@ -4665,7 +4667,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 101.6869,
     "isDomestic": false,
     "waqiSlug": "kuala-lumpur",
-    "population": 1982112
+    "population": 1453975
   },
   {
     "id": "gl-jakarta",
@@ -4676,7 +4678,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 106.8456,
     "isDomestic": false,
     "waqiSlug": "jakarta",
-    "population": 10562088
+    "population": 8540121
   },
   {
     "id": "gl-manila",
@@ -4687,7 +4689,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.9842,
     "isDomestic": false,
     "waqiSlug": "manila",
-    "population": 1846513
+    "population": 1600000
   },
   {
     "id": "gl-delhi",
@@ -4698,7 +4700,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 77.209,
     "isDomestic": false,
     "waqiSlug": "delhi",
-    "population": 32941000
+    "population": 11034555
   },
   {
     "id": "gl-mumbai",
@@ -4709,7 +4711,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 72.8777,
     "isDomestic": false,
     "waqiSlug": "mumbai",
-    "population": 20961000
+    "population": 12691836
   },
   {
     "id": "gl-kolkata",
@@ -4720,7 +4722,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 88.3639,
     "isDomestic": false,
     "waqiSlug": "kolkata",
-    "population": 15134000
+    "population": 4631392
   },
   {
     "id": "gl-bengaluru",
@@ -4731,7 +4733,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 77.5946,
     "isDomestic": false,
     "waqiSlug": "bengaluru",
-    "population": 13193000
+    "population": 8495492
   },
   {
     "id": "gl-dubai",
@@ -4742,7 +4744,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 55.2708,
     "isDomestic": false,
     "waqiSlug": "dubai",
-    "population": 3331420
+    "population": 3790000
   },
   {
     "id": "gl-abudhabi",
@@ -4753,7 +4755,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 54.3773,
     "isDomestic": false,
     "waqiSlug": "abu-dhabi",
-    "population": 1450000
+    "population": 1807000
   },
   {
     "id": "gl-riyadh",
@@ -4764,7 +4766,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 46.6753,
     "isDomestic": false,
     "waqiSlug": "riyadh",
-    "population": 7676654
+    "population": 4205961
   },
   {
     "id": "gl-doha",
@@ -4775,7 +4777,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 51.531,
     "isDomestic": false,
     "waqiSlug": "doha",
-    "population": 2382000
+    "population": 344939
   },
   {
     "id": "gl-telaviv",
@@ -4786,7 +4788,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 34.7818,
     "isDomestic": false,
     "waqiSlug": "tel-aviv",
-    "population": 460613
+    "population": 432892
   },
   {
     "id": "gl-istanbul",
@@ -4797,7 +4799,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 28.9784,
     "isDomestic": false,
     "waqiSlug": "istanbul",
-    "population": 15462452
+    "population": 15701602
   },
   {
     "id": "gl-london",
@@ -4808,7 +4810,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.1278,
     "isDomestic": false,
     "waqiSlug": "london",
-    "population": 14800000
+    "population": 9149646,
+    "populationScope": "metro"
   },
   {
     "id": "gl-manchester",
@@ -4819,7 +4822,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -2.2426,
     "isDomestic": false,
     "waqiSlug": "manchester",
-    "population": 553230
+    "population": 2810000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-edinburgh",
@@ -4830,7 +4834,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.1883,
     "isDomestic": false,
     "waqiSlug": "edinburgh",
-    "population": 527620
+    "population": 514990
   },
   {
     "id": "gl-paris",
@@ -4841,7 +4845,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 2.3522,
     "isDomestic": false,
     "waqiSlug": "paris",
-    "population": 12271794
+    "population": 12350000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-lyon",
@@ -4852,7 +4857,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.8357,
     "isDomestic": false,
     "waqiSlug": "lyon",
-    "population": 522969
+    "population": 520774
   },
   {
     "id": "gl-berlin",
@@ -4863,7 +4868,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 13.405,
     "isDomestic": false,
     "waqiSlug": "berlin",
-    "population": 3645000
+    "population": 3426354
   },
   {
     "id": "gl-munich",
@@ -4874,7 +4879,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 11.582,
     "isDomestic": false,
     "waqiSlug": "munich",
-    "population": 1488202
+    "population": 1505005
   },
   {
     "id": "gl-frankfurt",
@@ -4885,7 +4890,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 8.6821,
     "isDomestic": false,
     "waqiSlug": "frankfurt",
-    "population": 753056
+    "population": 650000
   },
   {
     "id": "gl-madrid",
@@ -4896,7 +4901,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.7038,
     "isDomestic": false,
     "waqiSlug": "madrid",
-    "population": 3223000
+    "population": 7004917,
+    "populationScope": "metro"
   },
   {
     "id": "gl-barcelona",
@@ -4907,7 +4913,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 2.1699,
     "isDomestic": false,
     "waqiSlug": "barcelona",
-    "population": 1620000
+    "population": 3398219,
+    "populationScope": "metro"
   },
   {
     "id": "gl-rome",
@@ -4918,7 +4925,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 12.4964,
     "isDomestic": false,
     "waqiSlug": "rome",
-    "population": 2873000
+    "population": 2318895
   },
   {
     "id": "gl-milan",
@@ -4929,7 +4936,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 9.19,
     "isDomestic": false,
     "waqiSlug": "milan",
-    "population": 1371000
+    "population": 3249675,
+    "populationScope": "metro"
   },
   {
     "id": "gl-amsterdam",
@@ -4940,7 +4948,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.9041,
     "isDomestic": false,
     "waqiSlug": "amsterdam",
-    "population": 872680
+    "population": 1450000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-zurich",
@@ -4951,7 +4960,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 8.5417,
     "isDomestic": false,
     "waqiSlug": "zurich",
-    "population": 421878
+    "population": 1595571,
+    "populationScope": "metro"
   },
   {
     "id": "gl-geneva",
@@ -4962,7 +4972,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 6.1432,
     "isDomestic": false,
     "waqiSlug": "geneva",
-    "population": 201818
+    "population": 201741
   },
   {
     "id": "gl-vienna",
@@ -4973,7 +4983,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 16.3738,
     "isDomestic": false,
     "waqiSlug": "vienna",
-    "population": 1911191
+    "population": 1691468
   },
   {
     "id": "gl-stockholm",
@@ -4984,7 +4994,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.0686,
     "isDomestic": false,
     "waqiSlug": "stockholm",
-    "population": 975551
+    "population": 2473307,
+    "populationScope": "metro"
   },
   {
     "id": "gl-oslo",
@@ -4995,7 +5006,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.7522,
     "isDomestic": false,
     "waqiSlug": "oslo",
-    "population": 693494
+    "population": 1082575
   },
   {
     "id": "gl-copenhagen",
@@ -5006,7 +5017,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 12.5683,
     "isDomestic": false,
     "waqiSlug": "copenhagen",
-    "population": 632340
+    "population": 1391000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-helsinki",
@@ -5017,7 +5029,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.9384,
     "isDomestic": false,
     "waqiSlug": "helsinki",
-    "population": 656920
+    "population": 658864
   },
   {
     "id": "gl-dublin",
@@ -5028,7 +5040,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -6.2603,
     "isDomestic": false,
     "waqiSlug": "dublin",
-    "population": 554554
+    "population": 1534900,
+    "populationScope": "metro"
   },
   {
     "id": "gl-brussels",
@@ -5039,7 +5052,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.3517,
     "isDomestic": false,
     "waqiSlug": "brussels",
-    "population": 1208542
+    "population": 1249597,
+    "populationScope": "metro"
   },
   {
     "id": "gl-warsaw",
@@ -5050,7 +5064,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.0122,
     "isDomestic": false,
     "waqiSlug": "warsaw",
-    "population": 1790658
+    "population": 1702139
   },
   {
     "id": "gl-prague",
@@ -5061,7 +5075,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 14.4378,
     "isDomestic": false,
     "waqiSlug": "prague",
-    "population": 1324277
+    "population": 1165581
   },
   {
     "id": "gl-budapest",
@@ -5072,7 +5086,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 19.0402,
     "isDomestic": false,
     "waqiSlug": "budapest",
-    "population": 1752286
+    "population": 1741041
   },
   {
     "id": "gl-athens",
@@ -5083,7 +5097,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 23.7275,
     "isDomestic": false,
     "waqiSlug": "athens",
-    "population": 3153000
+    "population": 3153000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-lisbon",
@@ -5094,7 +5109,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -9.1393,
     "isDomestic": false,
     "waqiSlug": "lisbon",
-    "population": 504718
+    "population": 3010000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-moscow",
@@ -5105,7 +5121,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 37.6173,
     "isDomestic": false,
     "waqiSlug": "moscow",
-    "population": 12655050
+    "population": 10381222
   },
   {
     "id": "gl-spb",
@@ -5116,7 +5132,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 30.3351,
     "isDomestic": false,
     "waqiSlug": "saint-petersburg",
-    "population": 5384342
+    "population": 5351935
   },
   {
     "id": "gl-newyork",
@@ -5127,7 +5143,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -74.006,
     "isDomestic": false,
     "waqiSlug": "usa/newyork",
-    "population": 8804190
+    "population": 20080087,
+    "populationScope": "metro"
   },
   {
     "id": "gl-losangeles",
@@ -5138,7 +5155,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -118.2437,
     "isDomestic": false,
     "waqiSlug": "los-angeles",
-    "population": 3898747
+    "population": 12906895,
+    "populationScope": "metro"
   },
   {
     "id": "gl-sanfrancisco",
@@ -5149,7 +5167,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -122.4194,
     "isDomestic": false,
     "waqiSlug": "san-francisco",
-    "population": 873965
+    "population": 4623434,
+    "populationScope": "metro"
   },
   {
     "id": "gl-chicago",
@@ -5160,7 +5179,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -87.6298,
     "isDomestic": false,
     "waqiSlug": "chicago",
-    "population": 2746388
+    "population": 9411198,
+    "populationScope": "metro"
   },
   {
     "id": "gl-seattle",
@@ -5171,7 +5191,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -122.3321,
     "isDomestic": false,
     "waqiSlug": "seattle",
-    "population": 737015
+    "population": 4118815,
+    "populationScope": "metro"
   },
   {
     "id": "gl-boston",
@@ -5182,7 +5203,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -71.0589,
     "isDomestic": false,
     "waqiSlug": "boston",
-    "population": 675647
+    "population": 5022230,
+    "populationScope": "metro"
   },
   {
     "id": "gl-washington",
@@ -5193,7 +5215,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -77.0369,
     "isDomestic": false,
     "waqiSlug": "washington-dc",
-    "population": 689545
+    "population": 6415518,
+    "populationScope": "metro"
   },
   {
     "id": "gl-miami",
@@ -5204,7 +5227,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -80.1918,
     "isDomestic": false,
     "waqiSlug": "miami",
-    "population": 442241
+    "population": 6399981,
+    "populationScope": "metro"
   },
   {
     "id": "gl-toronto",
@@ -5215,7 +5239,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -79.3832,
     "isDomestic": false,
     "waqiSlug": "toronto",
-    "population": 2794356
+    "population": 7106379,
+    "populationScope": "metro"
   },
   {
     "id": "gl-vancouver",
@@ -5226,7 +5251,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -123.1207,
     "isDomestic": false,
     "waqiSlug": "vancouver",
-    "population": 675218
+    "population": 3081721,
+    "populationScope": "metro"
   },
   {
     "id": "gl-montreal",
@@ -5237,7 +5263,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -73.5673,
     "isDomestic": false,
     "waqiSlug": "montreal",
-    "population": 1762949
+    "population": 4615154,
+    "populationScope": "metro"
   },
   {
     "id": "gl-mexicocity",
@@ -5248,7 +5275,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -99.1332,
     "isDomestic": false,
     "waqiSlug": "mexico-city",
-    "population": 9209944
+    "population": 12294193
   },
   {
     "id": "gl-saopaulo",
@@ -5259,7 +5286,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -46.6333,
     "isDomestic": false,
     "waqiSlug": "sao-paulo",
-    "population": 12330000
+    "population": 12400232
   },
   {
     "id": "gl-riodejaneiro",
@@ -5270,7 +5297,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -43.1729,
     "isDomestic": false,
     "waqiSlug": "rio-de-janeiro",
-    "population": 6748000
+    "population": 6747815
   },
   {
     "id": "gl-buenosaires",
@@ -5281,7 +5308,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -58.3816,
     "isDomestic": false,
     "waqiSlug": "buenos-aires",
-    "population": 3120612
+    "population": 2891082
   },
   {
     "id": "gl-santiago",
@@ -5292,7 +5319,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -70.6693,
     "isDomestic": false,
     "waqiSlug": "santiago",
-    "population": 6257000
+    "population": 4837295
   },
   {
     "id": "gl-bogota",
@@ -5303,7 +5330,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -74.0721,
     "isDomestic": false,
     "waqiSlug": "bogota",
-    "population": 7743955
+    "population": 7674366
   },
   {
     "id": "gl-lima",
@@ -5314,7 +5341,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -77.0428,
     "isDomestic": false,
     "waqiSlug": "lima",
-    "population": 9752000
+    "population": 7737002
   },
   {
     "id": "gl-sydney",
@@ -5325,7 +5352,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 151.2093,
     "isDomestic": false,
     "waqiSlug": "sydney",
-    "population": 5312163
+    "population": 5561448,
+    "populationScope": "metro"
   },
   {
     "id": "gl-melbourne",
@@ -5336,7 +5364,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 144.9631,
     "isDomestic": false,
     "waqiSlug": "melbourne",
-    "population": 5078193
+    "population": 5400000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-brisbane",
@@ -5347,7 +5376,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 153.0251,
     "isDomestic": false,
     "waqiSlug": "brisbane",
-    "population": 2560720
+    "population": 2780063
   },
   {
     "id": "gl-perth",
@@ -5358,7 +5387,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 115.8605,
     "isDomestic": false,
     "waqiSlug": "perth",
-    "population": 2125114
+    "population": 2384371
   },
   {
     "id": "gl-auckland",
@@ -5369,7 +5398,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 174.7633,
     "isDomestic": false,
     "waqiSlug": "auckland",
-    "population": 1657200
+    "population": 1547200
   },
   {
     "id": "gl-wellington",
@@ -5380,7 +5409,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 174.7762,
     "isDomestic": false,
     "waqiSlug": "wellington",
-    "population": 434900
+    "population": 381900
   },
   {
     "id": "gl-cairo",
@@ -5391,7 +5420,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 31.2357,
     "isDomestic": false,
     "waqiSlug": "cairo",
-    "population": 21750020
+    "population": 9606916
   },
   {
     "id": "gl-johannesburg",
@@ -5402,7 +5431,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 28.0473,
     "isDomestic": false,
     "waqiSlug": "johannesburg",
-    "population": 5635127
+    "population": 9418183
   },
   {
     "id": "gl-capetown",
@@ -5413,7 +5442,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.4241,
     "isDomestic": false,
     "waqiSlug": "cape-town",
-    "population": 4618000
+    "population": 4772846
   },
   {
     "id": "gl-nairobi",
@@ -5446,7 +5475,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.29,
     "isDomestic": false,
     "waqiSlug": "ostrava",
-    "population": 287968
+    "population": 280853
   },
   {
     "id": "gl-brno",
@@ -5457,7 +5486,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 16.6163,
     "isDomestic": false,
     "waqiSlug": "brno",
-    "population": 381346
+    "population": 404296
   },
   {
     "id": "gl-pilsen",
@@ -5468,7 +5497,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 13.4234,
     "isDomestic": false,
     "waqiSlug": "pilsen",
-    "population": 174842
+    "population": 187863
   },
   {
     "id": "gl-olomouc",
@@ -5479,7 +5508,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 17.2381,
     "isDomestic": false,
     "waqiSlug": "olomouc",
-    "population": 100523
+    "population": 99496
   },
   {
     "id": "gl-salzburg",
@@ -5490,7 +5519,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 13.0536,
     "isDomestic": false,
     "waqiSlug": "salzburg",
-    "population": 155021
+    "population": 157834
   },
   {
     "id": "gl-linz",
@@ -5501,7 +5530,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 14.2828,
     "isDomestic": false,
     "waqiSlug": "linz",
-    "population": 206595
+    "population": 214272
   },
   {
     "id": "gl-innsbruck",
@@ -5523,7 +5552,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 15.4667,
     "isDomestic": false,
     "waqiSlug": "graz",
-    "population": 291072
+    "population": 303270
   },
   {
     "id": "gl-liege",
@@ -5534,7 +5563,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.5797,
     "isDomestic": false,
     "waqiSlug": "liege",
-    "population": 197000
+    "population": 195278
   },
   {
     "id": "gl-charleroi",
@@ -5545,7 +5574,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.4446,
     "isDomestic": false,
     "waqiSlug": "charleroi",
-    "population": 202746
+    "population": 200132
   },
   {
     "id": "gl-gent",
@@ -5556,7 +5585,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 3.7293,
     "isDomestic": false,
     "waqiSlug": "gent",
-    "population": 263927
+    "population": 265086
   },
   {
     "id": "gl-namur",
@@ -5589,7 +5618,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.148,
     "isDomestic": false,
     "waqiSlug": "jeonju",
-    "population": 650000
+    "population": 638421
   },
   {
     "id": "gl-sejong",
@@ -5600,7 +5629,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.2923,
     "isDomestic": false,
     "waqiSlug": "sejong",
-    "population": 385000
+    "population": 394630
   },
   {
     "id": "gl-ulsan",
@@ -5611,7 +5640,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 129.3114,
     "isDomestic": false,
     "waqiSlug": "ulsan",
-    "population": 1130000
+    "population": 1098421
   },
   {
     "id": "gl-yeosu",
@@ -5622,7 +5651,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.6622,
     "isDomestic": false,
     "waqiSlug": "yeosu",
-    "population": 280000
+    "population": 268823
   },
   {
     "id": "gl-gwangju",
@@ -5633,7 +5662,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 126.8526,
     "isDomestic": false,
     "waqiSlug": "gwangju",
-    "population": 1450000
+    "population": 1401235
   },
   {
     "id": "gl-seongnam-si",
@@ -5644,7 +5673,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.1389,
     "isDomestic": false,
     "waqiSlug": "seongnam-si",
-    "population": 940000
+    "population": 914832
   },
   {
     "id": "gl-daejeon",
@@ -5655,7 +5684,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.3845,
     "isDomestic": false,
     "waqiSlug": "daejeon",
-    "population": 1470000
+    "population": 1441203
   },
   {
     "id": "gl-pohang",
@@ -5666,7 +5695,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 129.3435,
     "isDomestic": false,
     "waqiSlug": "pohang",
-    "population": 500000
+    "population": 492041
   },
   {
     "id": "gl-changwon",
@@ -5677,7 +5706,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 128.6839,
     "isDomestic": false,
     "waqiSlug": "changwon",
-    "population": 1030000
+    "population": 1025702
   },
   {
     "id": "gl-suwon",
@@ -5688,7 +5717,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.0286,
     "isDomestic": false,
     "waqiSlug": "suwon",
-    "population": 1190000
+    "population": 1234582
   },
   {
     "id": "gl-cheongju-si",
@@ -5699,7 +5728,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.489,
     "isDomestic": false,
     "waqiSlug": "cheongju-si",
-    "population": 850000
+    "population": 852147
   },
   {
     "id": "gl-chuncheon",
@@ -5710,7 +5739,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.7202,
     "isDomestic": false,
     "waqiSlug": "chuncheon",
-    "population": 280000
+    "population": 284855
   },
   {
     "id": "gl-daegu",
@@ -5721,7 +5750,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 128.6014,
     "isDomestic": false,
     "waqiSlug": "daegu",
-    "population": 2420000
+    "population": 2365523
   },
   {
     "id": "gl-jeju-city",
@@ -5732,7 +5761,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 126.5324,
     "isDomestic": false,
     "waqiSlug": "jeju-city",
-    "population": 490000
+    "population": 488844
   },
   {
     "id": "gl-suncheon",
@@ -5743,7 +5772,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.4872,
     "isDomestic": false,
     "waqiSlug": "suncheon",
-    "population": 280000
+    "population": 276375
   },
   {
     "id": "gl-mokpo",
@@ -5754,7 +5783,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 126.3918,
     "isDomestic": false,
     "waqiSlug": "mokpo",
-    "population": 220000
+    "population": 268402
   },
   {
     "id": "gl-andong",
@@ -5765,7 +5794,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 128.7281,
     "isDomestic": false,
     "waqiSlug": "andong",
-    "population": 160000
+    "population": 153348
   },
   {
     "id": "gl-ulan-bator",
@@ -5776,7 +5805,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 106.8825,
     "isDomestic": false,
     "waqiSlug": "ulan-bator",
-    "population": 1499000
+    "population": 844818
   },
   {
     "id": "gl-trondheim",
@@ -5787,7 +5816,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.4444,
     "isDomestic": false,
     "waqiSlug": "trondheim",
-    "population": 205163
+    "population": 216518
   },
   {
     "id": "gl-stavanger",
@@ -5798,7 +5827,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.7265,
     "isDomestic": false,
     "waqiSlug": "stavanger",
-    "population": 144346
+    "population": 151669
   },
   {
     "id": "gl-bergen",
@@ -5809,7 +5838,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.3127,
     "isDomestic": false,
     "waqiSlug": "bergen",
-    "population": 283929
+    "population": 294029
   },
   {
     "id": "gl-kathmandu",
@@ -5820,7 +5849,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 85.324,
     "isDomestic": false,
     "waqiSlug": "kathmandu",
-    "population": 1442000
+    "population": 1442271
   },
   {
     "id": "gl-pokhara",
@@ -5831,7 +5860,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 83.9685,
     "isDomestic": false,
     "waqiSlug": "pokhara",
-    "population": 518000
+    "population": 600051
   },
   {
     "id": "gl-sarajevo",
@@ -5842,7 +5871,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.3634,
     "isDomestic": false,
     "waqiSlug": "sarajevo",
-    "population": 275524
+    "population": 696731
   },
   {
     "id": "gl-zenica",
@@ -5853,7 +5882,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 17.9077,
     "isDomestic": false,
     "waqiSlug": "zenica",
-    "population": 110658
+    "population": 164423
   },
   {
     "id": "gl-tuzla",
@@ -5864,7 +5893,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.6733,
     "isDomestic": false,
     "waqiSlug": "tuzla",
-    "population": 110979
+    "population": 142486
   },
   {
     "id": "gl-sao-jose-dos-campos",
@@ -5875,7 +5904,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -45.8712,
     "isDomestic": false,
     "waqiSlug": "sao-jose-dos-campos",
-    "population": 730000
+    "population": 727078
   },
   {
     "id": "gl-haifa",
@@ -5886,7 +5915,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 34.9896,
     "isDomestic": false,
     "waqiSlug": "haifa",
-    "population": 285300
+    "population": 285316
   },
   {
     "id": "gl-jerusalem",
@@ -5897,7 +5926,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 35.2137,
     "isDomestic": false,
     "waqiSlug": "jerusalem",
-    "population": 936425
+    "population": 971800
   },
   {
     "id": "gl-ashdod",
@@ -5908,7 +5937,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 34.6553,
     "isDomestic": false,
     "waqiSlug": "ashdod",
-    "population": 226000
+    "population": 228562
   },
   {
     "id": "gl-netanya",
@@ -5919,7 +5948,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 34.8749,
     "isDomestic": false,
     "waqiSlug": "netanya",
-    "population": 225000
+    "population": 228204
   },
   {
     "id": "gl-ashkelon",
@@ -5930,7 +5959,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 34.5697,
     "isDomestic": false,
     "waqiSlug": "ashkelon",
-    "population": 149000
+    "population": 166864
   },
   {
     "id": "gl-petah-tiqwa",
@@ -5941,7 +5970,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 34.871,
     "isDomestic": false,
     "waqiSlug": "petah-tiqwa",
-    "population": 252000
+    "population": 270403
   },
   {
     "id": "gl-hyderabad",
@@ -5952,7 +5981,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 78.4564,
     "isDomestic": false,
     "waqiSlug": "hyderabad",
-    "population": 10490000
+    "population": 6993262
   },
   {
     "id": "gl-chandigarh",
@@ -5963,7 +5992,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 76.7757,
     "isDomestic": false,
     "waqiSlug": "chandigarh",
-    "population": 1158000
+    "population": 970602
   },
   {
     "id": "gl-bhopal",
@@ -5974,7 +6003,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 77.4006,
     "isDomestic": false,
     "waqiSlug": "bhopal",
-    "population": 1883000
+    "population": 1798218
   },
   {
     "id": "gl-lucknow",
@@ -5985,7 +6014,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 80.9303,
     "isDomestic": false,
     "waqiSlug": "lucknow",
-    "population": 2901000
+    "population": 2472011
   },
   {
     "id": "gl-ghaziabad",
@@ -5996,7 +6025,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 77.4538,
     "isDomestic": false,
     "waqiSlug": "ghaziabad",
-    "population": 2358000
+    "population": 1199191
   },
   {
     "id": "gl-hapur",
@@ -6007,7 +6036,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 77.7497,
     "isDomestic": false,
     "waqiSlug": "hapur",
-    "population": 262000
+    "population": 242920
   },
   {
     "id": "gl-gandhinagar",
@@ -6018,7 +6047,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 72.6899,
     "isDomestic": false,
     "waqiSlug": "gandhinagar",
-    "population": 292000
+    "population": 292797
   },
   {
     "id": "gl-chennai",
@@ -6029,7 +6058,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 80.2785,
     "isDomestic": false,
     "waqiSlug": "chennai",
-    "population": 11503000
+    "population": 4681087
   },
   {
     "id": "gl-nashik",
@@ -6040,7 +6069,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 73.7898,
     "isDomestic": false,
     "waqiSlug": "nashik",
-    "population": 1486000
+    "population": 1486053
   },
   {
     "id": "gl-visakhapatnam",
@@ -6051,7 +6080,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 83.2016,
     "isDomestic": false,
     "waqiSlug": "visakhapatnam",
-    "population": 2035000
+    "population": 1728128
   },
   {
     "id": "gl-jaipur",
@@ -6062,7 +6091,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 75.7995,
     "isDomestic": false,
     "waqiSlug": "jaipur",
-    "population": 3073000
+    "population": 3046163
   },
   {
     "id": "gl-patna",
@@ -6073,7 +6102,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 85.1327,
     "isDomestic": false,
     "waqiSlug": "patna",
-    "population": 2046000
+    "population": 1684297
   },
   {
     "id": "gl-muzaffarnagar",
@@ -6084,7 +6113,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 77.7194,
     "isDomestic": false,
     "waqiSlug": "muzaffarnagar",
-    "population": 450000
+    "population": 349706
   },
   {
     "id": "gl-thiruvananthapuram",
@@ -6095,7 +6124,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 76.9436,
     "isDomestic": false,
     "waqiSlug": "thiruvananthapuram",
-    "population": 450000
+    "population": 788271
   },
   {
     "id": "gl-isfahan",
@@ -6106,7 +6135,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 51.6775,
     "isDomestic": false,
     "waqiSlug": "isfahan",
-    "population": 2220000
+    "population": 1547164
   },
   {
     "id": "gl-arak",
@@ -6117,7 +6146,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 49.6879,
     "isDomestic": false,
     "waqiSlug": "arak",
-    "population": 450000
+    "population": 503647
   },
   {
     "id": "gl-karaj",
@@ -6128,7 +6157,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 50.9884,
     "isDomestic": false,
     "waqiSlug": "karaj",
-    "population": 450000
+    "population": 1448075
   },
   {
     "id": "gl-qom",
@@ -6139,7 +6168,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 50.8732,
     "isDomestic": false,
     "waqiSlug": "qom",
-    "population": 450000
+    "population": 900000
   },
   {
     "id": "gl-orumiyeh",
@@ -6150,7 +6179,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 45.0471,
     "isDomestic": false,
     "waqiSlug": "orumiyeh",
-    "population": 450000
+    "population": 577307
   },
   {
     "id": "gl-yazd",
@@ -6161,7 +6190,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 54.3612,
     "isDomestic": false,
     "waqiSlug": "yazd",
-    "population": 450000
+    "population": 477905
   },
   {
     "id": "gl-ilam",
@@ -6172,7 +6201,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 46.4095,
     "isDomestic": false,
     "waqiSlug": "ilam",
-    "population": 450000
+    "population": 140940
   },
   {
     "id": "gl-kerman",
@@ -6183,7 +6212,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 57.0876,
     "isDomestic": false,
     "waqiSlug": "kerman",
-    "population": 450000
+    "population": 577514
   },
   {
     "id": "gl-khorramshahr",
@@ -6194,7 +6223,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 48.1813,
     "isDomestic": false,
     "waqiSlug": "khorramshahr",
-    "population": 450000
+    "population": 330606
   },
   {
     "id": "gl-tabriz",
@@ -6205,7 +6234,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 46.2887,
     "isDomestic": false,
     "waqiSlug": "tabriz",
-    "population": 1558693
+    "population": 1424641
   },
   {
     "id": "gl-sanandaj",
@@ -6216,7 +6245,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 46.9969,
     "isDomestic": false,
     "waqiSlug": "sanandaj",
-    "population": 450000
+    "population": 349176
   },
   {
     "id": "gl-kermanshah",
@@ -6227,7 +6256,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 47.0703,
     "isDomestic": false,
     "waqiSlug": "kermanshah",
-    "population": 450000
+    "population": 621100
   },
   {
     "id": "gl-khorramabad",
@@ -6238,7 +6267,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 48.4086,
     "isDomestic": false,
     "waqiSlug": "khorramabad",
-    "population": 450000
+    "population": 329825
   },
   {
     "id": "gl-shiraz",
@@ -6249,7 +6278,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 52.5301,
     "isDomestic": false,
     "waqiSlug": "shiraz",
-    "population": 1869001
+    "population": 1249942
   },
   {
     "id": "gl-zanjan",
@@ -6260,7 +6289,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 48.5065,
     "isDomestic": false,
     "waqiSlug": "zanjan",
-    "population": 450000
+    "population": 357471
   },
   {
     "id": "gl-mashhad",
@@ -6271,7 +6300,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 59.562,
     "isDomestic": false,
     "waqiSlug": "mashhad",
-    "population": 3001297
+    "population": 2307177
   },
   {
     "id": "gl-tehran",
@@ -6282,7 +6311,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 51.389,
     "isDomestic": false,
     "waqiSlug": "tehran",
-    "population": 9039000
+    "population": 7153309
   },
   {
     "id": "gl-christchurch",
@@ -6293,7 +6322,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 172.679,
     "isDomestic": false,
     "waqiSlug": "christchurch",
-    "population": 394700
+    "population": 419200
   },
   {
     "id": "gl-odessa",
@@ -6304,7 +6333,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 30.6964,
     "isDomestic": false,
     "waqiSlug": "odessa",
-    "population": 450000
+    "population": 907000
   },
   {
     "id": "gl-ternopil",
@@ -6315,7 +6344,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 25.594,
     "isDomestic": false,
     "waqiSlug": "ternopil",
-    "population": 450000
+    "population": 225238
   },
   {
     "id": "gl-kyiv",
@@ -6326,7 +6355,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 30.54,
     "isDomestic": false,
     "waqiSlug": "kyiv",
-    "population": 2962180
+    "population": 2952301
   },
   {
     "id": "gl-kamianske",
@@ -6337,7 +6366,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 34.6158,
     "isDomestic": false,
     "waqiSlug": "kamianske",
-    "population": 450000
+    "population": 226845
   },
   {
     "id": "gl-dnipro",
@@ -6348,7 +6377,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 35.0415,
     "isDomestic": false,
     "waqiSlug": "dnipro",
-    "population": 980000
+    "population": 975000
   },
   {
     "id": "gl-zaporizhia",
@@ -6359,7 +6388,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 35.2197,
     "isDomestic": false,
     "waqiSlug": "zaporizhia",
-    "population": 450000
+    "population": 710052
   },
   {
     "id": "gl-kryvyi-rih",
@@ -6370,7 +6399,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 33.3887,
     "isDomestic": false,
     "waqiSlug": "kryvyi-rih",
-    "population": 612000
+    "population": 603904
   },
   {
     "id": "gl-ivano-frankivsk",
@@ -6381,7 +6410,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.707,
     "isDomestic": false,
     "waqiSlug": "ivano-frankivsk",
-    "population": 450000
+    "population": 238196
   },
   {
     "id": "gl-oklahoma-city",
@@ -6392,7 +6421,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -97.5777,
     "isDomestic": false,
     "waqiSlug": "oklahoma-city",
-    "population": 450000
+    "population": 681054
   },
   {
     "id": "gl-raleigh",
@@ -6403,7 +6432,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -78.5742,
     "isDomestic": false,
     "waqiSlug": "raleigh",
-    "population": 467000
+    "population": 482295
   },
   {
     "id": "gl-memphis",
@@ -6414,7 +6443,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -90.049,
     "isDomestic": false,
     "waqiSlug": "memphis",
-    "population": 633000
+    "population": 633104
   },
   {
     "id": "gl-jackson",
@@ -6425,7 +6454,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -90.1827,
     "isDomestic": false,
     "waqiSlug": "jackson",
-    "population": 450000
+    "population": 153701
   },
   {
     "id": "gl-richmond",
@@ -6436,7 +6465,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -77.4003,
     "isDomestic": false,
     "waqiSlug": "richmond",
-    "population": 230000
+    "population": 226610
   },
   {
     "id": "gl-portland",
@@ -6447,7 +6476,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -122.6784,
     "isDomestic": false,
     "waqiSlug": "portland",
-    "population": 652503
+    "population": 2531245,
+    "populationScope": "metro"
   },
   {
     "id": "gl-boise",
@@ -6458,7 +6488,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -116.2136,
     "isDomestic": false,
     "waqiSlug": "boise",
-    "population": 450000
+    "population": 235684
   },
   {
     "id": "gl-austin",
@@ -6469,7 +6499,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -97.7431,
     "isDomestic": false,
     "waqiSlug": "austin",
-    "population": 961855
+    "population": 974447
   },
   {
     "id": "gl-honolulu",
@@ -6480,7 +6510,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -157.8583,
     "isDomestic": false,
     "waqiSlug": "honolulu",
-    "population": 350000
+    "population": 350964
   },
   {
     "id": "gl-fresno",
@@ -6491,7 +6521,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -119.7732,
     "isDomestic": false,
     "waqiSlug": "fresno",
-    "population": 542000
+    "population": 542107
   },
   {
     "id": "gl-milwaukee",
@@ -6502,7 +6532,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -87.9337,
     "isDomestic": false,
     "waqiSlug": "milwaukee",
-    "population": 577000
+    "population": 563531
   },
   {
     "id": "gl-columbia",
@@ -6513,7 +6543,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -87.0096,
     "isDomestic": false,
     "waqiSlug": "columbia",
-    "population": 450000
+    "population": 36800
   },
   {
     "id": "gl-hartford",
@@ -6524,7 +6554,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -72.6682,
     "isDomestic": false,
     "waqiSlug": "hartford",
-    "population": 450000
+    "population": 121054
   },
   {
     "id": "gl-houston",
@@ -6535,7 +6565,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -95.3698,
     "isDomestic": false,
     "waqiSlug": "houston",
-    "population": 2304580
+    "population": 7777907,
+    "populationScope": "metro"
   },
   {
     "id": "gl-indianapolis",
@@ -6546,7 +6577,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -86.1309,
     "isDomestic": false,
     "waqiSlug": "indianapolis",
-    "population": 887000
+    "population": 887642
   },
   {
     "id": "gl-atlanta",
@@ -6557,7 +6588,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -84.3571,
     "isDomestic": false,
     "waqiSlug": "atlanta",
-    "population": 498715
+    "population": 6420229,
+    "populationScope": "metro"
   },
   {
     "id": "gl-charlotte",
@@ -6568,7 +6600,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -80.8515,
     "isDomestic": false,
     "waqiSlug": "charlotte",
-    "population": 874000
+    "population": 911311
   },
   {
     "id": "gl-sacramento",
@@ -6579,7 +6611,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -121.4931,
     "isDomestic": false,
     "waqiSlug": "sacramento",
-    "population": 524000
+    "population": 524943
   },
   {
     "id": "gl-oakland",
@@ -6590,7 +6622,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -122.2824,
     "isDomestic": false,
     "waqiSlug": "oakland",
-    "population": 440000
+    "population": 419267
   },
   {
     "id": "gl-providence",
@@ -6601,7 +6633,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -71.4175,
     "isDomestic": false,
     "waqiSlug": "providence",
-    "population": 450000
+    "population": 190934
   },
   {
     "id": "gl-springfield",
@@ -6612,7 +6644,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -93.2997,
     "isDomestic": false,
     "waqiSlug": "springfield",
-    "population": 450000
+    "population": 170188
   },
   {
     "id": "gl-san-jose",
@@ -6623,7 +6655,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -121.8949,
     "isDomestic": false,
     "waqiSlug": "san-jose",
-    "population": 450000
+    "population": 997368
   },
   {
     "id": "gl-detroit",
@@ -6634,7 +6666,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -83.0364,
     "isDomestic": false,
     "waqiSlug": "detroit",
-    "population": 639000
+    "population": 645705
   },
   {
     "id": "gl-little-rock",
@@ -6645,7 +6677,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -92.2758,
     "isDomestic": false,
     "waqiSlug": "little-rock",
-    "population": 450000
+    "population": 202591
   },
   {
     "id": "gl-baltimore",
@@ -6656,7 +6688,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -76.6047,
     "isDomestic": false,
     "waqiSlug": "baltimore",
-    "population": 585000
+    "population": 585708
   },
   {
     "id": "gl-phoenix",
@@ -6667,7 +6699,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -112.0753,
     "isDomestic": false,
     "waqiSlug": "phoenix",
-    "population": 1608139
+    "population": 5169873,
+    "populationScope": "metro"
   },
   {
     "id": "gl-omaha",
@@ -6678,7 +6711,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -95.9731,
     "isDomestic": false,
     "waqiSlug": "omaha",
-    "population": 486000
+    "population": 486051
   },
   {
     "id": "gl-el-paso",
@@ -6689,7 +6722,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -106.4552,
     "isDomestic": false,
     "waqiSlug": "el-paso",
-    "population": 678000
+    "population": 678815
   },
   {
     "id": "gl-dallas",
@@ -6700,7 +6733,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -96.8601,
     "isDomestic": false,
     "waqiSlug": "dallas",
-    "population": 1304379
+    "population": 8353600,
+    "populationScope": "metro"
   },
   {
     "id": "gl-jacksonville",
@@ -6711,7 +6745,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -81.6353,
     "isDomestic": false,
     "waqiSlug": "jacksonville",
-    "population": 450000
+    "population": 1009833
   },
   {
     "id": "gl-las-vegas",
@@ -6722,7 +6756,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -115.1229,
     "isDomestic": false,
     "waqiSlug": "las-vegas",
-    "population": 450000
+    "population": 641903
   },
   {
     "id": "gl-san-antonio",
@@ -6733,7 +6767,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -98.4313,
     "isDomestic": false,
     "waqiSlug": "san-antonio",
-    "population": 450000
+    "population": 1526656
   },
   {
     "id": "gl-philadelphia",
@@ -6744,7 +6778,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -75.1223,
     "isDomestic": false,
     "waqiSlug": "philadelphia",
-    "population": 1603797
+    "population": 6313158,
+    "populationScope": "metro"
   },
   {
     "id": "gl-san-diego",
@@ -6755,7 +6790,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -117.1427,
     "isDomestic": false,
     "waqiSlug": "san-diego",
-    "population": 450000
+    "population": 3345000,
+    "populationScope": "metro"
   },
   {
     "id": "gl-columbus",
@@ -6766,18 +6802,18 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -82.9944,
     "isDomestic": false,
     "waqiSlug": "columbus",
-    "population": 905000
+    "population": 913175
   },
   {
     "id": "gl-saint-paul",
     "nameZh": "圣保罗",
     "nameEn": "Saint Paul",
     "country": "US",
-    "latitude": -21.011,
-    "longitude": 55.2747,
+    "latitude": 44.9444,
+    "longitude": -93.0933,
     "isDomestic": false,
     "waqiSlug": "saint-paul",
-    "population": 450000
+    "population": 303176
   },
   {
     "id": "gl-denver",
@@ -6788,7 +6824,8 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -104.9876,
     "isDomestic": false,
     "waqiSlug": "denver",
-    "population": 715522
+    "population": 3081092,
+    "populationScope": "metro"
   },
   {
     "id": "gl-salt-lake-city",
@@ -6799,7 +6836,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -111.8717,
     "isDomestic": false,
     "waqiSlug": "salt-lake-city",
-    "population": 200000
+    "population": 215548
   },
   {
     "id": "gl-albuquerque",
@@ -6810,7 +6847,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -106.6519,
     "isDomestic": false,
     "waqiSlug": "albuquerque",
-    "population": 564000
+    "population": 564559
   },
   {
     "id": "gl-salem",
@@ -6821,7 +6858,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -123.0059,
     "isDomestic": false,
     "waqiSlug": "salem",
-    "population": 450000
+    "population": 175535
   },
   {
     "id": "gl-madison",
@@ -6832,7 +6869,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -89.436,
     "isDomestic": false,
     "waqiSlug": "madison",
-    "population": 450000
+    "population": 280305
   },
   {
     "id": "gl-nashville",
@@ -6843,7 +6880,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -86.7386,
     "isDomestic": false,
     "waqiSlug": "nashville",
-    "population": 450000
+    "population": 689447
   },
   {
     "id": "gl-tucson",
@@ -6854,7 +6891,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -110.9653,
     "isDomestic": false,
     "waqiSlug": "tucson",
-    "population": 542000
+    "population": 542629
   },
   {
     "id": "gl-tallahassee",
@@ -6865,7 +6902,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -84.3464,
     "isDomestic": false,
     "waqiSlug": "tallahassee",
-    "population": 450000
+    "population": 201731
   },
   {
     "id": "gl-fort-worth",
@@ -6876,7 +6913,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -97.3423,
     "isDomestic": false,
     "waqiSlug": "fort-worth",
-    "population": 450000
+    "population": 1008106
   },
   {
     "id": "gl-tours",
@@ -6887,7 +6924,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 0.7046,
     "isDomestic": false,
     "waqiSlug": "tours",
-    "population": 136000
+    "population": 141621
   },
   {
     "id": "gl-marseille",
@@ -6898,7 +6935,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.3947,
     "isDomestic": false,
     "waqiSlug": "marseille",
-    "population": 870731
+    "population": 877215
   },
   {
     "id": "gl-nimes",
@@ -6909,7 +6946,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.3742,
     "isDomestic": false,
     "waqiSlug": "nimes",
-    "population": 149000
+    "population": 148236
   },
   {
     "id": "gl-besancon",
@@ -6920,7 +6957,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 6.0157,
     "isDomestic": false,
     "waqiSlug": "besancon",
-    "population": 116000
+    "population": 128426
   },
   {
     "id": "gl-nantes",
@@ -6931,7 +6968,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.5374,
     "isDomestic": false,
     "waqiSlug": "nantes",
-    "population": 320732
+    "population": 325070
   },
   {
     "id": "gl-rennes",
@@ -6942,7 +6979,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.6731,
     "isDomestic": false,
     "waqiSlug": "rennes",
-    "population": 222485
+    "population": 227830
   },
   {
     "id": "gl-toulouse",
@@ -6953,7 +6990,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 1.444,
     "isDomestic": false,
     "waqiSlug": "toulouse",
-    "population": 493465
+    "population": 511684
   },
   {
     "id": "gl-nancy",
@@ -6964,7 +7001,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 6.1904,
     "isDomestic": false,
     "waqiSlug": "nancy",
-    "population": 104000
+    "population": 105058
   },
   {
     "id": "gl-clermont-ferrand",
@@ -6975,7 +7012,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 3.1133,
     "isDomestic": false,
     "waqiSlug": "clermont-ferrand",
-    "population": 143000
+    "population": 147865
   },
   {
     "id": "gl-lille",
@@ -6986,7 +7023,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 3.0748,
     "isDomestic": false,
     "waqiSlug": "lille",
-    "population": 234475
+    "population": 238695
   },
   {
     "id": "gl-orleans",
@@ -6997,7 +7034,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 1.9011,
     "isDomestic": false,
     "waqiSlug": "orleans",
-    "population": 116000
+    "population": 116344
   },
   {
     "id": "gl-montpellier",
@@ -7008,7 +7045,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 3.8868,
     "isDomestic": false,
     "waqiSlug": "montpellier",
-    "population": 299096
+    "population": 248252
   },
   {
     "id": "gl-amiens",
@@ -7019,7 +7056,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 2.3046,
     "isDomestic": false,
     "waqiSlug": "amiens",
-    "population": 133000
+    "population": 143086
   },
   {
     "id": "gl-rouen",
@@ -7030,7 +7067,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 1.0986,
     "isDomestic": false,
     "waqiSlug": "rouen",
-    "population": 111000
+    "population": 116331
   },
   {
     "id": "gl-grenoble",
@@ -7041,7 +7078,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.7201,
     "isDomestic": false,
     "waqiSlug": "grenoble",
-    "population": 158000
+    "population": 158552
   },
   {
     "id": "gl-toulon",
@@ -7052,7 +7089,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.9216,
     "isDomestic": false,
     "waqiSlug": "toulon",
-    "population": 176000
+    "population": 168701
   },
   {
     "id": "gl-limoges",
@@ -7063,7 +7100,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 1.2597,
     "isDomestic": false,
     "waqiSlug": "limoges",
-    "population": 131000
+    "population": 141176
   },
   {
     "id": "gl-perpignan",
@@ -7074,7 +7111,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 2.9005,
     "isDomestic": false,
     "waqiSlug": "perpignan",
-    "population": 121000
+    "population": 110706
   },
   {
     "id": "gl-bordeaux",
@@ -7085,7 +7122,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.5843,
     "isDomestic": false,
     "waqiSlug": "bordeaux",
-    "population": 260958
+    "population": 265328
   },
   {
     "id": "gl-nice",
@@ -7107,7 +7144,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.3888,
     "isDomestic": false,
     "waqiSlug": "saint-etienne",
-    "population": 173000
+    "population": 176280
   },
   {
     "id": "gl-metz",
@@ -7118,7 +7155,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 6.1809,
     "isDomestic": false,
     "waqiSlug": "metz",
-    "population": 116000
+    "population": 123914
   },
   {
     "id": "gl-strasbourg",
@@ -7129,7 +7166,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 7.745,
     "isDomestic": false,
     "waqiSlug": "strasbourg",
-    "population": 290576
+    "population": 274845
   },
   {
     "id": "gl-hawalli",
@@ -7140,7 +7177,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 48.015,
     "isDomestic": false,
     "waqiSlug": "hawalli",
-    "population": 450000
+    "population": 164212
   },
   {
     "id": "gl-saint-denis",
@@ -7151,7 +7188,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 55.4691,
     "isDomestic": false,
     "waqiSlug": "saint-denis",
-    "population": 111000
+    "population": 154765
   },
   {
     "id": "gl-izmit",
@@ -7162,7 +7199,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 29.9381,
     "isDomestic": false,
     "waqiSlug": "izmit",
-    "population": 450000
+    "population": 196571
   },
   {
     "id": "gl-bursa",
@@ -7184,7 +7221,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 32.86,
     "isDomestic": false,
     "waqiSlug": "ankara",
-    "population": 5663322
+    "population": 3517182
   },
   {
     "id": "gl-adana",
@@ -7195,7 +7232,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 35.3261,
     "isDomestic": false,
     "waqiSlug": "adana",
-    "population": 2258718
+    "population": 1816750
   },
   {
     "id": "gl-kayseri",
@@ -7206,7 +7243,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 35.4819,
     "isDomestic": false,
     "waqiSlug": "kayseri",
-    "population": 450000
+    "population": 1452458
   },
   {
     "id": "gl-kutahya",
@@ -7217,7 +7254,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 29.9888,
     "isDomestic": false,
     "waqiSlug": "kutahya",
-    "population": 450000
+    "population": 185008
   },
   {
     "id": "gl-balkesir",
@@ -7228,7 +7265,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 27.8861,
     "isDomestic": false,
     "waqiSlug": "balkesir",
-    "population": 450000
+    "population": 238151
   },
   {
     "id": "gl-adapazar",
@@ -7239,7 +7276,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 30.3969,
     "isDomestic": false,
     "waqiSlug": "adapazar",
-    "population": 450000
+    "population": 286787
   },
   {
     "id": "gl-trabzon",
@@ -7250,7 +7287,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 39.7317,
     "isDomestic": false,
     "waqiSlug": "trabzon",
-    "population": 450000
+    "population": 244083
   },
   {
     "id": "gl-antakya",
@@ -7261,7 +7298,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 36.1591,
     "isDomestic": false,
     "waqiSlug": "antakya",
-    "population": 450000
+    "population": 399045
   },
   {
     "id": "gl-samsun",
@@ -7272,7 +7309,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 36.3381,
     "isDomestic": false,
     "waqiSlug": "samsun",
-    "population": 450000
+    "population": 394050
   },
   {
     "id": "gl-izmir",
@@ -7283,7 +7320,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 27.1508,
     "isDomestic": false,
     "waqiSlug": "izmir",
-    "population": 4367251
+    "population": 2938292
   },
   {
     "id": "gl-konya",
@@ -7294,7 +7331,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 32.4753,
     "isDomestic": false,
     "waqiSlug": "konya",
-    "population": 2250020
+    "population": 1433861
   },
   {
     "id": "gl-sivas",
@@ -7305,7 +7342,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 37.0132,
     "isDomestic": false,
     "waqiSlug": "sivas",
-    "population": 450000
+    "population": 264022
   },
   {
     "id": "gl-denizli",
@@ -7316,7 +7353,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 29.0805,
     "isDomestic": false,
     "waqiSlug": "denizli",
-    "population": 450000
+    "population": 313238
   },
   {
     "id": "gl-erzurum",
@@ -7327,7 +7364,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 41.2732,
     "isDomestic": false,
     "waqiSlug": "erzurum",
-    "population": 450000
+    "population": 767848
   },
   {
     "id": "gl-pristina",
@@ -7338,7 +7375,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.1573,
     "isDomestic": false,
     "waqiSlug": "pristina",
-    "population": 450000
+    "population": 550000
   },
   {
     "id": "gl-tashkent",
@@ -7349,7 +7386,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 69.2407,
     "isDomestic": false,
     "waqiSlug": "tashkent",
-    "population": 450000
+    "population": 1978028
   },
   {
     "id": "gl-vantaa",
@@ -7360,7 +7397,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 25.0395,
     "isDomestic": false,
     "waqiSlug": "vantaa",
-    "population": 450000
+    "population": 252724
   },
   {
     "id": "gl-turku",
@@ -7371,7 +7408,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 22.2678,
     "isDomestic": false,
     "waqiSlug": "turku",
-    "population": 450000
+    "population": 206655
   },
   {
     "id": "gl-oulu",
@@ -7382,7 +7419,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 25.4713,
     "isDomestic": false,
     "waqiSlug": "oulu",
-    "population": 450000
+    "population": 216066
   },
   {
     "id": "gl-tampere",
@@ -7393,7 +7430,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 23.7667,
     "isDomestic": false,
     "waqiSlug": "tampere",
-    "population": 241009
+    "population": 260646
   },
   {
     "id": "gl-kanazawa",
@@ -7404,7 +7441,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 136.6562,
     "isDomestic": false,
     "waqiSlug": "kanazawa",
-    "population": 460000
+    "population": 466029
   },
   {
     "id": "gl-kumamoto",
@@ -7415,7 +7452,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 130.7079,
     "isDomestic": false,
     "waqiSlug": "kumamoto",
-    "population": 740000
+    "population": 738907
   },
   {
     "id": "gl-akita",
@@ -7426,7 +7463,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 140.1027,
     "isDomestic": false,
     "waqiSlug": "akita",
-    "population": 300000
+    "population": 307672
   },
   {
     "id": "gl-kochi",
@@ -7437,7 +7474,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 133.5988,
     "isDomestic": false,
     "waqiSlug": "kochi",
-    "population": 320000
+    "population": 332059
   },
   {
     "id": "gl-gifu-shi",
@@ -7448,7 +7485,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 136.7607,
     "isDomestic": false,
     "waqiSlug": "gifu-shi",
-    "population": 450000
+    "population": 402557
   },
   {
     "id": "gl-hiroshima",
@@ -7459,7 +7496,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 132.4553,
     "isDomestic": false,
     "waqiSlug": "hiroshima",
-    "population": 1190000
+    "population": 1200754
   },
   {
     "id": "gl-shizuoka",
@@ -7470,7 +7507,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 138.3828,
     "isDomestic": false,
     "waqiSlug": "shizuoka",
-    "population": 690000
+    "population": 693389
   },
   {
     "id": "gl-chiba",
@@ -7481,7 +7518,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 140.1063,
     "isDomestic": false,
     "waqiSlug": "chiba",
-    "population": 450000
+    "population": 979768
   },
   {
     "id": "gl-yokohama",
@@ -7492,7 +7529,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 139.638,
     "isDomestic": false,
     "waqiSlug": "yokohama",
-    "population": 3770000
+    "population": 3777491
   },
   {
     "id": "gl-saitama",
@@ -7503,7 +7540,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 139.6455,
     "isDomestic": false,
     "waqiSlug": "saitama",
-    "population": 1320000
+    "population": 1324854
   },
   {
     "id": "gl-naha",
@@ -7514,7 +7551,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 127.6857,
     "isDomestic": false,
     "waqiSlug": "naha",
-    "population": 315000
+    "population": 317625
   },
   {
     "id": "gl-nagasaki",
@@ -7525,7 +7562,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 129.8777,
     "isDomestic": false,
     "waqiSlug": "nagasaki",
-    "population": 400000
+    "population": 409118
   },
   {
     "id": "gl-toyama",
@@ -7536,7 +7573,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 137.2025,
     "isDomestic": false,
     "waqiSlug": "toyama",
-    "population": 410000
+    "population": 415844
   },
   {
     "id": "gl-niigata",
@@ -7547,7 +7584,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 139.0364,
     "isDomestic": false,
     "waqiSlug": "niigata",
-    "population": 450000
+    "population": 797591
   },
   {
     "id": "gl-nara-shi",
@@ -7558,7 +7595,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 135.8262,
     "isDomestic": false,
     "waqiSlug": "nara-shi",
-    "population": 450000
+    "population": 367353
   },
   {
     "id": "gl-okayama",
@@ -7569,7 +7606,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 133.9195,
     "isDomestic": false,
     "waqiSlug": "okayama",
-    "population": 720000
+    "population": 724691
   },
   {
     "id": "gl-sendai",
@@ -7580,7 +7617,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 140.8694,
     "isDomestic": false,
     "waqiSlug": "sendai",
-    "population": 1090000
+    "population": 1096704
   },
   {
     "id": "gl-miyazaki",
@@ -7591,7 +7628,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 131.4202,
     "isDomestic": false,
     "waqiSlug": "miyazaki",
-    "population": 400000
+    "population": 401339
   },
   {
     "id": "gl-matsuyama",
@@ -7602,7 +7639,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 132.7656,
     "isDomestic": false,
     "waqiSlug": "matsuyama",
-    "population": 510000
+    "population": 511192
   },
   {
     "id": "gl-wakayama",
@@ -7613,7 +7650,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 135.1708,
     "isDomestic": false,
     "waqiSlug": "wakayama",
-    "population": 350000
+    "population": 356729
   },
   {
     "id": "gl-takamatsu",
@@ -7624,7 +7661,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 134.0466,
     "isDomestic": false,
     "waqiSlug": "takamatsu",
-    "population": 410000
+    "population": 418994
   },
   {
     "id": "gl-oita",
@@ -7635,7 +7672,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 131.6093,
     "isDomestic": false,
     "waqiSlug": "oita",
-    "population": 470000
+    "population": 477715
   },
   {
     "id": "gl-kobe",
@@ -7646,7 +7683,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 135.1955,
     "isDomestic": false,
     "waqiSlug": "kobe",
-    "population": 1520000
+    "population": 1525152
   },
   {
     "id": "gl-nagano",
@@ -7657,7 +7694,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 138.1942,
     "isDomestic": false,
     "waqiSlug": "nagano",
-    "population": 370000
+    "population": 372760
   },
   {
     "id": "gl-utsunomiya",
@@ -7668,7 +7705,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 139.8828,
     "isDomestic": false,
     "waqiSlug": "utsunomiya",
-    "population": 510000
+    "population": 518757
   },
   {
     "id": "gl-kagoshima",
@@ -7679,7 +7716,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 130.5571,
     "isDomestic": false,
     "waqiSlug": "kagoshima",
-    "population": 590000
+    "population": 595049
   },
   {
     "id": "gl-nur-sultan",
@@ -7690,7 +7727,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 71.4672,
     "isDomestic": false,
     "waqiSlug": "nur-sultan",
-    "population": 450000
+    "population": 1544142
   },
   {
     "id": "gl-ploiesti",
@@ -7701,7 +7738,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 26.0249,
     "isDomestic": false,
     "waqiSlug": "ploiesti",
-    "population": 209000
+    "population": 180540
   },
   {
     "id": "gl-craiova",
@@ -7712,7 +7749,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 23.8523,
     "isDomestic": false,
     "waqiSlug": "craiova",
-    "population": 269000
+    "population": 234140
   },
   {
     "id": "gl-bacau",
@@ -7723,7 +7760,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 26.9106,
     "isDomestic": false,
     "waqiSlug": "bacau",
-    "population": 144000
+    "population": 136087
   },
   {
     "id": "gl-ramnicu-valcea",
@@ -7734,7 +7771,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.3692,
     "isDomestic": false,
     "waqiSlug": "ramnicu-valcea",
-    "population": 450000
+    "population": 93151
   },
   {
     "id": "gl-sibiu",
@@ -7745,7 +7782,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.1556,
     "isDomestic": false,
     "waqiSlug": "sibiu",
-    "population": 147000
+    "population": 134309
   },
   {
     "id": "gl-timisoara",
@@ -7756,7 +7793,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.2289,
     "isDomestic": false,
     "waqiSlug": "timisoara",
-    "population": 319000
+    "population": 250849
   },
   {
     "id": "gl-pitesti",
@@ -7767,7 +7804,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.8674,
     "isDomestic": false,
     "waqiSlug": "pitesti",
-    "population": 155000
+    "population": 141275
   },
   {
     "id": "gl-arad",
@@ -7778,7 +7815,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.2971,
     "isDomestic": false,
     "waqiSlug": "arad",
-    "population": 159000
+    "population": 169065
   },
   {
     "id": "gl-cluj-napoca",
@@ -7789,7 +7826,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 23.6,
     "isDomestic": false,
     "waqiSlug": "cluj-napoca",
-    "population": 324000
+    "population": 286598
   },
   {
     "id": "gl-bucharest",
@@ -7800,7 +7837,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 26.0986,
     "isDomestic": false,
     "waqiSlug": "bucharest",
-    "population": 1883425
+    "population": 1877155
   },
   {
     "id": "gl-baia-mare",
@@ -7811,7 +7848,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 23.5695,
     "isDomestic": false,
     "waqiSlug": "baia-mare",
-    "population": 123000
+    "population": 108759
   },
   {
     "id": "gl-oradea",
@@ -7822,7 +7859,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.9196,
     "isDomestic": false,
     "waqiSlug": "oradea",
-    "population": 196000
+    "population": 183105
   },
   {
     "id": "gl-galati",
@@ -7833,7 +7870,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 28.0452,
     "isDomestic": false,
     "waqiSlug": "galati",
-    "population": 249000
+    "population": 217851
   },
   {
     "id": "gl-brasov",
@@ -7844,7 +7881,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 25.6041,
     "isDomestic": false,
     "waqiSlug": "brasov",
-    "population": 253000
+    "population": 253200
   },
   {
     "id": "gl-iasi",
@@ -7855,7 +7892,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 27.6135,
     "isDomestic": false,
     "waqiSlug": "iasi",
-    "population": 290000
+    "population": 378954
   },
   {
     "id": "gl-constanta",
@@ -7866,7 +7903,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 28.6363,
     "isDomestic": false,
     "waqiSlug": "constanta",
-    "population": 283000
+    "population": 317832
   },
   {
     "id": "gl-braila",
@@ -7877,7 +7914,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 27.9575,
     "isDomestic": false,
     "waqiSlug": "braila",
-    "population": 180000
+    "population": 154686
   },
   {
     "id": "gl-kosice",
@@ -7888,7 +7925,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.2604,
     "isDomestic": false,
     "waqiSlug": "kosice",
-    "population": 450000
+    "population": 225044
   },
   {
     "id": "gl-bratislava",
@@ -7899,7 +7936,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 17.1131,
     "isDomestic": false,
     "waqiSlug": "bratislava",
-    "population": 450000
+    "population": 423737
   },
   {
     "id": "gl-las-palmas-de-gran-canaria",
@@ -7910,15 +7947,15 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -15.4328,
     "isDomestic": false,
     "waqiSlug": "las-palmas-de-gran-canaria",
-    "population": 416065
+    "population": 383516
   },
   {
     "id": "gl-salamanca",
     "nameZh": "萨拉曼卡",
     "nameEn": "Salamanca",
     "country": "ES",
-    "latitude": 20.5652,
-    "longitude": -101.1882,
+    "latitude": 40.9688,
+    "longitude": -5.6639,
     "isDomestic": false,
     "waqiSlug": "salamanca",
     "population": 144825
@@ -7932,7 +7969,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.975,
     "isDomestic": false,
     "waqiSlug": "donostia-san-sebastian",
-    "population": 450000
+    "population": 185357
   },
   {
     "id": "gl-gasteiz-vitoria",
@@ -7943,7 +7980,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -2.6727,
     "isDomestic": false,
     "waqiSlug": "gasteiz-vitoria",
-    "population": 450000
+    "population": 257407
   },
   {
     "id": "gl-cordoba",
@@ -7954,7 +7991,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -4.7801,
     "isDomestic": false,
     "waqiSlug": "cordoba",
-    "population": 450000
+    "population": 325708
   },
   {
     "id": "gl-santander",
@@ -7965,7 +8002,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.8086,
     "isDomestic": false,
     "waqiSlug": "santander",
-    "population": 172044
+    "population": 173635
   },
   {
     "id": "gl-palma",
@@ -7976,7 +8013,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 2.657,
     "isDomestic": false,
     "waqiSlug": "palma",
-    "population": 416065
+    "population": 438234
   },
   {
     "id": "gl-malaga",
@@ -7987,7 +8024,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -4.4475,
     "isDomestic": false,
     "waqiSlug": "malaga",
-    "population": 578460
+    "population": 592346
   },
   {
     "id": "gl-sevilla",
@@ -7998,7 +8035,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -5.9517,
     "isDomestic": false,
     "waqiSlug": "sevilla",
-    "population": 450000
+    "population": 686741
   },
   {
     "id": "gl-bilbao",
@@ -8009,7 +8046,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -2.9352,
     "isDomestic": false,
     "waqiSlug": "bilbao",
-    "population": 345821
+    "population": 347342
   },
   {
     "id": "gl-pamplona",
@@ -8020,7 +8057,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.6457,
     "isDomestic": false,
     "waqiSlug": "pamplona",
-    "population": 203944
+    "population": 208243
   },
   {
     "id": "gl-castello-de-la-plana",
@@ -8031,7 +8068,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.0572,
     "isDomestic": false,
     "waqiSlug": "castello-de-la-plana",
-    "population": 450000
+    "population": 183711
   },
   {
     "id": "gl-huelva",
@@ -8042,7 +8079,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -6.9381,
     "isDomestic": false,
     "waqiSlug": "huelva",
-    "population": 143837
+    "population": 144258
   },
   {
     "id": "gl-granada",
@@ -8053,7 +8090,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.6127,
     "isDomestic": false,
     "waqiSlug": "granada",
-    "population": 232208
+    "population": 233532
   },
   {
     "id": "gl-valencia",
@@ -8064,7 +8101,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.3758,
     "isDomestic": false,
     "waqiSlug": "valencia",
-    "population": 791413
+    "population": 824340
   },
   {
     "id": "gl-burgos",
@@ -8075,7 +8112,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.6361,
     "isDomestic": false,
     "waqiSlug": "burgos",
-    "population": 175821
+    "population": 176418
   },
   {
     "id": "gl-murcia",
@@ -8086,7 +8123,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.1446,
     "isDomestic": false,
     "waqiSlug": "murcia",
-    "population": 453258
+    "population": 471982
   },
   {
     "id": "gl-santa-cruz-de-tenerife",
@@ -8097,7 +8134,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -16.2619,
     "isDomestic": false,
     "waqiSlug": "santa-cruz-de-tenerife",
-    "population": 209194
+    "population": 211359
   },
   {
     "id": "gl-oviedo",
@@ -8108,7 +8145,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -5.833,
     "isDomestic": false,
     "waqiSlug": "oviedo",
-    "population": 220111
+    "population": 220027
   },
   {
     "id": "gl-hong-kong",
@@ -8131,7 +8168,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 15.9819,
     "isDomestic": false,
     "waqiSlug": "zagreb",
-    "population": 806341
+    "population": 663592
   },
   {
     "id": "gl-rijeka",
@@ -8142,7 +8179,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 14.4256,
     "isDomestic": false,
     "waqiSlug": "rijeka",
-    "population": 450000
+    "population": 107964
   },
   {
     "id": "gl-split",
@@ -8153,7 +8190,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 16.4493,
     "isDomestic": false,
     "waqiSlug": "split",
-    "population": 450000
+    "population": 149830
   },
   {
     "id": "gl-chon-buri",
@@ -8164,7 +8201,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 100.9792,
     "isDomestic": false,
     "waqiSlug": "chon-buri",
-    "population": 450000
+    "population": 219164
   },
   {
     "id": "gl-rayong",
@@ -8175,7 +8212,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 101.1474,
     "isDomestic": false,
     "waqiSlug": "rayong",
-    "population": 450000
+    "population": 106737
   },
   {
     "id": "gl-lampang",
@@ -8186,7 +8223,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 99.5065,
     "isDomestic": false,
     "waqiSlug": "lampang",
-    "population": 450000
+    "population": 156139
   },
   {
     "id": "gl-samut-prakan",
@@ -8197,7 +8234,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 100.5975,
     "isDomestic": false,
     "waqiSlug": "samut-prakan",
-    "population": 450000
+    "population": 388920
   },
   {
     "id": "gl-colombo",
@@ -8208,7 +8245,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 79.8481,
     "isDomestic": false,
     "waqiSlug": "colombo",
-    "population": 450000
+    "population": 648034
   },
   {
     "id": "gl-hamilton",
@@ -8219,7 +8256,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -79.8661,
     "isDomestic": false,
     "waqiSlug": "hamilton",
-    "population": 450000
+    "population": 569353
   },
   {
     "id": "gl-calgary",
@@ -8241,7 +8278,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -97.1465,
     "isDomestic": false,
     "waqiSlug": "winnipeg",
-    "population": 450000
+    "population": 749607
   },
   {
     "id": "gl-halifax",
@@ -8252,7 +8289,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -63.5737,
     "isDomestic": false,
     "waqiSlug": "halifax",
-    "population": 450000
+    "population": 471559
   },
   {
     "id": "gl-kitchener",
@@ -8263,7 +8300,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -80.5038,
     "isDomestic": false,
     "waqiSlug": "kitchener",
-    "population": 450000
+    "population": 256885
   },
   {
     "id": "gl-edmonton",
@@ -8285,7 +8322,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -122.9017,
     "isDomestic": false,
     "waqiSlug": "surrey",
-    "population": 450000
+    "population": 568322
   },
   {
     "id": "gl-mississauga",
@@ -8296,7 +8333,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -79.6587,
     "isDomestic": false,
     "waqiSlug": "mississauga",
-    "population": 450000
+    "population": 717961
   },
   {
     "id": "gl-quebec",
@@ -8307,7 +8344,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -71.2022,
     "isDomestic": false,
     "waqiSlug": "quebec",
-    "population": 450000
+    "population": 531902
   },
   {
     "id": "gl-victoria",
@@ -8318,7 +8355,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -123.3632,
     "isDomestic": false,
     "waqiSlug": "victoria",
-    "population": 450000
+    "population": 289625
   },
   {
     "id": "gl-ottawa",
@@ -8340,7 +8377,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -70.7371,
     "isDomestic": false,
     "waqiSlug": "rancagua",
-    "population": 241000
+    "population": 212695
   },
   {
     "id": "gl-osorno",
@@ -8351,18 +8388,18 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -73.1187,
     "isDomestic": false,
     "waqiSlug": "osorno",
-    "population": 450000
+    "population": 135773
   },
   {
     "id": "gl-los-angeles",
     "nameZh": "洛斯安赫莱斯",
     "nameEn": "Los Ángeles",
     "country": "CL",
-    "latitude": 34.0665,
-    "longitude": -118.2268,
+    "latitude": -37.4697,
+    "longitude": -72.3537,
     "isDomestic": false,
     "waqiSlug": "los-angeles",
-    "population": 450000
+    "population": 125430
   },
   {
     "id": "gl-chillan",
@@ -8373,7 +8410,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -72.093,
     "isDomestic": false,
     "waqiSlug": "chillan",
-    "population": 184000
+    "population": 150396
   },
   {
     "id": "gl-calama",
@@ -8384,7 +8421,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -68.9325,
     "isDomestic": false,
     "waqiSlug": "calama",
-    "population": 450000
+    "population": 166334
   },
   {
     "id": "gl-puerto-montt",
@@ -8395,7 +8432,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -72.9688,
     "isDomestic": false,
     "waqiSlug": "puerto-montt",
-    "population": 245000
+    "population": 245902
   },
   {
     "id": "gl-valparaiso",
@@ -8406,7 +8443,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -71.6142,
     "isDomestic": false,
     "waqiSlug": "valparaiso",
-    "population": 296000
+    "population": 282448
   },
   {
     "id": "gl-quilpue",
@@ -8417,7 +8454,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -71.4345,
     "isDomestic": false,
     "waqiSlug": "quilpue",
-    "population": 450000
+    "population": 130263
   },
   {
     "id": "gl-talca",
@@ -8428,7 +8465,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -71.6334,
     "isDomestic": false,
     "waqiSlug": "talca",
-    "population": 220000
+    "population": 197479
   },
   {
     "id": "gl-concepcion",
@@ -8439,7 +8476,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -73.0521,
     "isDomestic": false,
     "waqiSlug": "concepcion",
-    "population": 223000
+    "population": 223574
   },
   {
     "id": "gl-temuco",
@@ -8450,7 +8487,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -72.5988,
     "isDomestic": false,
     "waqiSlug": "temuco",
-    "population": 282000
+    "population": 238129
   },
   {
     "id": "gl-addis-ababa",
@@ -8461,7 +8498,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 38.7616,
     "isDomestic": false,
     "waqiSlug": "addis-ababa",
-    "population": 450000
+    "population": 3860000
   },
   {
     "id": "gl-bishkek",
@@ -8472,7 +8509,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 74.5838,
     "isDomestic": false,
     "waqiSlug": "bishkek",
-    "population": 450000
+    "population": 900000
   },
   {
     "id": "gl-willemstad",
@@ -8483,7 +8520,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -68.99,
     "isDomestic": false,
     "waqiSlug": "willemstad",
-    "population": 450000
+    "population": 125000
   },
   {
     "id": "gl-stuttgart",
@@ -8494,7 +8531,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 9.2299,
     "isDomestic": false,
     "waqiSlug": "stuttgart",
-    "population": 630305
+    "population": 612663
   },
   {
     "id": "gl-munster",
@@ -8505,7 +8542,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 7.6116,
     "isDomestic": false,
     "waqiSlug": "munster",
-    "population": 317000
+    "population": 308258
   },
   {
     "id": "gl-koln",
@@ -8516,7 +8553,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 6.9851,
     "isDomestic": false,
     "waqiSlug": "koln",
-    "population": 450000
+    "population": 1024621
   },
   {
     "id": "gl-kassel",
@@ -8527,7 +8564,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 9.4925,
     "isDomestic": false,
     "waqiSlug": "kassel",
-    "population": 201000
+    "population": 197230
   },
   {
     "id": "gl-karlsruhe",
@@ -8538,7 +8575,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 8.3872,
     "isDomestic": false,
     "waqiSlug": "karlsruhe",
-    "population": 308000
+    "population": 283799
   },
   {
     "id": "gl-mainz",
@@ -8549,7 +8586,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 8.2736,
     "isDomestic": false,
     "waqiSlug": "mainz",
-    "population": 217000
+    "population": 222889
   },
   {
     "id": "gl-dresden",
@@ -8560,7 +8597,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 13.7304,
     "isDomestic": false,
     "waqiSlug": "dresden",
-    "population": 556227
+    "population": 564904
   },
   {
     "id": "gl-dusseldorf",
@@ -8571,7 +8608,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 6.7324,
     "isDomestic": false,
     "waqiSlug": "dusseldorf",
-    "population": 619294
+    "population": 618685
   },
   {
     "id": "gl-freiburg",
@@ -8582,7 +8619,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 7.8599,
     "isDomestic": false,
     "waqiSlug": "freiburg",
-    "population": 231000
+    "population": 237460
   },
   {
     "id": "gl-wiesbaden",
@@ -8593,7 +8630,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 8.2314,
     "isDomestic": false,
     "waqiSlug": "wiesbaden",
-    "population": 278000
+    "population": 288850
   },
   {
     "id": "gl-hannover",
@@ -8604,7 +8641,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 9.732,
     "isDomestic": false,
     "waqiSlug": "hannover",
-    "population": 535932
+    "population": 515140
   },
   {
     "id": "gl-augsburg",
@@ -8615,7 +8652,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.897,
     "isDomestic": false,
     "waqiSlug": "augsburg",
-    "population": 296000
+    "population": 301105
   },
   {
     "id": "gl-darmstadt",
@@ -8626,7 +8663,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 8.6544,
     "isDomestic": false,
     "waqiSlug": "darmstadt",
-    "population": 159000
+    "population": 167029
   },
   {
     "id": "gl-potsdam",
@@ -8637,7 +8674,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 13.0597,
     "isDomestic": false,
     "waqiSlug": "potsdam",
-    "population": 182000
+    "population": 184754
   },
   {
     "id": "gl-hamburg",
@@ -8648,7 +8685,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.0537,
     "isDomestic": false,
     "waqiSlug": "hamburg",
-    "population": 1852478
+    "population": 1973896
   },
   {
     "id": "gl-guadalajara",
@@ -8670,7 +8707,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -99.2117,
     "isDomestic": false,
     "waqiSlug": "cuernavaca",
-    "population": 450000
+    "population": 338650
   },
   {
     "id": "gl-puebla",
@@ -8681,7 +8718,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -98.2775,
     "isDomestic": false,
     "waqiSlug": "puebla",
-    "population": 1542000
+    "population": 1692181
   },
   {
     "id": "gl-morelia",
@@ -8692,7 +8729,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -101.1909,
     "isDomestic": false,
     "waqiSlug": "morelia",
-    "population": 450000
+    "population": 743275
   },
   {
     "id": "gl-merida",
@@ -8703,7 +8740,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -89.6248,
     "isDomestic": false,
     "waqiSlug": "merida",
-    "population": 921000
+    "population": 1201000
   },
   {
     "id": "gl-san-luis-potosi",
@@ -8714,7 +8751,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -100.9931,
     "isDomestic": false,
     "waqiSlug": "san-luis-potosi",
-    "population": 824000
+    "population": 722772
   },
   {
     "id": "gl-chihuahua",
@@ -8725,7 +8762,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -106.0854,
     "isDomestic": false,
     "waqiSlug": "chihuahua",
-    "population": 925000
+    "population": 925762
   },
   {
     "id": "gl-monterrey",
@@ -8736,7 +8773,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -100.3097,
     "isDomestic": false,
     "waqiSlug": "monterrey",
-    "population": 1142994
+    "population": 1135512
   },
   {
     "id": "gl-pachuca-de-soto",
@@ -8747,7 +8784,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -98.74,
     "isDomestic": false,
     "waqiSlug": "pachuca-de-soto",
-    "population": 450000
+    "population": 256584
   },
   {
     "id": "gl-tepic",
@@ -8758,7 +8795,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -104.8677,
     "isDomestic": false,
     "waqiSlug": "tepic",
-    "population": 450000
+    "population": 332863
   },
   {
     "id": "gl-toluca",
@@ -8769,7 +8806,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -99.6553,
     "isDomestic": false,
     "waqiSlug": "toluca",
-    "population": 450000
+    "population": 489333
   },
   {
     "id": "gl-aguascalientes",
@@ -8780,7 +8817,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -102.2846,
     "isDomestic": false,
     "waqiSlug": "aguascalientes",
-    "population": 863000
+    "population": 722250
   },
   {
     "id": "gl-oaxaca",
@@ -8791,7 +8828,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -96.7522,
     "isDomestic": false,
     "waqiSlug": "oaxaca",
-    "population": 450000
+    "population": 255029
   },
   {
     "id": "gl-jeddah",
@@ -8813,7 +8850,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 42.4892,
     "isDomestic": false,
     "waqiSlug": "abha",
-    "population": 450000
+    "population": 210886
   },
   {
     "id": "gl-dammam",
@@ -8824,7 +8861,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 50.1202,
     "isDomestic": false,
     "waqiSlug": "dammam",
-    "population": 450000
+    "population": 1252523
   },
   {
     "id": "gl-ha-il",
@@ -8835,7 +8872,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 41.6907,
     "isDomestic": false,
     "waqiSlug": "ha-il",
-    "population": 450000
+    "population": 605930
   },
   {
     "id": "gl-buraydah",
@@ -8846,7 +8883,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 43.9618,
     "isDomestic": false,
     "waqiSlug": "buraydah",
-    "population": 450000
+    "population": 745353
   },
   {
     "id": "gl-mecca",
@@ -8857,7 +8894,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 39.8292,
     "isDomestic": false,
     "waqiSlug": "mecca",
-    "population": 450000
+    "population": 1578722
   },
   {
     "id": "gl-kampala",
@@ -8868,7 +8905,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 32.5916,
     "isDomestic": false,
     "waqiSlug": "kampala",
-    "population": 450000
+    "population": 1680600
   },
   {
     "id": "gl-dhaka",
@@ -8879,7 +8916,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 90.4246,
     "isDomestic": false,
     "waqiSlug": "dhaka",
-    "population": 22478000
+    "population": 10356500
   },
   {
     "id": "gl-debrecen",
@@ -8890,7 +8927,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.6394,
     "isDomestic": false,
     "waqiSlug": "debrecen",
-    "population": 450000
+    "population": 202402
   },
   {
     "id": "gl-gyor",
@@ -8901,7 +8938,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 17.6395,
     "isDomestic": false,
     "waqiSlug": "gyor",
-    "population": 450000
+    "population": 129301
   },
   {
     "id": "gl-szeged",
@@ -8912,7 +8949,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 20.1482,
     "isDomestic": false,
     "waqiSlug": "szeged",
-    "population": 450000
+    "population": 160766
   },
   {
     "id": "gl-pecs",
@@ -8923,7 +8960,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.2281,
     "isDomestic": false,
     "waqiSlug": "pecs",
-    "population": 450000
+    "population": 145347
   },
   {
     "id": "gl-kecskemet",
@@ -8934,7 +8971,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 19.6887,
     "isDomestic": false,
     "waqiSlug": "kecskemet",
-    "population": 450000
+    "population": 109847
   },
   {
     "id": "gl-miskolc",
@@ -8945,7 +8982,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 20.7781,
     "isDomestic": false,
     "waqiSlug": "miskolc",
-    "population": 450000
+    "population": 154521
   },
   {
     "id": "gl-reykjavik",
@@ -8956,7 +8993,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -21.875,
     "isDomestic": false,
     "waqiSlug": "reykjavik",
-    "population": 131136
+    "population": 118918
   },
   {
     "id": "gl-baguio",
@@ -8967,7 +9004,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.5948,
     "isDomestic": false,
     "waqiSlug": "baguio",
-    "population": 450000
+    "population": 272714
   },
   {
     "id": "gl-butuan",
@@ -8978,7 +9015,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 125.5436,
     "isDomestic": false,
     "waqiSlug": "butuan",
-    "population": 450000
+    "population": 309709
   },
   {
     "id": "gl-zamboanga",
@@ -8989,7 +9026,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 122.0739,
     "isDomestic": false,
     "waqiSlug": "zamboanga",
-    "population": 450000
+    "population": 1018849
   },
   {
     "id": "gl-macau",
@@ -9012,7 +9049,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 11.9702,
     "isDomestic": false,
     "waqiSlug": "goteborg",
-    "population": 450000
+    "population": 608462
   },
   {
     "id": "gl-malmo",
@@ -9023,7 +9060,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 13.002,
     "isDomestic": false,
     "waqiSlug": "malmo",
-    "population": 347949
+    "population": 362133
   },
   {
     "id": "gl-uppsala",
@@ -9034,7 +9071,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 17.6376,
     "isDomestic": false,
     "waqiSlug": "uppsala",
-    "population": 450000
+    "population": 177074
   },
   {
     "id": "gl-san-salvador",
@@ -9045,7 +9082,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -89.2001,
     "isDomestic": false,
     "waqiSlug": "san-salvador",
-    "population": 450000
+    "population": 525990
   },
   {
     "id": "gl-ha-long",
@@ -9056,7 +9093,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 107.0441,
     "isDomestic": false,
     "waqiSlug": "ha-long",
-    "population": 450000
+    "population": 270054
   },
   {
     "id": "gl-newcastle",
@@ -9067,7 +9104,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 151.7596,
     "isDomestic": false,
     "waqiSlug": "newcastle",
-    "population": 300196
+    "population": 508437
   },
   {
     "id": "gl-launceston",
@@ -9078,7 +9115,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 147.124,
     "isDomestic": false,
     "waqiSlug": "launceston",
-    "population": 87000
+    "population": 90953
   },
   {
     "id": "gl-hobart",
@@ -9089,7 +9126,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 147.315,
     "isDomestic": false,
     "waqiSlug": "hobart",
-    "population": 247000
+    "population": 254930
   },
   {
     "id": "gl-darwin",
@@ -9100,7 +9137,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 130.8506,
     "isDomestic": false,
     "waqiSlug": "darwin",
-    "population": 148000
+    "population": 139902
   },
   {
     "id": "gl-adelaide",
@@ -9111,7 +9148,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 138.6009,
     "isDomestic": false,
     "waqiSlug": "adelaide",
-    "population": 1387290
+    "population": 1469163
   },
   {
     "id": "gl-wollongong",
@@ -9122,7 +9159,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 150.8873,
     "isDomestic": false,
     "waqiSlug": "wollongong",
-    "population": 305000
+    "population": 280153
   },
   {
     "id": "gl-manama",
@@ -9133,7 +9170,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 50.5857,
     "isDomestic": false,
     "waqiSlug": "manama",
-    "population": 450000
+    "population": 147074
   },
   {
     "id": "gl-norwich",
@@ -9144,7 +9181,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 1.302,
     "isDomestic": false,
     "waqiSlug": "norwich",
-    "population": 450000
+    "population": 143135
   },
   {
     "id": "gl-liverpool",
@@ -9155,7 +9192,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.0227,
     "isDomestic": false,
     "waqiSlug": "liverpool",
-    "population": 496784
+    "population": 496770
   },
   {
     "id": "gl-belfast",
@@ -9166,7 +9203,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -5.9288,
     "isDomestic": false,
     "waqiSlug": "belfast",
-    "population": 450000
+    "population": 348005
   },
   {
     "id": "gl-coventry",
@@ -9177,7 +9214,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.5602,
     "isDomestic": false,
     "waqiSlug": "coventry",
-    "population": 450000
+    "population": 345324
   },
   {
     "id": "gl-leeds",
@@ -9188,7 +9225,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.5465,
     "isDomestic": false,
     "waqiSlug": "leeds",
-    "population": 792525
+    "population": 536280
   },
   {
     "id": "gl-cardiff",
@@ -9199,7 +9236,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.1763,
     "isDomestic": false,
     "waqiSlug": "cardiff",
-    "population": 450000
+    "population": 372089
   },
   {
     "id": "gl-bristol",
@@ -9210,7 +9247,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -2.5845,
     "isDomestic": false,
     "waqiSlug": "bristol",
-    "population": 467099
+    "population": 479024
   },
   {
     "id": "gl-birmingham",
@@ -9221,7 +9258,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.8904,
     "isDomestic": false,
     "waqiSlug": "birmingham",
-    "population": 1149000
+    "population": 1157603
   },
   {
     "id": "gl-sheffield",
@@ -9232,7 +9269,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.4781,
     "isDomestic": false,
     "waqiSlug": "sheffield",
-    "population": 584853
+    "population": 556500
   },
   {
     "id": "gl-newport",
@@ -9243,7 +9280,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -2.9773,
     "isDomestic": false,
     "waqiSlug": "newport",
-    "population": 450000
+    "population": 161506
   },
   {
     "id": "gl-leicester",
@@ -9254,7 +9291,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -1.1273,
     "isDomestic": false,
     "waqiSlug": "leicester",
-    "population": 450000
+    "population": 368600
   },
   {
     "id": "gl-reading",
@@ -9265,7 +9302,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.9445,
     "isDomestic": false,
     "waqiSlug": "reading",
-    "population": 450000
+    "population": 318014
   },
   {
     "id": "gl-plymouth",
@@ -9276,7 +9313,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -4.1424,
     "isDomestic": false,
     "waqiSlug": "plymouth",
-    "population": 450000
+    "population": 260203
   },
   {
     "id": "gl-glasgow",
@@ -9287,7 +9324,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -4.2589,
     "isDomestic": false,
     "waqiSlug": "glasgow",
-    "population": 635640
+    "population": 626410
   },
   {
     "id": "gl-preston",
@@ -9298,7 +9335,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -2.6804,
     "isDomestic": false,
     "waqiSlug": "preston",
-    "population": 450000
+    "population": 313332
   },
   {
     "id": "gl-swansea",
@@ -9309,7 +9346,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -3.9474,
     "isDomestic": false,
     "waqiSlug": "swansea",
-    "population": 450000
+    "population": 300352
   },
   {
     "id": "gl-southend-on-sea",
@@ -9320,7 +9357,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 0.6784,
     "isDomestic": false,
     "waqiSlug": "southend-on-sea",
-    "population": 450000
+    "population": 295310
   },
   {
     "id": "gl-vientiane",
@@ -9331,7 +9368,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 102.6122,
     "isDomestic": false,
     "waqiSlug": "vientiane",
-    "population": 450000
+    "population": 840940
   },
   {
     "id": "gl-kaunas",
@@ -9342,7 +9379,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 23.846,
     "isDomestic": false,
     "waqiSlug": "kaunas",
-    "population": 450000
+    "population": 289380
   },
   {
     "id": "gl-san-juan",
@@ -9353,7 +9390,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -66.1417,
     "isDomestic": false,
     "waqiSlug": "san-juan",
-    "population": 450000
+    "population": 418140
   },
   {
     "id": "gl-funchal",
@@ -9364,7 +9401,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -16.9183,
     "isDomestic": false,
     "waqiSlug": "funchal",
-    "population": 450000
+    "population": 105795
   },
   {
     "id": "gl-taitung-city",
@@ -9375,7 +9412,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 121.1505,
     "isDomestic": true,
     "waqiSlug": "taitung-city",
-    "population": 450000
+    "population": 103260
   },
   {
     "id": "gl-taichung",
@@ -9398,7 +9435,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 121.3094,
     "isDomestic": true,
     "waqiSlug": "taoyuan-city",
-    "population": 450000
+    "population": 475798
   },
   {
     "id": "gl-taipei",
@@ -9457,7 +9494,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 120.545,
     "isDomestic": true,
     "waqiSlug": "douliu",
-    "population": 450000
+    "population": 107924
   },
   {
     "id": "gl-kaohsiung",
@@ -9480,7 +9517,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 19.4739,
     "isDomestic": false,
     "waqiSlug": "odz",
-    "population": 450000
+    "population": 639890
   },
   {
     "id": "gl-tarnow",
@@ -9491,7 +9528,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 20.9926,
     "isDomestic": false,
     "waqiSlug": "tarnow",
-    "population": 450000
+    "population": 117799
   },
   {
     "id": "gl-gdansk",
@@ -9502,7 +9539,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.6353,
     "isDomestic": false,
     "waqiSlug": "gdansk",
-    "population": 470907
+    "population": 487371
   },
   {
     "id": "gl-katowice",
@@ -9513,7 +9550,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.975,
     "isDomestic": false,
     "waqiSlug": "katowice",
-    "population": 292774
+    "population": 286960
   },
   {
     "id": "gl-poznan",
@@ -9524,7 +9561,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 16.8773,
     "isDomestic": false,
     "waqiSlug": "poznan",
-    "population": 534813
+    "population": 536151
   },
   {
     "id": "gl-rybnik",
@@ -9535,7 +9572,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.5161,
     "isDomestic": false,
     "waqiSlug": "rybnik",
-    "population": 450000
+    "population": 142510
   },
   {
     "id": "gl-szczecin",
@@ -9546,7 +9583,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 14.5539,
     "isDomestic": false,
     "waqiSlug": "szczecin",
-    "population": 400990
+    "population": 395513
   },
   {
     "id": "gl-kielce",
@@ -9557,7 +9594,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 20.6337,
     "isDomestic": false,
     "waqiSlug": "kielce",
-    "population": 450000
+    "population": 192468
   },
   {
     "id": "gl-bydgoszcz",
@@ -9568,7 +9605,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 17.9956,
     "isDomestic": false,
     "waqiSlug": "bydgoszcz",
-    "population": 348190
+    "population": 330038
   },
   {
     "id": "gl-zabrze",
@@ -9579,7 +9616,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 18.7724,
     "isDomestic": false,
     "waqiSlug": "zabrze",
-    "population": 450000
+    "population": 192177
   },
   {
     "id": "gl-wrocaw",
@@ -9590,7 +9627,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 17.0301,
     "isDomestic": false,
     "waqiSlug": "wrocaw",
-    "population": 450000
+    "population": 672545
   },
   {
     "id": "gl-pock",
@@ -9601,7 +9638,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 19.7064,
     "isDomestic": false,
     "waqiSlug": "pock",
-    "population": 450000
+    "population": 127474
   },
   {
     "id": "gl-krakow",
@@ -9612,7 +9649,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 19.9262,
     "isDomestic": false,
     "waqiSlug": "krakow",
-    "population": 779115
+    "population": 816614
   },
   {
     "id": "gl-sofia",
@@ -9623,7 +9660,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 23.2986,
     "isDomestic": false,
     "waqiSlug": "sofia",
-    "population": 1242568
+    "population": 1152556
   },
   {
     "id": "gl-burgas",
@@ -9634,7 +9671,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 27.3975,
     "isDomestic": false,
     "waqiSlug": "burgas",
-    "population": 450000
+    "population": 210646
   },
   {
     "id": "gl-plovdiv",
@@ -9645,7 +9682,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.7652,
     "isDomestic": false,
     "waqiSlug": "plovdiv",
-    "population": 450000
+    "population": 329489
   },
   {
     "id": "gl-nicosia",
@@ -9656,7 +9693,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 33.3477,
     "isDomestic": false,
     "waqiSlug": "nicosia",
-    "population": 450000
+    "population": 200452
   },
   {
     "id": "gl-limassol",
@@ -9667,7 +9704,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 33.0226,
     "isDomestic": false,
     "waqiSlug": "limassol",
-    "population": 450000
+    "population": 154000
   },
   {
     "id": "gl-baghdad",
@@ -9678,7 +9715,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 44.3615,
     "isDomestic": false,
     "waqiSlug": "baghdad",
-    "population": 450000
+    "population": 7216000
   },
   {
     "id": "gl-skopje",
@@ -9689,7 +9726,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.4236,
     "isDomestic": false,
     "waqiSlug": "skopje",
-    "population": 546824
+    "population": 474889
   },
   {
     "id": "gl-cochabamba",
@@ -9700,7 +9737,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -66.1584,
     "isDomestic": false,
     "waqiSlug": "cochabamba",
-    "population": 450000
+    "population": 841276
   },
   {
     "id": "gl-quito",
@@ -9711,7 +9748,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -78.514,
     "isDomestic": false,
     "waqiSlug": "quito",
-    "population": 2011388
+    "population": 2781641
   },
   {
     "id": "gl-middelburg",
@@ -9722,7 +9759,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 29.4628,
     "isDomestic": false,
     "waqiSlug": "middelburg",
-    "population": 450000
+    "population": 196263
   },
   {
     "id": "gl-pretoria",
@@ -9733,7 +9770,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 28.1321,
     "isDomestic": false,
     "waqiSlug": "pretoria",
-    "population": 2472000
+    "population": 2112693
   },
   {
     "id": "gl-east-london",
@@ -9744,7 +9781,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 27.8492,
     "isDomestic": false,
     "waqiSlug": "east-london",
-    "population": 267000
+    "population": 478676
   },
   {
     "id": "gl-vereeniging",
@@ -9755,7 +9792,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 27.8848,
     "isDomestic": false,
     "waqiSlug": "vereeniging",
-    "population": 450000
+    "population": 474681
   },
   {
     "id": "gl-klerksdorp",
@@ -9766,7 +9803,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 26.6056,
     "isDomestic": false,
     "waqiSlug": "klerksdorp",
-    "population": 450000
+    "population": 227039
   },
   {
     "id": "gl-richards-bay",
@@ -9777,7 +9814,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 32.0218,
     "isDomestic": false,
     "waqiSlug": "richards-bay",
-    "population": 450000
+    "population": 252968
   },
   {
     "id": "gl-port-elizabeth",
@@ -9788,18 +9825,18 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 25.5885,
     "isDomestic": false,
     "waqiSlug": "port-elizabeth",
-    "population": 967000
+    "population": 1050078
   },
   {
     "id": "gl-worcester",
     "nameZh": "伍斯特",
     "nameEn": "Worcester",
     "country": "ZA",
-    "latitude": 42.2639,
-    "longitude": -71.7942,
+    "latitude": -33.6465,
+    "longitude": 19.4485,
     "isDomestic": false,
     "waqiSlug": "worcester",
-    "population": 450000
+    "population": 127597
   },
   {
     "id": "gl-medellin",
@@ -9810,7 +9847,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -75.5555,
     "isDomestic": false,
     "waqiSlug": "medellin",
-    "population": 450000
+    "population": 1999979
   },
   {
     "id": "gl-tallinn",
@@ -9821,7 +9858,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.7603,
     "isDomestic": false,
     "waqiSlug": "tallinn",
-    "population": 437619
+    "population": 394024
   },
   {
     "id": "gl-bologna",
@@ -9832,7 +9869,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 11.3285,
     "isDomestic": false,
     "waqiSlug": "bologna",
-    "population": 394463
+    "population": 394843
   },
   {
     "id": "gl-livorno",
@@ -9843,7 +9880,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.329,
     "isDomestic": false,
     "waqiSlug": "livorno",
-    "population": 157000
+    "population": 157017
   },
   {
     "id": "gl-trieste",
@@ -9854,7 +9891,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 13.7768,
     "isDomestic": false,
     "waqiSlug": "trieste",
-    "population": 204000
+    "population": 204338
   },
   {
     "id": "gl-modena",
@@ -9865,7 +9902,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.9073,
     "isDomestic": false,
     "waqiSlug": "modena",
-    "population": 185273
+    "population": 184732
   },
   {
     "id": "gl-prato",
@@ -9876,7 +9913,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 11.0926,
     "isDomestic": false,
     "waqiSlug": "prato",
-    "population": 195086
+    "population": 195089
   },
   {
     "id": "gl-florence",
@@ -9887,7 +9924,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 11.2714,
     "isDomestic": false,
     "waqiSlug": "florence",
-    "population": 382258
+    "population": 367150
   },
   {
     "id": "gl-naples",
@@ -9898,7 +9935,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 14.2717,
     "isDomestic": false,
     "waqiSlug": "naples",
-    "population": 962589
+    "population": 909048
   },
   {
     "id": "gl-turin",
@@ -9909,7 +9946,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 7.6964,
     "isDomestic": false,
     "waqiSlug": "turin",
-    "population": 870952
+    "population": 847287
   },
   {
     "id": "gl-brescia",
@@ -9920,7 +9957,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.2228,
     "isDomestic": false,
     "waqiSlug": "brescia",
-    "population": 196446
+    "population": 200423
   },
   {
     "id": "gl-verona",
@@ -9931,7 +9968,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 10.9916,
     "isDomestic": false,
     "waqiSlug": "verona",
-    "population": 257275
+    "population": 258031
   },
   {
     "id": "gl-parma",
@@ -9953,7 +9990,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 35.9446,
     "isDomestic": false,
     "waqiSlug": "amman",
-    "population": 450000
+    "population": 1275857
   },
   {
     "id": "gl-irbid",
@@ -9964,7 +10001,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 35.845,
     "isDomestic": false,
     "waqiSlug": "irbid",
-    "population": 450000
+    "population": 569068
   },
   {
     "id": "gl-zarqa",
@@ -9975,7 +10012,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 36.0865,
     "isDomestic": false,
     "waqiSlug": "zarqa",
-    "population": 450000
+    "population": 792665
   },
   {
     "id": "gl-utrecht",
@@ -9986,7 +10023,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.1282,
     "isDomestic": false,
     "waqiSlug": "utrecht",
-    "population": 359370
+    "population": 376435
   },
   {
     "id": "gl-nijmegen",
@@ -9997,7 +10034,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.8578,
     "isDomestic": false,
     "waqiSlug": "nijmegen",
-    "population": 177000
+    "population": 177359
   },
   {
     "id": "gl-haarlem",
@@ -10008,7 +10045,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.6423,
     "isDomestic": false,
     "waqiSlug": "haarlem",
-    "population": 161000
+    "population": 162543
   },
   {
     "id": "gl-eindhoven",
@@ -10019,7 +10056,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.4723,
     "isDomestic": false,
     "waqiSlug": "eindhoven",
-    "population": 238000
+    "population": 235691
   },
   {
     "id": "gl-rotterdam",
@@ -10030,7 +10067,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.4792,
     "isDomestic": false,
     "waqiSlug": "rotterdam",
-    "population": 651631
+    "population": 868135
   },
   {
     "id": "gl-dordrecht",
@@ -10041,7 +10078,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.7082,
     "isDomestic": false,
     "waqiSlug": "dordrecht",
-    "population": 450000
+    "population": 119260
   },
   {
     "id": "gl-breda",
@@ -10052,7 +10089,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.781,
     "isDomestic": false,
     "waqiSlug": "breda",
-    "population": 184000
+    "population": 184126
   },
   {
     "id": "gl-groningen",
@@ -10063,7 +10100,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 6.5789,
     "isDomestic": false,
     "waqiSlug": "groningen",
-    "population": 233000
+    "population": 244807
   },
   {
     "id": "gl-maastricht",
@@ -10074,7 +10111,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.6758,
     "isDomestic": false,
     "waqiSlug": "maastricht",
-    "population": 450000
+    "population": 122378
   },
   {
     "id": "gl-the-hague",
@@ -10085,7 +10122,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 4.2892,
     "isDomestic": false,
     "waqiSlug": "the-hague",
-    "population": 548320
+    "population": 474292
   },
   {
     "id": "gl-novi-sad",
@@ -10096,7 +10133,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 19.8369,
     "isDomestic": false,
     "waqiSlug": "novi-sad",
-    "population": 450000
+    "population": 215400
   },
   {
     "id": "gl-nis",
@@ -10107,7 +10144,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 21.9133,
     "isDomestic": false,
     "waqiSlug": "nis",
-    "population": 450000
+    "population": 250000
   },
   {
     "id": "gl-belgrade",
@@ -10118,7 +10155,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 20.4632,
     "isDomestic": false,
     "waqiSlug": "belgrade",
-    "population": 1374000
+    "population": 1273651
   },
   {
     "id": "gl-karachi",
@@ -10129,7 +10166,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 67.0104,
     "isDomestic": false,
     "waqiSlug": "karachi",
-    "population": 450000
+    "population": 11624219
   },
   {
     "id": "gl-peshawar",
@@ -10140,7 +10177,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 71.5785,
     "isDomestic": false,
     "waqiSlug": "peshawar",
-    "population": 450000
+    "population": 4758762
   },
   {
     "id": "gl-islamabad",
@@ -10151,7 +10188,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 73.1182,
     "isDomestic": false,
     "waqiSlug": "islamabad",
-    "population": 450000
+    "population": 601600
   },
   {
     "id": "gl-lahore",
@@ -10162,7 +10199,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 74.3507,
     "isDomestic": false,
     "waqiSlug": "lahore",
-    "population": 450000
+    "population": 13004135
   },
   {
     "id": "gl-bloemfontein",
@@ -10173,7 +10210,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 26.2419,
     "isDomestic": false,
     "waqiSlug": "bloemfontein",
-    "population": 556000
+    "population": 556637
   },
   {
     "id": "gl-durban",
@@ -10184,7 +10221,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 31.0292,
     "isDomestic": false,
     "waqiSlug": "durban",
-    "population": 3120000
+    "population": 3338026
   },
   {
     "id": "gl-dushanbe",
@@ -10195,7 +10232,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 68.7759,
     "isDomestic": false,
     "waqiSlug": "dushanbe",
-    "population": 450000
+    "population": 679400
   },
   {
     "id": "gl-lviv",
@@ -10206,7 +10243,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 24.0155,
     "isDomestic": false,
     "waqiSlug": "lviv",
-    "population": 721000
+    "population": 986000
   },
   {
     "id": "gl-valladolid",
@@ -10217,7 +10254,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -4.7303,
     "isDomestic": false,
     "waqiSlug": "valladolid",
-    "population": 298866
+    "population": 300618
   },
   {
     "id": "gl-yangon",
@@ -10228,7 +10265,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 96.1445,
     "isDomestic": false,
     "waqiSlug": "yangon",
-    "population": 450000
+    "population": 4477638
   },
   {
     "id": "gl-haiphong",
@@ -10239,7 +10276,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 106.6298,
     "isDomestic": false,
     "waqiSlug": "haiphong",
-    "population": 450000
+    "population": 2625200
   },
   {
     "id": "gl-bandar-abbas",
@@ -10250,7 +10287,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 56.3389,
     "isDomestic": false,
     "waqiSlug": "bandar-abbas",
-    "population": 450000
+    "population": 352173
   },
   {
     "id": "gl-thrissur",
@@ -10261,7 +10298,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 76.2159,
     "isDomestic": false,
     "waqiSlug": "thrissur",
-    "population": 450000
+    "population": 315957
   },
   {
     "id": "gl-shillong",
@@ -10272,7 +10309,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 91.8943,
     "isDomestic": false,
     "waqiSlug": "shillong",
-    "population": 450000
+    "population": 143229
   },
   {
     "id": "gl-ecatepec-de-morelos",
@@ -10283,7 +10320,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -99.0824,
     "isDomestic": false,
     "waqiSlug": "ecatepec-de-morelos",
-    "population": 450000
+    "population": 1645352
   },
   {
     "id": "gl-biratnagar",
@@ -10294,7 +10331,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 87.2701,
     "isDomestic": false,
     "waqiSlug": "biratnagar",
-    "population": 450000
+    "population": 244750
   },
   {
     "id": "gl-algiers",
@@ -10305,7 +10342,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 3.0391,
     "isDomestic": false,
     "waqiSlug": "algiers",
-    "population": 450000
+    "population": 2364230
   },
   {
     "id": "gl-ashgabat",
@@ -10316,7 +10353,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 58.3879,
     "isDomestic": false,
     "waqiSlug": "ashgabat",
-    "population": 450000
+    "population": 1030063
   },
   {
     "id": "gl-zaragoza",
@@ -10327,7 +10364,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.8711,
     "isDomestic": false,
     "waqiSlug": "zaragoza",
-    "population": 666880
+    "population": 686986
   },
   {
     "id": "gl-dunedin",
@@ -10338,7 +10375,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 170.5177,
     "isDomestic": false,
     "waqiSlug": "dunedin",
-    "population": 450000
+    "population": 132800
   },
   {
     "id": "gl-dijon",
@@ -10349,7 +10386,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 5.0411,
     "isDomestic": false,
     "waqiSlug": "dijon",
-    "population": 156000
+    "population": 159941
   },
   {
     "id": "gl-caen",
@@ -10360,7 +10397,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.3911,
     "isDomestic": false,
     "waqiSlug": "caen",
-    "population": 105000
+    "population": 110624
   },
   {
     "id": "gl-kabul",
@@ -10371,7 +10408,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 69.2046,
     "isDomestic": false,
     "waqiSlug": "kabul",
-    "population": 450000
+    "population": 4434550
   },
   {
     "id": "gl-nakhon-pathom",
@@ -10382,7 +10419,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 100.058,
     "isDomestic": false,
     "waqiSlug": "nakhon-pathom",
-    "population": 450000
+    "population": 117927
   },
   {
     "id": "gl-nagpur",
@@ -10393,18 +10430,18 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 79.073,
     "isDomestic": false,
     "waqiSlug": "nagpur",
-    "population": 2405000
+    "population": 2405665
   },
   {
     "id": "gl-mysore",
     "nameZh": "迈索尔",
     "nameEn": "Mysore",
     "country": "IN",
-    "latitude": 12.9551,
-    "longitude": 77.5529,
+    "latitude": 12.2979,
+    "longitude": 76.6393,
     "isDomestic": false,
     "waqiSlug": "mysore",
-    "population": 450000
+    "population": 920550
   },
   {
     "id": "gl-canberra",
@@ -10415,7 +10452,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 149.1316,
     "isDomestic": false,
     "waqiSlug": "canberra",
-    "population": 456652
+    "population": 367752
   },
   {
     "id": "gl-thessaloniki",
@@ -10426,7 +10463,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 22.9453,
     "isDomestic": false,
     "waqiSlug": "thessaloniki",
-    "population": 824676
+    "population": 317778
   },
   {
     "id": "gl-hue",
@@ -10437,7 +10474,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 107.5964,
     "isDomestic": false,
     "waqiSlug": "hue",
-    "population": 450000
+    "population": 1380000
   },
   {
     "id": "gl-chelyabinsk",
@@ -10448,7 +10485,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 61.4248,
     "isDomestic": false,
     "waqiSlug": "chelyabinsk",
-    "population": 450000
+    "population": 1202371
   },
   {
     "id": "gl-nizhniy-novgorod",
@@ -10459,7 +10496,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 43.9831,
     "isDomestic": false,
     "waqiSlug": "nizhniy-novgorod",
-    "population": 450000
+    "population": 1259013
   },
   {
     "id": "gl-krasnoyarsk",
@@ -10470,7 +10507,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 92.8605,
     "isDomestic": false,
     "waqiSlug": "krasnoyarsk",
-    "population": 450000
+    "population": 1090811
   },
   {
     "id": "gl-tomsk",
@@ -10481,7 +10518,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 85.03,
     "isDomestic": false,
     "waqiSlug": "tomsk",
-    "population": 450000
+    "population": 574002
   },
   {
     "id": "gl-novosibirsk",
@@ -10492,7 +10529,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 82.938,
     "isDomestic": false,
     "waqiSlug": "novosibirsk",
-    "population": 1625631
+    "population": 1612833
   },
   {
     "id": "gl-bamako",
@@ -10503,7 +10540,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -8.0369,
     "isDomestic": false,
     "waqiSlug": "bamako",
-    "population": 450000
+    "population": 4227569
   },
   {
     "id": "gl-tbilisi",
@@ -10514,7 +10551,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 44.7997,
     "isDomestic": false,
     "waqiSlug": "tbilisi",
-    "population": 450000
+    "population": 1331485
   },
   {
     "id": "gl-guatemala-city",
@@ -10525,7 +10562,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -90.517,
     "isDomestic": false,
     "waqiSlug": "guatemala-city",
-    "population": 450000
+    "population": 994938
   },
   {
     "id": "gl-vitoria",
@@ -10536,7 +10573,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -40.3329,
     "isDomestic": false,
     "waqiSlug": "vitoria",
-    "population": 450000
+    "population": 312656
   },
   {
     "id": "gl-eskisehir",
@@ -10547,7 +10584,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 30.5259,
     "isDomestic": false,
     "waqiSlug": "eskisehir",
-    "population": 450000
+    "population": 921630
   },
   {
     "id": "gl-almaty",
@@ -10558,7 +10595,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 76.851,
     "isDomestic": false,
     "waqiSlug": "almaty",
-    "population": 450000
+    "population": 1977011
   },
   {
     "id": "gl-conakry",
@@ -10569,7 +10606,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -13.6364,
     "isDomestic": false,
     "waqiSlug": "conakry",
-    "population": 450000
+    "population": 1928389
   },
   {
     "id": "gl-abidjan",
@@ -10580,7 +10617,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -4.0083,
     "isDomestic": false,
     "waqiSlug": "abidjan",
-    "population": 450000
+    "population": 6321017
   },
   {
     "id": "gl-accra",
@@ -10591,7 +10628,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": -0.1707,
     "isDomestic": false,
     "waqiSlug": "accra",
-    "population": 450000
+    "population": 1963264
   },
   {
     "id": "gl-kuantan",
@@ -10602,7 +10639,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 103.2965,
     "isDomestic": false,
     "waqiSlug": "kuantan",
-    "population": 450000
+    "population": 548014
   },
   {
     "id": "gl-miri",
@@ -10613,7 +10650,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 113.9949,
     "isDomestic": false,
     "waqiSlug": "miri",
-    "population": 450000
+    "population": 300543
   },
   {
     "id": "gl-george-town",
@@ -10624,7 +10661,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 100.3896,
     "isDomestic": false,
     "waqiSlug": "george-town",
-    "population": 450000
+    "population": 158336
   },
   {
     "id": "gl-klang",
@@ -10635,7 +10672,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 101.4131,
     "isDomestic": false,
     "waqiSlug": "klang",
-    "population": 450000
+    "population": 240016
   },
   {
     "id": "gl-malacca",
@@ -10646,7 +10683,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 102.2571,
     "isDomestic": false,
     "waqiSlug": "malacca",
-    "population": 450000
+    "population": 579000
   },
   {
     "id": "gl-taiping",
@@ -10657,7 +10694,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 100.6791,
     "isDomestic": false,
     "waqiSlug": "taiping",
-    "population": 450000
+    "population": 217647
   },
   {
     "id": "gl-alor-setar",
@@ -10668,7 +10705,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 100.3468,
     "isDomestic": false,
     "waqiSlug": "alor-setar",
-    "population": 450000
+    "population": 417800
   },
   {
     "id": "gl-kota-bharu",
@@ -10679,7 +10716,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 102.2492,
     "isDomestic": false,
     "waqiSlug": "kota-bharu",
-    "population": 314964
+    "population": 568900
   },
   {
     "id": "gl-kuching",
@@ -10690,7 +10727,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 110.389,
     "isDomestic": false,
     "waqiSlug": "kuching",
-    "population": 325132
+    "population": 402738
   },
   {
     "id": "gl-seremban",
@@ -10701,7 +10738,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 101.9685,
     "isDomestic": false,
     "waqiSlug": "seremban",
-    "population": 555935
+    "population": 372917
   },
   {
     "id": "gl-ipoh",
@@ -10712,7 +10749,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 101.1135,
     "isDomestic": false,
     "waqiSlug": "ipoh",
-    "population": 657892
+    "population": 759952
   },
   {
     "id": "gl-johor-bahru",
@@ -10723,7 +10760,7 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "longitude": 103.736,
     "isDomestic": false,
     "waqiSlug": "johor-bahru",
-    "population": 497067
+    "population": 858118
   }
 ];
 

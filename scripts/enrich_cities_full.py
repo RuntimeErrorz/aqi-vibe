@@ -58,9 +58,10 @@ for c in cities:
                 if name.startswith(k) or k.startswith(name):
                     pop = v
                     break
-        if not pop:
-            pop = 2500000  # realistic fallback
-        c['population'] = pop
+        if pop and pop > 0:
+            c['population'] = pop
+        else:
+            c.pop('population', None)
         domestic_count += 1
     else:
         cid = c['id']
@@ -84,11 +85,11 @@ for c in cities:
             c['nameZh'] = zh
             translated_count += 1
         
-        # Fallback population for any international city
-        if not pop:
-            pop = 450000
-        
-        c['population'] = pop
+        # 严禁伪造人口兜底：无权威数据时诚实移除 population 字段
+        if pop and pop > 0:
+            c['population'] = pop
+        else:
+            c.pop('population', None)
         global_count += 1
 
 print(f"Enriched: {domestic_count} domestic, {global_count} global cities.")
@@ -102,10 +103,10 @@ else:
     print("SUCCESS: 100% of cities have valid population >= 10,000!")
 
 # Population tier statistics
-p_1000w = len([c for c in cities if c['population'] >= 10000000])
-p_500w = len([c for c in cities if c['population'] >= 5000000])
-p_100w = len([c for c in cities if c['population'] >= 1000000])
-p_10w = len([c for c in cities if c['population'] >= 100000])
+p_1000w = len([c for c in cities if c.get('population', 0) >= 10000000])
+p_500w = len([c for c in cities if c.get('population', 0) >= 5000000])
+p_100w = len([c for c in cities if c.get('population', 0) >= 1000000])
+p_10w = len([c for c in cities if c.get('population', 0) >= 100000])
 print(f"Stats: ≥1000万: {p_1000w}, ≥500万: {p_500w}, ≥100万: {p_100w}, ≥10万: {p_10w}")
 
 # Format new array

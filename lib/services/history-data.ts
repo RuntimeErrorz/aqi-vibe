@@ -386,6 +386,7 @@ export interface CityRankingItem {
   countryFlag: string;
   province?: string;
   population?: number;
+  populationScope?: 'metro';
   isDomestic: boolean;
   year: number;
   pm25Avg: number;
@@ -460,6 +461,7 @@ export function getAllCitiesRanking(
       countryFlag: countryMeta.flag,
       province: city.province,
       population: city.population,
+      populationScope: city.populationScope,
       isDomestic: city.isDomestic,
       year: yearObj.year,
       pm25Avg: yearObj.pm25Avg,

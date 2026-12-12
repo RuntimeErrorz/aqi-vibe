@@ -28,6 +28,7 @@ export interface RankedCityItem {
   pm25: number;
   stationsCount: number;
   population?: number;
+  populationScope?: 'metro';
   repAqiUS?: number;
   repAqiCN?: number;
   repPm25AqiUS?: number;
@@ -511,6 +512,7 @@ function computeRankingSnapshot(stations: any[], isRefreshing = false): RankingA
       pm25: cityPm25Conc,
       stationsCount: validStations.length,
       population: item.city.population,
+      populationScope: item.city.populationScope,
       repAqiUS,
       repAqiCN,
       repPm25AqiUS,

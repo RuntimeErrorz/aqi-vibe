@@ -130,6 +130,7 @@ export interface CityMeta {
   isDomestic: boolean;
   waqiSlug?: string;
   population?: number;
+  populationScope?: 'metro';
 }
 
 export interface AnnualTrend {

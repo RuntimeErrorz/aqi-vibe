@@ -381,6 +381,7 @@ export function buildRankingSnapshotFromDraft(
       pm25: cityPm25Conc,
       stationsCount: validStations.length,
       population: city.population,
+      populationScope: city.populationScope,
       repAqiUS,
       repAqiCN,
       repPm25AqiUS,
