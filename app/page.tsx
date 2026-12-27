@@ -1272,11 +1272,6 @@ function DashboardPageContent() {
                   {evaluation.aqi > 0 ? evaluation.aqi : '-'}
                 </span>
                 <span className="text-slate-500 text-sm font-bold uppercase">AQI</span>
-                {onlyPm25 && (
-                  <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-md font-bold bg-sky-100 text-sky-700 border border-sky-200/80 ml-1">
-                    仅看 PM2.5
-                  </span>
-                )}
               </div>
 
               <div className="flex flex-col">

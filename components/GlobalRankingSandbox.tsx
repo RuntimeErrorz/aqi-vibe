@@ -396,13 +396,8 @@ export function GlobalRankingSandbox({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2 min-w-0">
             <Trophy className="w-5 h-5 text-amber-500 shrink-0" />
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center flex-wrap gap-1.5">
-              <span>全球空气质量排行榜</span>
-              {onlyPm25 && (
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold border border-sky-200/80">
-                  仅看 PM2.5
-                </span>
-              )}
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              全球空气质量排行榜
             </h2>
           </div>
           {/* 移动端每页条数放在标题行右侧，与日历榜/实时榜保持一致 */}
