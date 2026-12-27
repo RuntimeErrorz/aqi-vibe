@@ -315,7 +315,7 @@ function HistoryPageContent() {
               setSelectedCityId(newCity.id);
               setActiveCityId(newCity.id);
             }}
-            placeholder={`搜索国内 ${DOMESTIC_CITY_COUNT} 城市或全球 ${GLOBAL_CITY_COUNT} 城市历史档案 (如: 成都 / 北京 / Tokyo)...`}
+            placeholder={`搜索国内 ${DOMESTIC_CITY_COUNT} 城市或全球 ${GLOBAL_CITY_COUNT} 城市历史数据 (如: 成都 / 北京 / Tokyo)...`}
             className="w-full sm:flex-1"
             filterCity={(c) => !summaryReady || hasCityHistory(c.id)}
           />
@@ -441,7 +441,7 @@ function HistoryPageContent() {
           <div className="flex-1 min-w-0 lg:pr-3">
             <div className="flex items-center justify-between gap-1.5">
               <p className="text-[11px] sm:text-xs text-slate-500 font-medium leading-tight">
-                {isBaselineYear ? '治理监测基准' : `治理改善成效 ${firstYearObj ? `(较 ${firstYearObj.year})` : ''}`}
+                {isBaselineYear ? '基准年份' : `较基准年变化 ${firstYearObj ? `(较 ${firstYearObj.year})` : ''}`}
               </p>
               {isBaselineYear ? (
                 <Gauge className="w-4 h-4 text-slate-400/50 shrink-0 lg:hidden" />
@@ -485,7 +485,7 @@ function HistoryPageContent() {
                   )}
                 </span>
               ) : (
-                'PM2.5 真实演进轨迹'
+                'PM2.5 年际变化'
               )}
             </p>
           </div>

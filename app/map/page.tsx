@@ -16,7 +16,7 @@ const AirMap = dynamic(() => import('@/components/AirMap'), {
   loading: () => (
     <div className="w-full h-[440px] sm:h-[480px] lg:h-full rounded-2xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-500 shadow-sm">
       <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p className="text-xs sm:text-sm font-medium">正在加载全景瓦片底图与监测坐标...</p>
+      <p className="text-xs sm:text-sm font-medium">正在加载地图与监测坐标...</p>
     </div>
   ),
 });
@@ -141,7 +141,7 @@ function MapPageContent() {
                 </div>
                 <div className="flex items-center space-x-2">
                   <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                    全景空气质量
+                    空气质量地图
                   </h1>
                   <span
                     className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap"
@@ -240,7 +240,7 @@ function MapPageContent() {
                     title={
                       favoriteCityId === focusCity.id
                         ? '当前焦点城市已是您的默认最爱城市'
-                        : `将 ${focusCity.nameZh} 设为最爱城市（城市实况与实时全景默认定位至此）`
+                        : `将 ${focusCity.nameZh} 设为最爱城市（城市实况与实时地图默认定位至此）`
                     }
                   >
                     <Heart
@@ -271,7 +271,7 @@ function MapPageContent() {
             ) : (
               <div className="w-full h-[440px] sm:h-[480px] lg:h-full rounded-2xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-500 shadow-sm">
                 <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-                <p className="text-xs sm:text-sm font-medium">正在定位目标城市与全景瓦片底图...</p>
+                <p className="text-xs sm:text-sm font-medium">正在定位目标城市与地图...</p>
               </div>
             )}
 
@@ -323,7 +323,7 @@ export default function MapPage() {
     <Suspense
       fallback={
         <div className="min-h-[60vh] flex items-center justify-center text-slate-500 text-xs">
-          正在加载全景地图...
+          正在加载地图...
         </div>
       }
     >

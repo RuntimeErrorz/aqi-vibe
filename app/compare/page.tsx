@@ -242,7 +242,7 @@ function ComparePageContent() {
             <div className="flex items-center space-x-2">
               <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center space-x-2">
                 <BarChart3 className="w-5 h-5 text-sky-600" />
-                <span>重点城市空气质量改善横向对比</span>
+                <span>多城市空气质量对比</span>
               </h2>
             </div>
 
@@ -336,7 +336,7 @@ function ComparePageContent() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 mb-3">
               <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center space-x-2">
                 <BarChart3 className="w-4 h-4 text-sky-600 shrink-0" />
-                <span>年际 PM2.5 浓度改善轨迹对比</span>
+                <span>年际 PM2.5 趋势对比</span>
               </h3>
               <span className="text-[11px] sm:text-xs text-slate-500 font-medium whitespace-nowrap">
                 单位: μg/m³ (年均综合实测)
@@ -352,7 +352,7 @@ function ComparePageContent() {
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h3 className="text-sm sm:text-base font-bold text-slate-900 flex items-center space-x-2">
                 <BarChart3 className="w-4 h-4 text-purple-600 shrink-0" />
-                <span>污染物实测构成雷达</span>
+                <span>污染物构成对比</span>
               </h3>
 
               <div className="flex items-center space-x-1.5">
@@ -391,7 +391,7 @@ export default function ComparePage() {
       fallback={
         <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-3">
           <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
-          <p className="text-xs text-slate-500 font-medium">正在加载全球对比沙盘...</p>
+          <p className="text-xs text-slate-500 font-medium">正在加载全球对比...</p>
         </div>
       }
     >

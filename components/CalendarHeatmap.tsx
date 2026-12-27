@@ -579,10 +579,6 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   ) => {
     const actualRank = (currentPage - 1) * pageSize + index + 1;
     const meta = formatDateMeta(item.date);
-    // 精简首要污染物括号说明（如 "PM2.5 (细颗粒物)" -> "PM2.5"），杜绝窄屏截断成 "(细..."
-    const shortPrimary = item.primaryPollutantName
-      ? item.primaryPollutantName.replace(/\s*[（(].*?[）)]\s*$/, '').trim()
-      : '';
 
     return (
       <div
@@ -630,30 +626,19 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
           </div>
         </div>
 
-        {/* 第二行：满宽污染物实测明细（与日期左齐，杜绝被右侧挤压换行及悬空圆点） + 首要污染物 */}
-        <div className="pl-8 flex items-center justify-between gap-2 text-xs leading-tight">
-          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-slate-400 min-w-0">
+        {/* 第二行：满宽污染物实测明细（与日期左齐，最好/最差两榜展示口径完全一致） */}
+        <div className="pl-8 flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-slate-400 leading-tight">
+          <span className="whitespace-nowrap">
+            PM2.5 <b className="text-slate-700 font-semibold tabular-nums">{item.pm25 ?? '--'}</b>
+          </span>
+          {item.pm10 !== undefined && (
             <span className="whitespace-nowrap">
-              PM2.5 <b className="text-slate-700 font-semibold tabular-nums">{item.pm25 ?? '--'}</b>
+              PM10 <b className="text-slate-700 font-semibold tabular-nums">{item.pm10}</b>
             </span>
-            {item.pm10 !== undefined && (
-              <span className="whitespace-nowrap">
-                PM10 <b className="text-slate-700 font-semibold tabular-nums">{item.pm10}</b>
-              </span>
-            )}
-            {item.o3 !== undefined && (
-              <span className="whitespace-nowrap">
-                O₃ <b className="text-slate-700 font-semibold tabular-nums">{item.o3}</b>
-              </span>
-            )}
-          </div>
-
-          {shortPrimary && item.aqi > 50 && (
-            <span
-              className="text-[11px] text-slate-400 whitespace-nowrap shrink-0"
-              title={`首要污染物: ${item.primaryPollutantName}`}
-            >
-              首要 <b className="text-slate-600 font-semibold">{shortPrimary}</b>
+          )}
+          {item.o3 !== undefined && (
+            <span className="whitespace-nowrap">
+              O₃ <b className="text-slate-700 font-semibold tabular-nums">{item.o3}</b>
             </span>
           )}
         </div>
@@ -880,13 +865,13 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             <div className="flex items-center space-x-2">
               <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
               <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-                年度空气质量极值天气排行
+                年度空气质量排行
               </h4>
             </div>
 
             {/* 每页条数下拉 */}
             <div className="flex items-center space-x-2 text-xs">
-              <span className="text-slate-400 font-medium text-[11px] hidden xs:inline">展示规格:</span>
+              <span className="text-slate-400 font-medium text-[11px] hidden xs:inline">每页:</span>
               <select
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))}
@@ -907,7 +892,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 <div className="flex items-center space-x-1.5 min-w-0">
                   <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
-                    空气最清新天气榜 (最好)
+                    空气质量最好
                   </span>
                   <span className="text-[10px] text-emerald-700 font-bold bg-emerald-100/80 px-1.5 py-0.5 rounded shrink-0">
                     最低 AQI {bestDays[0]?.aqi ?? '--'}
@@ -921,12 +906,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-emerald-100/60 text-[11px] text-slate-400 flex-wrap gap-2">
-                <span>
-                  第 {(bestPage - 1) * pageSize + 1} ~{' '}
-                  {Math.min(bestPage * pageSize, bestDays.length)} 天 / 共{' '}
-                  {bestDays.length} 天
-                </span>
+              <div className="flex items-center justify-center pt-2 border-t border-emerald-100/60">
                 <PaginationJumper
                   currentPage={bestPage}
                   totalPages={bestTotalPages}
@@ -942,7 +922,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 <div className="flex items-center space-x-1.5 min-w-0">
                   <Flame className="w-4 h-4 text-rose-500 shrink-0" />
                   <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
-                    污染最严重天气榜 (最差)
+                    空气质量最差
                   </span>
                   <span className="text-[10px] text-rose-700 font-bold bg-rose-100/80 px-1.5 py-0.5 rounded shrink-0">
                     最高 AQI {worstDays[0]?.aqi ?? '--'}
@@ -956,12 +936,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-rose-100/60 text-[11px] text-slate-400 flex-wrap gap-2">
-                <span>
-                  第 {(worstPage - 1) * pageSize + 1} ~{' '}
-                  {Math.min(worstPage * pageSize, worstDays.length)} 天 / 共{' '}
-                  {worstDays.length} 天
-                </span>
+              <div className="flex items-center justify-center pt-2 border-t border-rose-100/60">
                 <PaginationJumper
                   currentPage={worstPage}
                   totalPages={worstTotalPages}

@@ -412,14 +412,32 @@ export function GlobalRankingSandbox({
     );
   };
 
+  const pageSizeSelect = (
+    <select
+      value={pageSize}
+      onChange={(e) => {
+        setPageSize(Number(e.target.value));
+        setCurrentPage(1);
+      }}
+      aria-label="设置每页显示条数"
+      title="设置每页显示条数"
+      className="h-8 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-sky-500 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
+    >
+      <option value={10}>10条/页</option>
+      <option value={15}>15条/页</option>
+      <option value={30}>30条/页</option>
+      <option value={50}>50条/页</option>
+    </select>
+  );
+
   return (
-    <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3.5">
+    <div className="glass-panel rounded-2xl p-3 sm:p-5 space-y-3.5">
       {/* 头部标题与主 Tab 切换 */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <div className="flex items-center space-x-2">
-            <Trophy className="w-5 h-5 text-amber-500" />
-            <h2 className="text-lg font-bold text-slate-900 flex items-center flex-wrap gap-1.5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 min-w-0">
+            <Trophy className="w-5 h-5 text-amber-500 shrink-0" />
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center flex-wrap gap-1.5">
               <span>全球空气质量排行榜</span>
               {onlyPm25 && (
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold border border-sky-200/80">
@@ -428,10 +446,13 @@ export function GlobalRankingSandbox({
               )}
             </h2>
           </div>
+          {/* 移动端每页条数放在标题行右侧，与日历榜/实时榜保持一致 */}
+          <div className="md:hidden shrink-0">{pageSizeSelect}</div>
         </div>
 
-        {/* 城市榜 vs 国家榜 切换器 */}
-        <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
+        {/* 城市榜 vs 国家榜 切换器 + 桌面端每页条数 */}
+        <div className="flex items-center gap-2">
+          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
           <button
             onClick={() => handleTabSwitch('cities')}
             className={`flex items-center justify-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -442,7 +463,7 @@ export function GlobalRankingSandbox({
           >
             <Building2 className="w-3.5 h-3.5 shrink-0" />
             <span className="sm:hidden whitespace-nowrap">城市榜 ({rawCities.length || TOTAL_CITY_COUNT})</span>
-            <span className="hidden sm:inline whitespace-nowrap">城市精细榜 ({rawCities.length || TOTAL_CITY_COUNT}城)</span>
+            <span className="hidden sm:inline whitespace-nowrap">城市榜 ({rawCities.length || TOTAL_CITY_COUNT}城)</span>
           </button>
           <button
             onClick={() => handleTabSwitch('countries')}
@@ -454,8 +475,10 @@ export function GlobalRankingSandbox({
           >
             <Globe className="w-3.5 h-3.5 shrink-0" />
             <span className="sm:hidden whitespace-nowrap">国家榜 ({rawCountries.length || Object.keys(COUNTRIES_META).length})</span>
-            <span className="hidden sm:inline whitespace-nowrap">国家/地区综合榜 ({rawCountries.length || Object.keys(COUNTRIES_META).length}国)</span>
+            <span className="hidden sm:inline whitespace-nowrap">国家/地区榜 ({rawCountries.length || Object.keys(COUNTRIES_META).length}国)</span>
           </button>
+          </div>
+          <div className="hidden md:block shrink-0">{pageSizeSelect}</div>
         </div>
       </div>
 
@@ -598,8 +621,8 @@ export function GlobalRankingSandbox({
                   }`}
                   title={
                     sortOrder === 'asc'
-                      ? '当前按最优在前排序，点击切换为最严峻在前'
-                      : '当前按最严峻在前排序，点击切换为最优在前'
+                      ? '当前按最好在前排序，点击切换为最差在前'
+                      : '当前按最差在前排序，点击切换为最好在前'
                   }
                   aria-label={sortOrder === 'asc' ? '当前正序，点击切换逆序' : '当前逆序，点击切换正序'}
                 >
@@ -740,7 +763,7 @@ export function GlobalRankingSandbox({
                                     ? 'bg-sky-100 text-sky-700'
                                     : 'bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-600'
                                 }`}
-                                title={selectedCityIds.includes(c.id) ? '已加入沙盘，点击移出' : '加入沙盘对比'}
+                                title={selectedCityIds.includes(c.id) ? '已选对比，点击移出' : '加入对比'}
                               >
                                 {selectedCityIds.includes(c.id) ? (
                                   <Check className="w-3.5 h-3.5 text-sky-600" />
@@ -777,7 +800,7 @@ export function GlobalRankingSandbox({
                                   {co.nameZh} ({co.nameEn})
                                 </div>
                                 <div className="text-[10px] text-slate-500">
-                                  纳入 {co.cityCount} 城 · 最清洁: {co.cleanestCity.nameZh}
+                                  纳入 {co.cityCount} 城 · 最好: {co.cleanestCity.nameZh}
                                 </div>
                               </div>
                             </div>
@@ -1015,7 +1038,7 @@ export function GlobalRankingSandbox({
                           {isSelectedInSandbox ? (
                             <>
                               <Check className="w-3 h-3 shrink-0" />
-                              <span className="whitespace-nowrap">已在沙盘</span>
+                              <span className="whitespace-nowrap">已选对比</span>
                             </>
                           ) : (
                             <>
@@ -1059,8 +1082,8 @@ export function GlobalRankingSandbox({
                 {renderSortableTh('aqi', onlyPm25 ? '全国 PM2.5 AQI' : '全国平均 AQI', 'min-w-[110px]')}
                 {renderSortableTh('pm25', 'PM2.5 全国均值 (μg/m³)', 'min-w-[130px]')}
                 {renderSortableTh('goodRatio', '平均优良达标率', 'min-w-[110px]')}
-                <th className="py-3.5 px-3 min-w-[170px] whitespace-nowrap">最清洁代表城市</th>
-                <th className="py-3.5 px-3 min-w-[170px] whitespace-nowrap">污染最重代表城市</th>
+                <th className="py-3.5 px-3 min-w-[170px] whitespace-nowrap">空气最好城市</th>
+                <th className="py-3.5 px-3 min-w-[170px] whitespace-nowrap">空气最差城市</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1157,7 +1180,7 @@ export function GlobalRankingSandbox({
                               onAddCity(cItem.cleanestCity.id);
                             }}
                             className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-sky-100 text-slate-600 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
-                            title="加入对比沙盘"
+                            title="加入对比"
                           >
                             +对比
                           </button>
@@ -1184,7 +1207,7 @@ export function GlobalRankingSandbox({
                               onAddCity(cItem.worstCity.id);
                             }}
                             className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-sky-100 text-slate-600 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
-                            title="加入对比沙盘"
+                            title="加入对比"
                           >
                             +对比
                           </button>
@@ -1200,31 +1223,8 @@ export function GlobalRankingSandbox({
         </>
       )}
 
-      {/* 分页控制栏 */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 text-xs text-slate-500">
-        <div className="flex items-center space-x-2">
-          <span>
-            共 <span className="font-bold text-slate-800">{totalItems}</span> {activeTab === 'cities' ? '城' : '国'}
-          </span>
-          <span className="text-slate-300">·</span>
-          <div className="flex items-center space-x-1">
-            <span>每页:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setCurrentPage(1);
-              }}
-              className="bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-xs text-slate-700 cursor-pointer"
-            >
-              <option value={10}>10条</option>
-              <option value={15}>15条</option>
-              <option value={30}>30条</option>
-              <option value={50}>50条</option>
-            </select>
-          </div>
-        </div>
-
+      {/* 分页控制栏：居中翻页 */}
+      <div className="flex items-center justify-center pt-2 border-t border-slate-100">
         <PaginationJumper
           currentPage={currentPage}
           totalPages={totalPages}

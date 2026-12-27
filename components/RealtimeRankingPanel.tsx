@@ -795,7 +795,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
               }`}
             >
               <Leaf className="w-3.5 h-3.5 shrink-0" />
-              <span>{scope === 'global' ? '全球空气最清新' : '全国空气最清新'}</span>
+              <span>{scope === 'global' ? '全球空气质量最好' : '全国空气质量最好'}</span>
             </button>
             <button
               type="button"
@@ -807,7 +807,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
               }`}
             >
               <Flame className="w-3.5 h-3.5 shrink-0" />
-              <span>{scope === 'global' ? '全球污染最严峻' : '全国污染最严峻'}</span>
+              <span>{scope === 'global' ? '全球空气质量最差' : '全国空气质量最差'}</span>
             </button>
           </div>
 
@@ -820,17 +820,11 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             >
             <div>
               {/* 子标题条 */}
-              <div className="flex items-center justify-between pb-2 border-b border-emerald-100/80 px-1 flex-wrap gap-2">
-                <div className="flex items-center space-x-1.5">
-                  <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <h3 className="text-sm font-bold text-slate-900">
-                    {scope === 'global' ? '全球空气最清新' : '全国空气最清新'}
-                  </h3>
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded-md">
-                    第 {(cleanPage - 1) * pageSize + 1} - {Math.min(cleanPage * pageSize, filteredCleanest.length)} 名
-                  </span>
-                </div>
-                <span className="text-xs text-slate-400">共 {filteredCleanest.length} 城</span>
+              <div className="flex items-center space-x-1.5 pb-2 border-b border-emerald-100/80 px-1">
+                <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  {scope === 'global' ? '全球空气质量最好' : '全国空气质量最好'}
+                </h3>
               </div>
 
               {/* 列表行 */}
@@ -845,10 +839,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
 
             {/* 左栏底部分页器 */}
             {cleanTotalPages > 1 && (
-              <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 text-xs px-1 flex-wrap gap-2">
-                <span className="text-slate-400">
-                  共 {filteredCleanest.length} 项
-                </span>
+              <div className="flex items-center justify-center pt-2 border-t border-emerald-100/80 px-1">
                 <PaginationJumper
                   currentPage={cleanPage}
                   totalPages={cleanTotalPages}
@@ -867,17 +858,11 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
           >
             <div>
               {/* 子标题条 */}
-              <div className="flex items-center justify-between pb-2 border-b border-rose-100/80 px-1 flex-wrap gap-2">
-                <div className="flex items-center space-x-1.5">
-                  <Flame className="w-4 h-4 text-rose-600 shrink-0" />
-                  <h3 className="text-sm font-bold text-slate-900">
-                    {scope === 'global' ? '全球污染最严峻' : '全国污染最严峻'}
-                  </h3>
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-rose-700 bg-rose-100/80 px-1.5 py-0.5 rounded-md">
-                    第 {(pollutedPage - 1) * pageSize + 1} - {Math.min(pollutedPage * pageSize, filteredPolluted.length)} 名
-                  </span>
-                </div>
-                <span className="text-xs text-slate-400">共 {filteredPolluted.length} 城</span>
+              <div className="flex items-center space-x-1.5 pb-2 border-b border-rose-100/80 px-1">
+                <Flame className="w-4 h-4 text-rose-600 shrink-0" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  {scope === 'global' ? '全球空气质量最差' : '全国空气质量最差'}
+                </h3>
               </div>
 
               {/* 列表行 */}
@@ -892,10 +877,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
 
             {/* 右栏底部分页器 */}
             {pollutedTotalPages > 1 && (
-              <div className="flex items-center justify-between pt-2 border-t border-rose-100/80 text-xs px-1 flex-wrap gap-2">
-                <span className="text-slate-400">
-                  共 {filteredPolluted.length} 项
-                </span>
+              <div className="flex items-center justify-center pt-2 border-t border-rose-100/80 px-1">
                 <PaginationJumper
                   currentPage={pollutedPage}
                   totalPages={pollutedTotalPages}

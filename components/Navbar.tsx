@@ -60,7 +60,7 @@ export const Navbar: React.FC = () => {
 
   const navLinks = [
     { href: '/', label: '城市实况', icon: Wind },
-    { href: '/map', label: '实时全景', icon: Map },
+    { href: '/map', label: '实时地图', icon: Map },
     { href: '/history', label: '历史数据', icon: History },
     { href: '/compare', label: '全球对比', icon: BarChart3 },
   ];
