@@ -393,32 +393,23 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   };
 
   const metricModeToggle = (
-    <div className="flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 text-xs font-semibold shrink-0">
-      <button
-        type="button"
-        onClick={() => setMetricMode('avg')}
-        className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
-          metricMode === 'avg'
-            ? 'bg-white text-sky-700 shadow-2xs font-bold'
-            : 'text-slate-500 hover:text-slate-900'
-        }`}
-        title="全市均值：统计都会区全域所有在册监测站的综合加权均值"
-      >
-        <span>全市均值</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => setMetricMode('rep')}
-        className={`px-2 py-1 rounded-lg transition-all flex items-center space-x-1 cursor-pointer text-xs ${
-          metricMode === 'rep'
-            ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-            : 'text-slate-500 hover:text-slate-900'
-        }`}
-        title="市中心站：选取离市中心法定经纬度最近的在册核心基准站"
-      >
-        <span>市中心站</span>
-      </button>
-    </div>
+    <SegmentedControl
+      value={metricMode}
+      onChange={setMetricMode}
+      fullWidthOnMobile
+      options={[
+        {
+          value: 'avg',
+          label: '全市均值',
+          title: '全市均值：统计都会区全域所有在册监测站的综合加权均值',
+        },
+        {
+          value: 'rep',
+          label: '市中心站',
+          title: '市中心站：选取离市中心法定经纬度最近的在册核心基准站',
+        },
+      ]}
+    />
   );
 
   const pageSizeSelect = (
@@ -430,7 +421,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   );
 
   return (
-    <div id="realtime-ranking-section" className={`glass-panel rounded-2xl px-2.5 py-3 sm:p-4 flex flex-col ${className || 'space-y-3.5'}`}>
+    <div id="realtime-ranking-section" className={`glass-panel rounded-2xl p-3 sm:p-4 flex flex-col ${className || 'space-y-3'}`}>
       {/* 头部区域：第一行（标题 + 更新时间 + 桌面端快捷控制），第二行（搜索 + 范围Tab + 人口筛选 + 移动端控制） */}
       <div className="space-y-3 pb-3 border-b border-slate-100 shrink-0">
         {/* 第一行：标题与更新时间 */}
@@ -470,35 +461,36 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             </div>
           </div>
 
-          {/* 顶部右侧控制区 (sm 及以上展示完整口径与分页) */}
-          <div className="hidden sm:flex items-center space-x-2 shrink-0">
-            {metricModeToggle}
+          {/* 顶部右侧控制区：移动端放每页条数与标题齐平，桌面端放口径切换 + 每页条数 */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:block">{metricModeToggle}</div>
             {pageSizeSelect}
           </div>
         </div>
 
-
-        {/* 第二行：操作筛选工具栏 (换行呈现，杜绝横向挤压与溢出) */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-0.5">
-          {/* 即时搜索框与智能下拉预览面板 */}
-          <div ref={searchContainerRef} className="relative flex-1 min-w-[180px]">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onFocus={() => {
-                if (searchQuery.trim()) setIsPreviewOpen(true);
-              }}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setIsPreviewOpen(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setIsPreviewOpen(false);
-              }}
-              placeholder="搜索城市查实时排名..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/10 transition-all shadow-2xs"
-            />
+        {/* 第二行：操作筛选工具栏（移动端严格双行满宽网格，杜绝半空残行；桌面端自然流式单行） */}
+        <div className="space-y-2 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+          {/* 移动端第 1 行：搜索框 (flex-1) + 全球/国内切换 */}
+          <div className="flex items-center gap-2 sm:contents">
+            {/* 即时搜索框与智能下拉预览面板 */}
+            <div ref={searchContainerRef} className="relative flex-1 min-w-0 sm:min-w-[180px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onFocus={() => {
+                  if (searchQuery.trim()) setIsPreviewOpen(true);
+                }}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setIsPreviewOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setIsPreviewOpen(false);
+                }}
+                placeholder="搜索城市查实时排名..."
+                className="w-full h-8 pl-8 pr-7 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-500/10 transition-all shadow-2xs"
+              />
             {searchQuery && (
               <button
                 type="button"
@@ -604,52 +596,37 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             )}
           </div>
 
-          {/* 范围 Tab (全球 / 国内) */}
-          <div className="flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 text-xs font-semibold shrink-0">
-            <button
-              type="button"
-              onClick={() => setScope('global')}
-              className={`px-2.5 py-1.5 rounded-lg transition-all flex items-center space-x-1 cursor-pointer ${
-                scope === 'global'
-                  ? 'bg-white text-sky-700 shadow-2xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>全球</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope('domestic')}
-              className={`px-2.5 py-1.5 rounded-lg transition-all flex items-center space-x-1 cursor-pointer ${
-                scope === 'domestic'
-                  ? 'bg-white text-sky-700 shadow-2xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>国内</span>
-            </button>
+            {/* 范围 Tab (全球 / 国内) */}
+            <SegmentedControl
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: 'global', icon: <Globe className="w-3.5 h-3.5 shrink-0" />, label: '全球' },
+                { value: 'domestic', label: '国内' },
+              ]}
+            />
           </div>
 
-          {/* 人口规模手动筛选（未恢复本地档位前保留不可见原生 select 占位，1:1 锁定真实宽度零位移） */}
-          <div className="flex items-center shrink-0">
-            <div className="relative flex items-center">
+          {/* 移动端第 2 行：人口规模 + 统计口径等宽 2 列铺满 100% */}
+          <div className="grid grid-cols-2 gap-2 sm:contents">
+            {/* 人口规模手动筛选（未恢复本地档位前保留不可见原生 select 占位，1:1 锁定真实宽度零位移） */}
+            <div className="relative flex items-center min-w-0 sm:shrink-0">
               <Users className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 z-10 pointer-events-none" />
               <select
                 value={populationTier}
                 onChange={(e) => handlePopulationTierChange(e.target.value as PopulationTier)}
                 aria-hidden={!tierReady}
                 tabIndex={tierReady ? 0 : -1}
-                className={`pl-7 pr-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer transition-colors ${
+                className={`w-full sm:w-auto h-8 pl-7 pr-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer transition-colors truncate ${
                   tierReady ? '' : 'invisible pointer-events-none'
                 }`}
                 title="按人口规模筛选（国内采用统计公报/普查市域常住人口，海外采用 GeoNames 官方库；核心区偏小的欧美日澳名城采用官方都会区口径）"
               >
                 <option value="all">不限人口</option>
-                <option value="1000w">≥1000万 (超大城市)</option>
-                <option value="500w">≥500万 (特大城市)</option>
-                <option value="100w">≥100万 (重点都会)</option>
-                <option value="10w">≥10万 (中等城市)</option>
+                <option value="1000w">≥1000万 (超大)</option>
+                <option value="500w">≥500万 (特大)</option>
+                <option value="100w">≥100万 (重点)</option>
+                <option value="10w">≥10万 (中等)</option>
               </select>
               {!tierReady && (
                 <div
@@ -660,12 +637,11 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                 </div>
               )}
             </div>
-          </div>
 
-          {/* 移动端专属控制组 (< sm 时展示，复用同一份口径切换与每页条数控件) */}
-          <div className="flex sm:hidden items-center space-x-1.5 shrink-0">
-            {metricModeToggle}
-            {pageSizeSelect}
+            {/* 移动端口径切换（占满右侧 50% 列宽，与人口下拉等高齐平） */}
+            <div className="sm:hidden min-w-0">
+              {metricModeToggle}
+            </div>
           </div>
         </div>
       </div>

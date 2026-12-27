@@ -5,6 +5,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useStandard } from '@/components/StandardContext';
+import { AqiBadge, RankingListShell } from '@/components/ui';
 import {
   CITIES_REGISTRY,
   findCity,
@@ -1539,11 +1540,11 @@ function DashboardPageContent() {
       </section>
 
       {/* 未来 5 天空气质量预测走势 */}
-      <section className="glass-panel rounded-2xl p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4 sm:mb-5">
+      <section className="glass-panel rounded-2xl p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center flex-wrap gap-2">
-            <Calendar className="w-5 h-5 text-indigo-600" />
-            <h3 className="text-base sm:text-lg font-bold text-slate-900">未来 5 天空气质量预测走势</h3>
+            <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 shrink-0" />
+            <h3 className="text-base sm:text-lg font-bold text-slate-900">未来 5 天空气质量预测</h3>
             {forecastData.source && (
               <span
                 className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap"
@@ -1561,99 +1562,163 @@ function DashboardPageContent() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
-          {loading || forecastLoading ? (
-            [1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="p-3.5 sm:p-4 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-3 animate-pulse"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="h-3.5 w-16 bg-slate-200 rounded" />
-                  <div className="h-5 w-12 bg-slate-200 rounded-md" />
+        {(() => {
+          const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+          const cityTodayStr = formatLocalTimeForCityWithTz(
+            Date.now(),
+            selectedCity.country,
+            selectedCity.longitude,
+            selectedCity.latitude
+          ).localTime.slice(0, 10);
+
+          const forecastRows = forecastData.list.map((f) => {
+            const evalRes = evaluateAQI({ pm25: f.avg }, standard, onlyPm25, 'daily');
+            const dateObj = new Date(f.day + 'T00:00:00');
+            const weekName = !isNaN(dateObj.getTime()) ? weekDays[dateObj.getDay()] : '';
+            const isToday = f.day === cityTodayStr;
+            return { ...f, evalRes, weekName, isToday };
+          });
+
+          if (loading || forecastLoading) {
+            return (
+              <>
+                <div className="md:hidden">
+                  <RankingListShell>
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="px-3 py-2.5 space-y-1.5 animate-pulse">
+                        <div className="flex items-center justify-between">
+                          <div className="h-4 w-24 bg-slate-100 rounded" />
+                          <div className="h-5 w-20 bg-slate-100 rounded" />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <div className="h-3 w-24 bg-slate-50 rounded" />
+                          <div className="h-3 w-28 bg-slate-50 rounded" />
+                        </div>
+                      </div>
+                    ))}
+                  </RankingListShell>
                 </div>
-                <div className="flex items-center justify-between pt-1">
-                  <div className="h-3 w-12 bg-slate-100 rounded" />
-                  <div className="h-3.5 w-10 bg-slate-200 rounded" />
+                <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-3">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <div
+                      key={i}
+                      className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-3 animate-pulse"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="h-3.5 w-16 bg-slate-200 rounded" />
+                        <div className="h-5 w-16 bg-slate-200 rounded-md" />
+                      </div>
+                      <div className="pt-2.5 border-t border-slate-200/60 space-y-2">
+                        <div className="h-3 w-full bg-slate-100 rounded" />
+                        <div className="h-2.5 w-4/5 bg-slate-100 rounded" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="pt-2.5 border-t border-slate-200/60 space-y-2">
-                  <div className="flex justify-between">
-                    <div className="h-3 w-14 bg-slate-100 rounded" />
-                    <div className="h-3 w-12 bg-slate-200 rounded" />
-                  </div>
-                  <div className="flex justify-between">
-                    <div className="h-2.5 w-12 bg-slate-100 rounded" />
-                    <div className="h-2.5 w-16 bg-slate-100 rounded" />
-                  </div>
-                </div>
+              </>
+            );
+          }
+
+          if (forecastRows.length === 0) {
+            return (
+              <div className="p-8 text-center text-slate-400 text-xs">
+                当前城市暂无未来 5 天空气质量预报发布
               </div>
-            ))
-          ) : forecastData.list.length > 0 ? (
-            forecastData.list.map((f) => {
-              const evalRes = evaluateAQI({ pm25: f.avg }, standard, onlyPm25, 'daily');
-              const dateObj = new Date(f.day + 'T00:00:00');
-              const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-              const weekName = !isNaN(dateObj.getTime()) ? weekDays[dateObj.getDay()] : '';
-              const cityTodayStr = formatLocalTimeForCityWithTz(
-                Date.now(),
-                selectedCity.country,
-                selectedCity.longitude,
-                selectedCity.latitude
-              ).localTime.slice(0, 10);
-              const isToday = f.day === cityTodayStr;
+            );
+          }
 
-              return (
-                <div
-                  key={f.day}
-                  className="p-3.5 sm:p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col justify-between hover:border-indigo-300 hover:shadow-sm transition-all"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center space-x-1.5">
-                        <span className="text-xs font-bold font-mono text-slate-800">{f.day.slice(5)}</span>
-                        <span className="text-[11px] text-slate-500 font-medium">{isToday ? '(今天)' : weekName}</span>
+          return (
+            <>
+              {/* 移动端高密度双行分割线列表（零信息损失，5 天一屏直览） */}
+              <div className="md:hidden">
+                <RankingListShell>
+                  {forecastRows.map((row) => (
+                    <div key={row.day} className="px-3 py-2.5 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-sm font-bold text-slate-900 tabular-nums">
+                            {row.day.slice(5)}
+                          </span>
+                          {row.isToday ? (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70 font-semibold leading-none">
+                              今天
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-500 font-medium">{row.weekName}</span>
+                          )}
+                        </div>
+                        <AqiBadge
+                          aqi={row.evalRes.aqi}
+                          level={row.evalRes.level}
+                          color={row.evalRes.color}
+                        />
                       </div>
-                      <span
-                        className="text-xs font-bold font-mono px-2 py-0.5 rounded-md"
-                        style={{
-                          backgroundColor: evalRes.color + '18',
-                          color: evalRes.color,
-                          border: `1px solid ${evalRes.color}40`,
-                        }}
-                      >
-                        AQI {evalRes.aqi}
-                      </span>
-                    </div>
 
-                    <div className="flex items-baseline justify-between mt-2">
-                      <span className="text-xs text-slate-500 font-medium">综合级别:</span>
-                      <span className="text-xs font-bold" style={{ color: evalRes.color }}>
-                        {evalRes.level}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-slate-200/60 text-xs space-y-1.5">
-                      <div className="flex items-center justify-between text-slate-600 font-mono">
-                        <span className="text-[11px] text-slate-500">PM2.5 均值</span>
-                        <span className="font-bold text-slate-900">{f.avg} μg/m³</span>
-                      </div>
-                      <div className="flex items-center justify-between text-slate-400 font-mono text-[10px]">
-                        <span>{f.min === f.max ? '预测口径' : '日波动区间'}</span>
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-400 tabular-nums leading-tight">
                         <span>
-                          {f.min === f.max ? '日均预测' : `${f.min} ~ ${f.max} μg/m³`}
+                          PM2.5 <b className="text-slate-700 font-semibold">{row.avg}</b>
+                          <span className="text-[10px] ml-0.5">μg/m³</span>
+                        </span>
+                        <span className="text-[11px] whitespace-nowrap">
+                          {row.min === row.max
+                            ? '日均预测'
+                            : `波动 ${row.min} ~ ${row.max} μg/m³`}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </RankingListShell>
+              </div>
+
+              {/* 桌面端 5 列横向卡片 */}
+              <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-3">
+                {forecastRows.map((row) => (
+                  <div
+                    key={row.day}
+                    className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 flex flex-col justify-between hover:border-sky-300 hover:bg-white hover:shadow-xs transition-all"
+                  >
+                    <div className="flex items-center justify-between gap-1.5 mb-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-bold text-slate-900 tabular-nums">
+                          {row.day.slice(5)}
+                        </span>
+                        {row.isToday ? (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/70 font-semibold leading-none">
+                            今天
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-500 font-medium">{row.weekName}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mb-3">
+                      <AqiBadge
+                        aqi={row.evalRes.aqi}
+                        level={row.evalRes.level}
+                        color={row.evalRes.color}
+                        size="md"
+                      />
+                    </div>
+
+                    <div className="pt-2.5 border-t border-slate-200/70 text-xs space-y-1 tabular-nums">
+                      <div className="flex items-center justify-between text-slate-500">
+                        <span className="text-[11px]">PM2.5 均值</span>
+                        <span className="font-bold text-slate-800">{row.avg} μg/m³</span>
+                      </div>
+                      <div className="flex items-center justify-between text-slate-400 text-[11px]">
+                        <span>{row.min === row.max ? '预测口径' : '日波动'}</span>
+                        <span>
+                          {row.min === row.max ? '日均预测' : `${row.min} ~ ${row.max}`}
                         </span>
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            })
-          ) : (
-            <div className="col-span-full p-8 text-center text-slate-400 text-xs">
-              当前城市暂无未来 5 天空气质量预报发布
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            </>
+          );
+        })()}
       </section>
     </div>
   );

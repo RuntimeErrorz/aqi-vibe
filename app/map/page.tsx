@@ -133,18 +133,18 @@ function MapPageContent() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch flex-1 min-h-0 lg:h-[700px]">
         {/* 左侧：全景地图工作台（与右侧实时排行保持对称的头部节奏与图标语言） */}
         <div className="lg:col-span-6 glass-panel rounded-2xl flex flex-col min-w-0 min-h-0 h-auto lg:h-full">
-          <div className="relative z-20 p-4 sm:p-5 space-y-3 border-b border-slate-100 shrink-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center space-x-2.5 shrink-0">
+          <div className="relative z-20 p-3 sm:p-5 space-y-2.5 sm:space-y-3 border-b border-slate-100 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2 shrink-0 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 flex items-center justify-center shrink-0">
                   <Globe2 className="w-4 h-4" />
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-1.5 min-w-0">
                   <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
                     空气质量地图
                   </h1>
                   <span
-                    className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap"
+                    className="hidden xs:inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap"
                     title="全球站点数据来源：WAQI，地图底图来源：CartoDB"
                   >
                     WAQI
@@ -152,8 +152,8 @@ function MapPageContent() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-start sm:justify-end gap-1.5 text-xs flex-wrap w-full sm:w-auto">
-                {/* 焦点城市状态徽章（切城加载中呈现柔和骨架占位，杜绝顶栏宽度跳动） */}
+              {/* 右侧单行紧凑状态胶囊（移动端省略已在下方搜索框出现的城市名，与标题同行零换行） */}
+              <div className="flex items-center justify-end gap-1.5 text-xs shrink-0">
                 {focusCityInfo ? (
                   <div
                     title={`${focusCityInfo.name}: ${
@@ -165,18 +165,24 @@ function MapPageContent() {
                         ? ` · 全城 ${focusCityInfo.stationCount} 站实测均值`
                         : ''
                     }`}
-                    className={`flex items-center space-x-1.5 px-2 py-1 rounded-xl border text-xs font-semibold shadow-2xs shrink-0 max-w-[185px] sm:max-w-[220px] ${
+                    className={`h-7 inline-flex items-center space-x-1.5 px-2 rounded-lg border text-xs font-semibold shadow-2xs shrink-0 tabular-nums ${
                       focusCityInfo.level.includes('暂无')
                         ? 'bg-slate-100 border-slate-300 text-slate-700'
                         : 'bg-sky-50 border-sky-200 text-sky-800'
                     }`}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                         focusCityInfo.level.includes('暂无') ? 'bg-slate-400' : 'bg-sky-500 animate-pulse'
                       }`}
                     />
-                    <span className="truncate">
+                    <span className="sm:hidden whitespace-nowrap">
+                      {focusCityInfo.level.includes('暂无') || focusCityInfo.aqi <= 0
+                        ? focusCityInfo.level
+                        : `AQI ${focusCityInfo.aqi}`}
+                      {stationStatus.count > 0 ? ` · ${stationStatus.count}站` : ''}
+                    </span>
+                    <span className="hidden sm:inline truncate max-w-[200px]">
                       {focusCityInfo.name}:{' '}
                       {focusCityInfo.level.includes('暂无') || focusCityInfo.aqi <= 0
                         ? focusCityInfo.level
@@ -187,20 +193,20 @@ function MapPageContent() {
                     </span>
                   </div>
                 ) : (
-                  <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 animate-pulse shrink-0">
-                    <span className="w-2 h-2 rounded-full bg-slate-300" />
-                    <span className="h-3 w-20 bg-slate-200 rounded inline-block" />
+                  <div className="h-7 inline-flex items-center space-x-1.5 px-2.5 rounded-lg bg-slate-100 border border-slate-200 animate-pulse shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                    <span className="h-3 w-16 bg-slate-200 rounded inline-block" />
                   </div>
                 )}
 
-                {/* 视野内测站数 */}
+                {/* 视野内测站数（桌面端独立显示；移动端同步中显示小转圈，已合并入上方胶囊） */}
                 {stationStatus.loading ? (
-                  <div className="flex items-center space-x-1 px-2 py-1 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 font-medium shrink-0">
+                  <div className="h-7 inline-flex items-center space-x-1 px-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 font-medium shrink-0">
                     <div className="w-3 h-3 border-2 border-sky-600 border-t-transparent rounded-full animate-spin"></div>
-                    <span className="hidden xs:inline">同步中</span>
+                    <span className="hidden sm:inline">同步中</span>
                   </div>
                 ) : stationStatus.count > 0 ? (
-                  <div className="flex items-center space-x-1 px-2 py-1 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-medium shrink-0 whitespace-nowrap">
+                  <div className="hidden sm:inline-flex h-7 items-center space-x-1 px-2 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-medium shrink-0 whitespace-nowrap tabular-nums">
                     <b>{stationStatus.count}</b>
                     <span>站</span>
                   </div>

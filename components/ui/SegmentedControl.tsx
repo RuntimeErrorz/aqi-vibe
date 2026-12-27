@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
-      className={`${containerLayout} items-center p-1 rounded-xl bg-slate-100/85 border border-slate-200/70 shrink-0 ${className}`}
+      className={`${containerLayout} items-center h-8 p-0.5 rounded-xl bg-slate-100/85 border border-slate-200/70 shrink-0 ${className}`}
       style={
         fullWidthOnMobile
           ? { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }
@@ -56,7 +56,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             title={opt.title}
             onClick={() => onChange(opt.value)}
-            className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+            className={`h-full flex items-center justify-center gap-1 px-2.5 rounded-[10px] text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               isActive ? activeClass : 'text-slate-600 hover:text-slate-900'
             }`}
           >
