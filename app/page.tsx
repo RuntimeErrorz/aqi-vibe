@@ -1655,9 +1655,7 @@ function DashboardPageContent() {
                           <span className="text-[10px] ml-0.5">μg/m³</span>
                         </span>
                         <span className="text-[11px] whitespace-nowrap">
-                          {row.min === row.max
-                            ? '日均预测'
-                            : `波动 ${row.min} ~ ${row.max} μg/m³`}
+                          波动 {row.min} ~ {row.max} μg/m³
                         </span>
                       </div>
                     </div>
@@ -1702,9 +1700,9 @@ function DashboardPageContent() {
                         <span className="font-bold text-slate-800">{row.avg} μg/m³</span>
                       </div>
                       <div className="flex items-center justify-between text-slate-400 text-[11px]">
-                        <span>{row.min === row.max ? '预测口径' : '日波动'}</span>
+                        <span>日波动</span>
                         <span>
-                          {row.min === row.max ? '日均预测' : `${row.min} ~ ${row.max}`}
+                          {row.min} ~ {row.max}
                         </span>
                       </div>
                     </div>
