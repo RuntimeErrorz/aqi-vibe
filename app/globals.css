@@ -3,8 +3,32 @@
 @tailwind utilities;
 
 :root {
+  /* Design System Tokens — AQI Vibe (see DESIGN.md) */
   --background: #f8fafc;
   --foreground: #0f172a;
+
+  /* Surface & Border */
+  --surface-card: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-muted: #f1f5f9;
+  --border-default: #e2e8f0;
+  --border-subtle: #f1f5f9;
+
+  /* Typography Hierarchy */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+
+  /* Brand & Semantic Accents */
+  --accent-brand: #0284c7;
+  --accent-good: #059669;
+  --accent-bad: #e11d48;
+
+  /* Radii Scale */
+  --radius-panel: 1rem;     /* 16px: rounded-2xl */
+  --radius-card: 0.75rem;   /* 12px: rounded-xl */
+  --radius-control: 0.5rem; /* 8px: rounded-lg */
+  --radius-badge: 0.375rem; /* 6px: rounded-md */
 }
 
 body {

@@ -10,6 +10,7 @@ import {
   loadHistorySummary,
 } from '@/lib/services/history-data';
 import { PaginationJumper } from './PaginationJumper';
+import { AqiBadge, PageSizeSelect, RankNumber, SegmentedControl } from './ui';
 import {
   CityRankingMobileCards,
   CountryRankingMobileCards,
@@ -377,57 +378,15 @@ export function GlobalRankingSandbox({
     );
   };
 
-  // 统一规范的排名展示（移除前三名特殊的金银铜与奖牌 Emoji 表示）
-  const renderRankBadge = (rank: number) => {
-    return (
-      <span className="inline-flex items-center justify-center min-w-[28px] h-6 px-1.5 rounded-md bg-slate-100 text-slate-700 font-bold text-xs sm:text-[13px] tabular-nums border border-slate-200/80">
-        {rank}
-      </span>
-    );
-  };
-
-  // AQI 等级标签
-  const renderAqiLevelTag = (aqi: number) => {
-    const evalResult = standard === 'CN' ? getCNEvaluation(aqi) : getUSEvaluation(aqi);
-    let colorClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-
-    if (aqi <= 50) {
-      colorClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    } else if (aqi <= 100) {
-      colorClass = 'bg-amber-50 text-amber-700 border-amber-200';
-    } else if (aqi <= 150) {
-      colorClass = 'bg-orange-50 text-orange-700 border-orange-200';
-    } else if (aqi <= 200) {
-      colorClass = 'bg-rose-50 text-rose-700 border-rose-200';
-    } else if (aqi <= 300) {
-      colorClass = 'bg-purple-50 text-purple-700 border-purple-200';
-    } else {
-      colorClass = 'bg-rose-950/10 text-rose-900 border-rose-300';
-    }
-
-    return (
-      <span className={`px-2 py-0.5 rounded-md text-xs font-bold border ${colorClass}`}>
-        {evalResult.level}
-      </span>
-    );
-  };
-
   const pageSizeSelect = (
-    <select
+    <PageSizeSelect
       value={pageSize}
-      onChange={(e) => {
-        setPageSize(Number(e.target.value));
+      options={[10, 15, 30, 50]}
+      onChange={(val) => {
+        setPageSize(val);
         setCurrentPage(1);
       }}
-      aria-label="设置每页显示条数"
-      title="设置每页显示条数"
-      className="h-8 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-sky-500 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
-    >
-      <option value={10}>10条/页</option>
-      <option value={15}>15条/页</option>
-      <option value={30}>30条/页</option>
-      <option value={50}>50条/页</option>
-    </select>
+    />
   );
 
   return (
@@ -452,32 +411,33 @@ export function GlobalRankingSandbox({
 
         {/* 城市榜 vs 国家榜 切换器 + 桌面端每页条数 */}
         <div className="flex items-center gap-2">
-          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60">
-          <button
-            onClick={() => handleTabSwitch('cities')}
-            className={`flex items-center justify-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'cities'
-                ? 'bg-white text-sky-700 shadow-sm shadow-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden whitespace-nowrap">城市榜 ({rawCities.length || TOTAL_CITY_COUNT})</span>
-            <span className="hidden sm:inline whitespace-nowrap">城市榜 ({rawCities.length || TOTAL_CITY_COUNT}城)</span>
-          </button>
-          <button
-            onClick={() => handleTabSwitch('countries')}
-            className={`flex items-center justify-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'countries'
-                ? 'bg-white text-sky-700 shadow-sm shadow-slate-200'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Globe className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden whitespace-nowrap">国家榜 ({rawCountries.length || Object.keys(COUNTRIES_META).length})</span>
-            <span className="hidden sm:inline whitespace-nowrap">国家/地区榜 ({rawCountries.length || Object.keys(COUNTRIES_META).length}国)</span>
-          </button>
-          </div>
+          <SegmentedControl
+            value={activeTab}
+            onChange={handleTabSwitch}
+            fullWidthOnMobile
+            options={[
+              {
+                value: 'cities',
+                icon: <Building2 className="w-3.5 h-3.5 shrink-0" />,
+                label: (
+                  <>
+                    <span className="sm:hidden">城市榜 ({rawCities.length || TOTAL_CITY_COUNT})</span>
+                    <span className="hidden sm:inline">城市榜 ({rawCities.length || TOTAL_CITY_COUNT}城)</span>
+                  </>
+                ),
+              },
+              {
+                value: 'countries',
+                icon: <Globe className="w-3.5 h-3.5 shrink-0" />,
+                label: (
+                  <>
+                    <span className="sm:hidden">国家榜 ({rawCountries.length || Object.keys(COUNTRIES_META).length})</span>
+                    <span className="hidden sm:inline">国家/地区榜 ({rawCountries.length || Object.keys(COUNTRIES_META).length}国)</span>
+                  </>
+                ),
+              },
+            ]}
+          />
           <div className="hidden md:block shrink-0">{pageSizeSelect}</div>
         </div>
       </div>
@@ -843,6 +803,7 @@ export function GlobalRankingSandbox({
               loading={!mounted || !summaryReady}
               pageSize={pageSize}
               items={paginatedCities}
+              standard={standard}
               onlyPm25={onlyPm25}
               sortMetric={sortMetric}
               selectedCityIds={selectedCityIds}
@@ -854,8 +815,6 @@ export function GlobalRankingSandbox({
               }}
               onSelectCityHistory={(cityId, year) => router.push(`/history?city=${cityId}&year=${year}`)}
               onToggleCity={onToggleCity}
-              renderRankBadge={renderRankBadge}
-              renderAqiLevelTag={renderAqiLevelTag}
             />
           </div>
           <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200/80 shadow-sm bg-white custom-scrollbar">
@@ -923,8 +882,8 @@ export function GlobalRankingSandbox({
                       title="点击跳转查看该城市历史数据"
                     >
                       {/* 排名 */}
-                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                        <div className="flex justify-center">{renderRankBadge(rank)}</div>
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                        <RankNumber rank={rank} className="inline-block" />
                       </td>
 
                       {/* 城市与国家 */}
@@ -963,10 +922,18 @@ export function GlobalRankingSandbox({
 
                       {/* 综合 AQI */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center space-x-2">
-                          <span className="text-base sm:text-lg font-black text-slate-900">{item.aqiAvg}</span>
-                          {renderAqiLevelTag(item.aqiAvg)}
-                        </div>
+                        {(() => {
+                          const evalResult =
+                            standard === 'CN' ? getCNEvaluation(item.aqiAvg) : getUSEvaluation(item.aqiAvg);
+                          return (
+                            <AqiBadge
+                              aqi={item.aqiAvg}
+                              level={evalResult.level}
+                              color={evalResult.color}
+                              size="md"
+                            />
+                          );
+                        })()}
                       </td>
 
                       {/* PM2.5 */}
@@ -1064,12 +1031,11 @@ export function GlobalRankingSandbox({
               loading={!mounted || !summaryReady}
               pageSize={pageSize}
               items={paginatedCountries}
+              standard={standard}
               onlyPm25={onlyPm25}
               sortMetric={sortMetric}
               selectedYear={selectedYear}
               onAddCity={onAddCity}
-              renderRankBadge={renderRankBadge}
-              renderAqiLevelTag={renderAqiLevelTag}
             />
           </div>
           <div className="hidden lg:block overflow-x-auto rounded-xl border border-slate-200/80 shadow-sm bg-white custom-scrollbar">
@@ -1113,8 +1079,8 @@ export function GlobalRankingSandbox({
                   return (
                     <tr key={cItem.countryCode} className="hover:bg-sky-50/40 transition-colors">
                       {/* 排名 */}
-                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                        <div className="flex justify-center">{renderRankBadge(rank)}</div>
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                        <RankNumber rank={rank} className="inline-block" />
                       </td>
 
                       {/* 国家 */}
@@ -1142,10 +1108,18 @@ export function GlobalRankingSandbox({
 
                       {/* 全国平均 AQI */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center space-x-2">
-                          <span className="text-base sm:text-lg font-black text-slate-900">{cItem.aqiAvg}</span>
-                          {renderAqiLevelTag(cItem.aqiAvg)}
-                        </div>
+                        {(() => {
+                          const evalResult =
+                            standard === 'CN' ? getCNEvaluation(cItem.aqiAvg) : getUSEvaluation(cItem.aqiAvg);
+                          return (
+                            <AqiBadge
+                              aqi={cItem.aqiAvg}
+                              level={evalResult.level}
+                              color={evalResult.color}
+                              size="md"
+                            />
+                          );
+                        })()}
                       </td>
 
                       {/* 全国 PM2.5 均值 */}

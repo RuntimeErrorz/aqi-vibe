@@ -15,6 +15,7 @@ import { StandardType, CalendarHeatmapDay } from '@/lib/types';
 import { escapeHtml } from '@/lib/utils/common';
 import { PaginationJumper } from './PaginationJumper';
 import { MobileCalendarHeatmap } from './MobileCalendarHeatmap';
+import { AqiBadge, PageSizeSelect, RankNumber, RankingListShell } from './ui';
 
 interface CalendarHeatmapProps {
   data: CalendarHeatmapDay[];
@@ -45,49 +46,6 @@ function formatDateMeta(dateStr: string) {
     weekDay,
     season,
   };
-}
-
-function renderRankBadge(rankNum: number, isClean: boolean) {
-  if (rankNum === 1) {
-    return (
-      <span
-        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shadow-2xs shrink-0 ${
-          isClean
-            ? 'bg-emerald-500 text-white ring-2 ring-emerald-300/60'
-            : 'bg-rose-600 text-white ring-2 ring-rose-300/60'
-        }`}
-      >
-        1
-      </span>
-    );
-  }
-  if (rankNum === 2) {
-    return (
-      <span
-        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shadow-2xs shrink-0 ${
-          isClean ? 'bg-emerald-400 text-white' : 'bg-rose-500 text-white'
-        }`}
-      >
-        2
-      </span>
-    );
-  }
-  if (rankNum === 3) {
-    return (
-      <span
-        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shadow-2xs shrink-0 ${
-          isClean ? 'bg-emerald-300 text-emerald-950 font-bold' : 'bg-rose-400 text-white'
-        }`}
-      >
-        3
-      </span>
-    );
-  }
-  return (
-    <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-slate-500 bg-slate-100 shrink-0 tabular-nums">
-      {rankNum}
-    </span>
-  );
 }
 
 export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
@@ -583,18 +541,14 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     return (
       <div
         key={item.date}
-        className={`px-3 py-2.5 rounded-xl border transition-all space-y-1.5 group shadow-2xs ${
-          isClean
-            ? 'bg-emerald-50/20 border-emerald-100/90 hover:border-emerald-300 hover:bg-emerald-50/50'
-            : 'bg-rose-50/20 border-rose-100/90 hover:border-rose-300 hover:bg-rose-50/50'
-        }`}
+        className="px-3 py-2.5 hover:bg-slate-50/70 transition-colors space-y-1.5 group"
       >
-        {/* 第一行：排名 + 日期/星期/季节（左） ｜ AQI 数值 + 等级标签（右） */}
+        {/* 第一行：纯数字排名 + 日期/星期/季节（左） ｜ AQI 数值 + 等级标签（右） */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center space-x-2 min-w-0">
-            {renderRankBadge(actualRank, isClean)}
+          <div className="flex items-baseline gap-2 min-w-0">
+            <RankNumber rank={actualRank} tone={isClean ? 'good' : 'bad'} />
             <div className="flex items-center space-x-1.5 whitespace-nowrap min-w-0">
-              <span className="font-bold text-[13px] sm:text-sm text-slate-900 group-hover:text-sky-600 transition-colors shrink-0">
+              <span className="font-bold text-sm text-slate-900 group-hover:text-sky-600 transition-colors shrink-0">
                 {meta.monthDay}
               </span>
               <span className="text-[11px] font-medium text-slate-500 shrink-0">
@@ -606,28 +560,11 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center space-x-1.5 shrink-0">
-            <div className="flex items-baseline space-x-0.5">
-              <span className="text-sm sm:text-base font-black text-slate-900 tabular-nums leading-none">
-                {item.aqi}
-              </span>
-              <span className="text-[10px] text-slate-400 font-semibold">AQI</span>
-            </div>
-            <span
-              className="text-[11px] sm:text-xs px-2 py-0.5 rounded-md font-bold whitespace-nowrap shrink-0 leading-tight"
-              style={{
-                backgroundColor: `${item.color}15`,
-                color: item.color,
-                border: `1px solid ${item.color}35`,
-              }}
-            >
-              {item.level}
-            </span>
-          </div>
+          <AqiBadge aqi={item.aqi} level={item.level} color={item.color} />
         </div>
 
         {/* 第二行：满宽污染物实测明细（与日期左齐，最好/最差两榜展示口径完全一致） */}
-        <div className="pl-8 flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-slate-400 leading-tight">
+        <div className="pl-7 flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-slate-400 leading-tight">
           <span className="whitespace-nowrap">
             PM2.5 <b className="text-slate-700 font-semibold tabular-nums">{item.pm25 ?? '--'}</b>
           </span>
@@ -870,81 +807,71 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             </div>
 
             {/* 每页条数下拉 */}
-            <div className="flex items-center space-x-2 text-xs">
-              <span className="text-slate-400 font-medium text-[11px] hidden xs:inline">每页:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-sky-500 shadow-2xs cursor-pointer hover:bg-slate-100 transition-colors"
-              >
-                <option value={5}>每页 5 天</option>
-                <option value={10}>每页 10 天</option>
-                <option value={20}>每页 20 天</option>
-              </select>
-            </div>
+            <PageSizeSelect
+              value={pageSize}
+              options={[5, 10, 20]}
+              unit="天"
+              onChange={setPageSize}
+            />
           </div>
 
-          {/* 并列对比视图 (左右两栏，拉开间距增强独立视觉区分) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-7 lg:gap-8">
-            {/* 左栏：空气最优天气榜 */}
-            <div className="space-y-3 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-b from-emerald-50/50 via-slate-50/60 to-white/95 border border-emerald-100/90 shadow-2xs">
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-emerald-100/80">
+          {/* 并列对比视图 (左右两栏统一白底分割线列表) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            {/* 左栏：空气质量最好 */}
+            <RankingListShell
+              tone="good"
+              header={
                 <div className="flex items-center space-x-1.5 min-w-0">
                   <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
                     空气质量最好
                   </span>
-                  <span className="text-[10px] text-emerald-700 font-bold bg-emerald-100/80 px-1.5 py-0.5 rounded shrink-0">
+                  <span className="text-[10px] text-emerald-700 font-bold bg-emerald-100/80 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
                     最低 AQI {bestDays[0]?.aqi ?? '--'}
                   </span>
                 </div>
-              </div>
+              }
+              footer={
+                bestTotalPages > 1 ? (
+                  <PaginationJumper
+                    currentPage={bestPage}
+                    totalPages={bestTotalPages}
+                    onPageChange={setBestPage}
+                    compact={true}
+                  />
+                ) : undefined
+              }
+            >
+              {paginatedBest.map((item, idx) => renderDayRow(item, idx, true, bestPage))}
+            </RankingListShell>
 
-              <div className="space-y-2">
-                {paginatedBest.map((item, idx) =>
-                  renderDayRow(item, idx, true, bestPage)
-                )}
-              </div>
-
-              <div className="flex items-center justify-center pt-2 border-t border-emerald-100/60">
-                <PaginationJumper
-                  currentPage={bestPage}
-                  totalPages={bestTotalPages}
-                  onPageChange={setBestPage}
-                  compact={true}
-                />
-              </div>
-            </div>
-
-            {/* 右栏：污染最严重天气榜 */}
-            <div className="space-y-3 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-b from-rose-50/50 via-slate-50/60 to-white/95 border border-rose-100/90 shadow-2xs">
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-rose-100/80">
+            {/* 右栏：空气质量最差 */}
+            <RankingListShell
+              tone="bad"
+              header={
                 <div className="flex items-center space-x-1.5 min-w-0">
                   <Flame className="w-4 h-4 text-rose-500 shrink-0" />
                   <span className="font-bold text-xs sm:text-sm text-slate-900 truncate">
                     空气质量最差
                   </span>
-                  <span className="text-[10px] text-rose-700 font-bold bg-rose-100/80 px-1.5 py-0.5 rounded shrink-0">
+                  <span className="text-[10px] text-rose-700 font-bold bg-rose-100/80 px-1.5 py-0.5 rounded shrink-0 tabular-nums">
                     最高 AQI {worstDays[0]?.aqi ?? '--'}
                   </span>
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                {paginatedWorst.map((item, idx) =>
-                  renderDayRow(item, idx, false, worstPage)
-                )}
-              </div>
-
-              <div className="flex items-center justify-center pt-2 border-t border-rose-100/60">
-                <PaginationJumper
-                  currentPage={worstPage}
-                  totalPages={worstTotalPages}
-                  onPageChange={setWorstPage}
-                  compact={true}
-                />
-              </div>
-            </div>
+              }
+              footer={
+                worstTotalPages > 1 ? (
+                  <PaginationJumper
+                    currentPage={worstPage}
+                    totalPages={worstTotalPages}
+                    onPageChange={setWorstPage}
+                    compact={true}
+                  />
+                ) : undefined
+              }
+            >
+              {paginatedWorst.map((item, idx) => renderDayRow(item, idx, false, worstPage))}
+            </RankingListShell>
           </div>
         </div>
       )}

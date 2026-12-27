@@ -22,6 +22,7 @@ import {
 import { getCountryInfo } from '@/lib/constants/countries';
 import type { RankedCityItem, RankingApiResponse } from '@/lib/services/realtime-ranking';
 import { PaginationJumper } from './PaginationJumper';
+import { AqiBadge, PageSizeSelect, RankNumber, RankingListShell, SegmentedControl } from './ui';
 
 export type { PopulationTier, RankedCityItem };
 
@@ -312,55 +313,6 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
     setIsPreviewOpen(false);
   };
 
-  const renderRankBadge = (rankNum: number, isClean: boolean) => {
-    const baseClass =
-      'w-6 h-6 rounded-lg border-[1.5px] flex items-center justify-center text-xs leading-none shrink-0 tabular-nums';
-    if (rankNum === 1) {
-      return (
-        <span
-          className={`${baseClass} font-black ${
-            isClean
-              ? 'bg-amber-400 text-amber-950 border-amber-500/70'
-              : 'bg-rose-500 text-white border-rose-600/70'
-          }`}
-        >
-          1
-        </span>
-      );
-    }
-    if (rankNum === 2) {
-      return (
-        <span
-          className={`${baseClass} font-black ${
-            isClean
-              ? 'bg-slate-200 text-slate-800 border-slate-300'
-              : 'bg-rose-400 text-white border-rose-500/60'
-          }`}
-        >
-          2
-        </span>
-      );
-    }
-    if (rankNum === 3) {
-      return (
-        <span
-          className={`${baseClass} font-black ${
-            isClean
-              ? 'bg-amber-600/20 text-amber-900 border-amber-600/35'
-              : 'bg-rose-200 text-rose-900 border-rose-300'
-          }`}
-        >
-          3
-        </span>
-      );
-    }
-    return (
-      <span className={`${baseClass} font-bold text-slate-600 bg-white border-slate-300/90`}>
-        {rankNum}
-      </span>
-    );
-  };
-
   const renderCityRow = (c: RankedCityWithOrder, isClean: boolean) => {
     const currentAqi = getCityCurrentAqi(c);
     const exactComp = metricMode === 'avg' && isCityCompositeFresh(c.id) ? cityCompositeRecords[c.id] : undefined;
@@ -395,59 +347,43 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
         key={c.id}
         onClick={() => handleSelectAndFly(c)}
         title={fullTooltip}
-        className={`group py-2 px-1 rounded-xl hover:bg-white hover:shadow-xs border border-transparent transition-all cursor-pointer space-y-1 ${
-          isClean ? 'hover:border-emerald-200/80' : 'hover:border-rose-200/80'
-        }`}
+        className="group px-3 py-2.5 hover:bg-slate-50/70 transition-colors cursor-pointer space-y-1"
       >
-        {/* 第一行：排名 + 城市名 + 纯文本国家名（禁止折行） ｜ AQI + 等级标签（统一 24px 行轨居中对齐） */}
-        <div className="flex items-center justify-between gap-2 min-h-[24px]">
-          <div className="flex items-center space-x-1.5 min-w-0 flex-1">
-            {renderRankBadge(isClean ? c.cleanRank : c.pollutedRank, isClean)}
-            <div className="flex items-baseline space-x-1.5 min-w-0 flex-1">
+        {/* 第一行：纯数字排名 + 城市名 + 国家名 ｜ AQI 数值 + 等级标签 */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2 min-w-0 flex-1">
+            <RankNumber
+              rank={isClean ? c.cleanRank : c.pollutedRank}
+              tone={isClean ? 'good' : 'bad'}
+            />
+            <div className="flex items-baseline gap-1.5 min-w-0 flex-1">
               <span
                 title={`${c.nameZh}${c.nameEn ? ` (${c.nameEn})` : ''} · ${countryNameZh}`}
-                className={`font-bold text-[15px] text-slate-900 transition-colors truncate leading-6 ${
+                className={`font-bold text-sm text-slate-900 transition-colors truncate leading-tight ${
                   isClean ? 'group-hover:text-emerald-700' : 'group-hover:text-rose-700'
                 }`}
               >
                 {c.nameZh}
               </span>
-              <span className="text-xs font-medium text-slate-400 shrink-0 whitespace-nowrap leading-6 select-none">
+              <span className="text-[11px] font-medium text-slate-400 shrink-0 whitespace-nowrap leading-tight select-none">
                 {countryNameZh}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center space-x-1.5 shrink-0">
-            <div className="flex items-baseline space-x-1 leading-6">
-              <span
-                className={`text-[15px] sm:text-base font-black tabular-nums leading-6 ${
-                  isClean ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {currentAqi}
-              </span>
-              <span className="text-[10px] text-slate-400 font-semibold leading-6">AQI</span>
-            </div>
-            <span
-              className="h-6 inline-flex items-center text-[11px] px-1.5 rounded-md font-bold shrink-0 whitespace-nowrap leading-none"
-              style={{
-                backgroundColor: `${evaluation.color}15`,
-                color: evaluation.color,
-                border: `1px solid ${evaluation.color}35`,
-              }}
-            >
-              {evaluation.level}
-            </span>
-          </div>
+          <AqiBadge
+            aqi={currentAqi}
+            level={evaluation.level}
+            color={evaluation.color}
+          />
         </div>
 
-        {/* 第二行：满宽明细栏（与城市名左齐）— 左侧人口/站点，右侧完整展示 PM2.5 浓度 */}
-        <div className="pl-[30px] flex items-center justify-between gap-2 text-xs text-slate-400 leading-tight">
+        {/* 第二行：满宽明细栏（与城市名左齐）— 左侧人口/站点，右侧 PM2.5 浓度 */}
+        <div className="pl-7 flex items-center justify-between gap-2 text-xs text-slate-400 leading-tight">
           <span className="truncate min-w-0">{metaLeftText}</span>
           {currentPm25 !== undefined && (
             <span className="whitespace-nowrap shrink-0 tabular-nums">
-              PM2.5 <b className="text-slate-600 font-semibold">{currentPm25}</b>
+              PM2.5 <b className="text-slate-700 font-semibold">{currentPm25}</b>
               <span className="text-[10px] ml-0.5">μg/m³</span>
             </span>
           )}
@@ -486,20 +422,11 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   );
 
   const pageSizeSelect = (
-    <div className="relative inline-flex items-center shrink-0">
-      <select
-        value={pageSize}
-        onChange={(e) => setPageSize(Number(e.target.value))}
-        aria-label="设置每页显示数量"
-        className="appearance-none h-8 pl-2.5 pr-6 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer whitespace-nowrap transition-colors"
-        title="设置每页显示数量"
-      >
-        <option value={10}>10条/页</option>
-        <option value={20}>20条/页</option>
-        <option value={50}>50条/页</option>
-      </select>
-      <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5" />
-    </div>
+    <PageSizeSelect
+      value={pageSize}
+      options={[10, 20, 50]}
+      onChange={setPageSize}
+    />
   );
 
   return (
@@ -783,110 +710,90 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
       ) : (
         /* ========= 移动端/中屏单栏切换 + 超大屏双榜并列 ========= */
         <div className="flex flex-col flex-1 min-h-0 mt-3 space-y-2.5 xl:space-y-0">
-          {/* 移动端/中屏 (< xl) 空气最清新 / 污染最严峻 切换栏 */}
-          <div className="xl:hidden grid grid-cols-2 p-1 rounded-xl bg-slate-100/90 border border-slate-200/80 shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileBoardTab('clean')}
-              className={`flex items-center justify-center space-x-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                mobileBoardTab === 'clean'
-                  ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-emerald-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Leaf className="w-3.5 h-3.5 shrink-0" />
-              <span>{scope === 'global' ? '全球空气质量最好' : '全国空气质量最好'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileBoardTab('polluted')}
-              className={`flex items-center justify-center space-x-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                mobileBoardTab === 'polluted'
-                  ? 'bg-white text-rose-700 shadow-xs ring-1 ring-rose-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Flame className="w-3.5 h-3.5 shrink-0" />
-              <span>{scope === 'global' ? '全球空气质量最差' : '全国空气质量最差'}</span>
-            </button>
+          {/* 移动端/中屏 (< xl) 空气质量最好 / 最差 切换栏 */}
+          <div className="xl:hidden shrink-0">
+            <SegmentedControl
+              value={mobileBoardTab}
+              onChange={setMobileBoardTab}
+              fullWidthOnMobile
+              className="w-full"
+              options={[
+                {
+                  value: 'clean',
+                  icon: <Leaf className="w-3.5 h-3.5 shrink-0" />,
+                  label: scope === 'global' ? '全球空气质量最好' : '全国空气质量最好',
+                  activeTone: 'good',
+                },
+                {
+                  value: 'polluted',
+                  icon: <Flame className="w-3.5 h-3.5 shrink-0" />,
+                  label: scope === 'global' ? '全球空气质量最差' : '全国空气质量最差',
+                  activeTone: 'bad',
+                },
+              ]}
+            />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
-            {/* 左半区：空气最清新榜 */}
-            <div
-              className={`${
-                mobileBoardTab === 'clean' ? 'flex' : 'hidden xl:flex'
-              } flex-col justify-between rounded-2xl bg-gradient-to-b from-emerald-50/60 via-emerald-50/20 to-white/95 px-1 py-2 border border-emerald-100/90 shadow-2xs space-y-2`}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+            {/* 左半区：空气质量最好 */}
+            <RankingListShell
+              tone="good"
+              className={mobileBoardTab === 'clean' ? 'flex' : 'hidden xl:flex'}
+              header={
+                <div className="flex items-center space-x-1.5">
+                  <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {scope === 'global' ? '全球空气质量最好' : '全国空气质量最好'}
+                  </h3>
+                </div>
+              }
+              footer={
+                cleanTotalPages > 1 ? (
+                  <PaginationJumper
+                    currentPage={cleanPage}
+                    totalPages={cleanTotalPages}
+                    onPageChange={setCleanPage}
+                    compact={true}
+                  />
+                ) : undefined
+              }
             >
-            <div>
-              {/* 子标题条 */}
-              <div className="flex items-center space-x-1.5 pb-2 border-b border-emerald-100/80 px-1">
-                <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
-                <h3 className="text-sm font-bold text-slate-900">
-                  {scope === 'global' ? '全球空气质量最好' : '全国空气质量最好'}
-                </h3>
-              </div>
+              {currentCleanList.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">未找到匹配的城市</div>
+              ) : (
+                currentCleanList.map((c) => renderCityRow(c, true))
+              )}
+            </RankingListShell>
 
-              {/* 列表行 */}
-              <div className="space-y-1 mt-1.5">
-                {currentCleanList.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400">未找到匹配的城市</div>
-                ) : (
-                  currentCleanList.map((c) => renderCityRow(c, true))
-                )}
-              </div>
-            </div>
-
-            {/* 左栏底部分页器 */}
-            {cleanTotalPages > 1 && (
-              <div className="flex items-center justify-center pt-2 border-t border-emerald-100/80 px-1">
-                <PaginationJumper
-                  currentPage={cleanPage}
-                  totalPages={cleanTotalPages}
-                  onPageChange={setCleanPage}
-                  compact={true}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* 右半区：污染最严峻榜 */}
-          <div
-            className={`${
-              mobileBoardTab === 'polluted' ? 'flex' : 'hidden xl:flex'
-            } flex-col justify-between rounded-2xl bg-gradient-to-b from-rose-50/60 via-rose-50/20 to-white/95 px-1 py-2 border border-rose-100/90 shadow-2xs space-y-2`}
-          >
-            <div>
-              {/* 子标题条 */}
-              <div className="flex items-center space-x-1.5 pb-2 border-b border-rose-100/80 px-1">
-                <Flame className="w-4 h-4 text-rose-600 shrink-0" />
-                <h3 className="text-sm font-bold text-slate-900">
-                  {scope === 'global' ? '全球空气质量最差' : '全国空气质量最差'}
-                </h3>
-              </div>
-
-              {/* 列表行 */}
-              <div className="space-y-1 mt-1.5">
-                {currentPollutedList.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400">未找到匹配的城市</div>
-                ) : (
-                  currentPollutedList.map((c) => renderCityRow(c, false))
-                )}
-              </div>
-            </div>
-
-            {/* 右栏底部分页器 */}
-            {pollutedTotalPages > 1 && (
-              <div className="flex items-center justify-center pt-2 border-t border-rose-100/80 px-1">
-                <PaginationJumper
-                  currentPage={pollutedPage}
-                  totalPages={pollutedTotalPages}
-                  onPageChange={setPollutedPage}
-                  compact={true}
-                />
-              </div>
-            )}
-          </div>
+            {/* 右半区：空气质量最差 */}
+            <RankingListShell
+              tone="bad"
+              className={mobileBoardTab === 'polluted' ? 'flex' : 'hidden xl:flex'}
+              header={
+                <div className="flex items-center space-x-1.5">
+                  <Flame className="w-4 h-4 text-rose-600 shrink-0" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {scope === 'global' ? '全球空气质量最差' : '全国空气质量最差'}
+                  </h3>
+                </div>
+              }
+              footer={
+                pollutedTotalPages > 1 ? (
+                  <PaginationJumper
+                    currentPage={pollutedPage}
+                    totalPages={pollutedTotalPages}
+                    onPageChange={setPollutedPage}
+                    compact={true}
+                  />
+                ) : undefined
+              }
+            >
+              {currentPollutedList.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">未找到匹配的城市</div>
+              ) : (
+                currentPollutedList.map((c) => renderCityRow(c, false))
+              )}
+            </RankingListShell>
           </div>
         </div>
       )}
