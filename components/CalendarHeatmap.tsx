@@ -620,14 +620,18 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
               onPointerDown={handleTrackPointerDown}
               title="点击轨道或拖动左右手柄筛选日历 AQI 区间"
             >
-              {/* 左侧非选中区间遮罩 */}
+              {/* 左侧非选中区间遮罩（拖动时零过渡与手柄 1:1 锁定，点击轨道/重置时平滑过渡） */}
               <div
-                className="absolute left-0 top-0 bottom-0 bg-slate-200/85 rounded-l-full pointer-events-none transition-all duration-75"
+                className={`absolute left-0 top-0 bottom-0 bg-slate-200/85 rounded-l-full pointer-events-none ${
+                  activeThumb ? '' : 'transition-[width] duration-75'
+                }`}
                 style={{ width: `${(filterRange[0] / 300) * 100}%` }}
               />
               {/* 右侧非选中区间遮罩 */}
               <div
-                className="absolute right-0 top-0 bottom-0 bg-slate-200/85 rounded-r-full pointer-events-none transition-all duration-75"
+                className={`absolute right-0 top-0 bottom-0 bg-slate-200/85 rounded-r-full pointer-events-none ${
+                  activeThumb ? '' : 'transition-[width] duration-75'
+                }`}
                 style={{ width: `${100 - (filterRange[1] / 300) * 100}%` }}
               />
 
