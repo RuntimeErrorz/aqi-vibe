@@ -11,7 +11,7 @@ export interface RankNumberProps {
 }
 
 /**
- * 全站统一的纯数字排名原语（无外框圆章，右对齐等宽数字）
+ * 全站统一的纯数字排名原语（无外框圆章，居中对齐等宽数字）
  * - 前 3 名通过字重与轻量语义色区分层级
  * - 第 4 名起使用弱化中性灰，保持长列表扫读清爽
  */
@@ -32,7 +32,7 @@ export const RankNumber: React.FC<RankNumberProps> = ({
 
   return (
     <span
-      className={`min-w-[20px] text-right text-xs leading-none tabular-nums shrink-0 select-none ${toneClass} ${className}`}
+      className={`min-w-[20px] text-center text-xs leading-none tabular-nums shrink-0 select-none ${toneClass} ${className}`}
     >
       {rank}
     </span>

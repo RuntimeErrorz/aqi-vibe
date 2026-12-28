@@ -877,7 +877,7 @@ export function GlobalRankingSandbox({
                       title="点击跳转查看该城市历史数据"
                     >
                       {/* 排名 */}
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         <RankNumber rank={rank} className="inline-block" />
                       </td>
 
@@ -1074,7 +1074,7 @@ export function GlobalRankingSandbox({
                   return (
                     <tr key={cItem.countryCode} className="hover:bg-sky-50/40 transition-colors">
                       {/* 排名 */}
-                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         <RankNumber rank={rank} className="inline-block" />
                       </td>
 

@@ -57,7 +57,7 @@
 | 组件 | 职责 | 关键规范 |
 | :--- | :--- | :--- |
 | **`RankingListShell`** | 统一排行榜列表容器 | 白底 `rounded-xl border border-slate-200/80`，内部 `divide-y divide-slate-100`；双栏对比仅在 `header` 用极浅 `good` / `bad` 语义底色区分，**严禁卡片套卡片**；`footer` 自动居中。 |
-| **`RankNumber`** | 统一排名数字 | **纯数字、无圆章/奖牌**，`min-w-[20px] text-right tabular-nums`；前 3 名通过 `font-extrabold` + 轻量语义色区分，第 4 名起使用 `text-slate-400 font-bold`。 |
+| **`RankNumber`** | 统一排名数字 | **纯数字、无圆章/奖牌**，`min-w-[20px] text-center tabular-nums`；前 3 名通过 `font-extrabold` + 轻量语义色区分，第 4 名起使用 `text-slate-400 font-bold`。 |
 | **`AqiBadge`** | 统一 AQI 数值 + 等级标 | 数值统一 `text-slate-900`（排序高亮态 `text-sky-700`），等级标统一采用官方标准色（15% 底色 + 35% 边框），不额外拼冗余 `AQI` 后缀。 |
 | **`SegmentedControl`** | 统一分段切换器 | 统一灰底圆角轨道 + 激活白卡阴影，支持 `brand` / `good` / `bad` 语义激活态及移动端等宽。 |
 | **`PageSizeSelect`** | 统一每页条数选择 | 固定放在**模块顶部标题栏右侧**（移动端紧贴标题右侧，桌面端紧贴主切换器右侧），严禁放在列表底部。 |
