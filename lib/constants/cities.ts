@@ -8398,7 +8398,6 @@ export const CITIES_REGISTRY: CityMeta[] = [
     "latitude": -37.4697,
     "longitude": -72.3537,
     "isDomestic": false,
-    "waqiSlug": "los-angeles",
     "population": 125430
   },
   {
@@ -10787,6 +10786,7 @@ for (const c of CITIES_REGISTRY) {
 export function findCity(query: string): CityMeta | undefined {
   if (!query) return undefined;
   const q = query.trim().toLowerCase();
+  if (!q) return undefined;
 
   // 1. O(1) 精确匹配
   const exact = CITY_EXACT_INDEX.get(q);

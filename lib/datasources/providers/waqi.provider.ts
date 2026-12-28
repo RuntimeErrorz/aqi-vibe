@@ -7,16 +7,18 @@ import {
   fetchWaqiHourlyDirect,
   fetchWaqiHourlyRawText,
 } from '../../services/waqi-decoder';
+import { iso1A2Code } from '@rapideditor/country-coder';
 import {
   computeFreshness,
   extractUtcOffsetLabel,
   formatLocalTimeForCityWithTz,
   getCityUtcOffsetMinutes,
+  isSameSovereignCountry,
   parseObservedTimeMs,
 } from '../freshness';
 import { filterAndRankStationsForCity } from '../orchestrator';
 import { createTimeoutSignal } from '../units';
-import { createHttpError, encodeWaqiTarget } from '../../utils/common';
+import { createHttpError, encodeWaqiTarget, getDistanceKm } from '../../utils/common';
 import type {
   AirQualityProvider,
   NormalizedStationSample,
@@ -29,7 +31,21 @@ let tokenCursor = 0;
 function pickToken(tokens: string[]): string {
   const tok = tokens[tokenCursor % tokens.length];
   tokenCursor = (tokenCursor + 1) % tokens.length;
-  return tok;
+  return encodeURIComponent(tok);
+}
+
+/**
+ * AGENTS.md §9.1 hard physical distance + sovereign boundary guard for WAQI slug lookups:
+ * prevents aliased slugs (e.g. "los-angeles" for Los Ángeles, Chile) from silently returning stations >35km away.
+ */
+function isWaqiFeedGeoValidForCity(geo: unknown, city: CityMeta): boolean {
+  if (!Array.isArray(geo) || geo.length < 2) return true;
+  const lat = Number(geo[0]);
+  const lon = Number(geo[1]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+  if (getDistanceKm(lat, lon, city.latitude, city.longitude) > 35) return false;
+  const stCountry = iso1A2Code([lon, lat]);
+  return isSameSovereignCountry(stCountry, city.country);
 }
 
 // 24h cache mapping city.id -> WAQI reference station idx so 72h historical trend works seamlessly
@@ -94,7 +110,12 @@ async function resolveWaqiStationIdxForCity(
       const json = (await res.json()) as any;
       assertWaqiNotRateLimitedOrAuthError(json, 'WAQI slug');
       const idx = json?.data?.idx;
-      if (json?.status === 'ok' && typeof idx === 'number' && idx > 0) {
+      if (
+        json?.status === 'ok' &&
+        typeof idx === 'number' &&
+        idx > 0 &&
+        isWaqiFeedGeoValidForCity(json?.data?.city?.geo, city)
+      ) {
         setCityWaqiIdxCache(city.id, idx, ctx.nowMs);
         return idx;
       }
@@ -194,11 +215,10 @@ function boundItemToNormalized(item: any, nowMs: number): NormalizedStationSampl
   const obsMs = parseObservedTimeMs(item.station?.time);
   const freshness = computeFreshness(obsMs, nowMs);
 
+  // AGENTS.md §9.1: Bounds response only carries aggregate WAQI EPA 2012 AQI;
+  // do NOT fabricate physical pm25 concentration here (otherwise unenriched stations contaminate composite PM2.5).
+  // Real 6-pollutant physical readings are populated exclusively by Wave 2 `/feed/@uid/` detail fetches.
   const pollutants: PollutantValues = {};
-  if (!isOffline) {
-    // Bounds response only carries aggregate WAQI EPA 2012 AQI; detail enrichment replaces this with real 6-pollutant readings
-    pollutants.pm25 = convertWaqiIAQIToConcentration('pm25', aqiNum);
-  }
 
   return {
     stationId: `waqi:${item.uid}`,
@@ -354,10 +374,14 @@ export const waqiProvider: AirQualityProvider = {
             signal: createTimeoutSignal(timeoutMs, ctx.signal),
           }
         );
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          throw createHttpError(res.status, `WAQI slug HTTP ${res.status}`);
+        }
         if (!res.ok) return null;
         const json = (await res.json()) as any;
         assertWaqiNotRateLimitedOrAuthError(json, 'WAQI slug');
         if (json?.status !== 'ok' || !json.data) return null;
+        if (!isWaqiFeedGeoValidForCity(json.data.city?.geo, city)) return null;
 
         const direct = feedDataToNormalized(
           json.data,
@@ -389,10 +413,12 @@ export const waqiProvider: AirQualityProvider = {
       let forecast: ForecastData | undefined;
       let attributions: Array<{ name: string; url?: string }> | undefined;
       let cursor = 0;
+      let wave2Succeeded = 0;
+      let breakerError: (Error & { status?: number }) | null = null;
 
       const worker = async () => {
         while (cursor < sampleCount) {
-          if (ctx.signal?.aborted) return;
+          if (ctx.signal?.aborted || breakerError) return;
           const idx = cursor++;
           const st = rankedCandidates[idx];
           subrequestsUsed++;
@@ -402,10 +428,16 @@ export const waqiProvider: AirQualityProvider = {
               cache: 'no-store',
               signal: createTimeoutSignal(timeoutMs, ctx.signal),
             });
+            if (res.status === 401 || res.status === 403 || res.status === 429) {
+              breakerError = createHttpError(res.status, `WAQI detail HTTP ${res.status}`);
+              return;
+            }
             if (!res.ok) continue;
             const json = (await res.json()) as any;
+            assertWaqiNotRateLimitedOrAuthError(json, 'WAQI detail');
             if (json?.status !== 'ok' || !json.data) continue;
 
+            wave2Succeeded++;
             const detailed = feedDataToNormalized(
               json.data,
               st.latitude,
@@ -427,7 +459,11 @@ export const waqiProvider: AirQualityProvider = {
             if (idx === 0 || (!attributions && Array.isArray(json.data.attributions))) {
               attributions = json.data.attributions ?? attributions;
             }
-          } catch {
+          } catch (err: any) {
+            if (err?.status === 401 || err?.status === 403 || err?.status === 429) {
+              breakerError = err;
+              return;
+            }
             // Single-station timeout gracefully skipped
           }
         }
@@ -436,6 +472,10 @@ export const waqiProvider: AirQualityProvider = {
       await Promise.all(
         Array.from({ length: Math.min(concurrency, sampleCount) }, () => worker())
       );
+
+      if (breakerError && wave2Succeeded === 0) {
+        throw breakerError;
+      }
 
       // Re-rank after detail enrichment because detail feeds contain exact tz-aware ISO timestamps
       const finalStations = filterAndRankStationsForCity(enriched, city, ctx.nowMs);
@@ -467,6 +507,13 @@ export const waqiProvider: AirQualityProvider = {
       );
 
       const fetchPointsForUid = async (targetUid: number) => {
+        const raceCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const onParentAbort = () => raceCtrl?.abort();
+        if (ctx.signal) {
+          if (ctx.signal.aborted) return null;
+          ctx.signal.addEventListener('abort', onParentAbort, { once: true });
+        }
+        const raceSignal = raceCtrl?.signal ?? ctx.signal;
         const racers: Promise<ReturnType<typeof build24HourPointsFromWaqiObs>>[] = [];
 
         if (ctx.origin && !ctx.isServer) {
@@ -474,7 +521,7 @@ export const waqiProvider: AirQualityProvider = {
             (async () => {
               const res = await ctx.fetchImpl(`${ctx.origin}/api/waqi-hourly?idx=${targetUid}`, {
                 cache: 'no-store',
-                signal: createTimeoutSignal(4500, ctx.signal),
+                signal: createTimeoutSignal(4500, raceSignal),
               });
               if (!res.ok) throw new Error(`Edge HTTP ${res.status}`);
               const waqiJson = (await res.json()) as any;
@@ -494,18 +541,27 @@ export const waqiProvider: AirQualityProvider = {
             const pts =
               ctx.fetchImpl === fetch && !ctx.isServer
                 ? await fetchWaqiHourlyDirect(targetUid, query.standard, cityUtcOffsetMinutes, {
-                    signal: ctx.signal,
+                    signal: raceSignal,
                   })
-                : await fetchWaqiHourlyWithFetch(targetUid, query.standard, ctx, cityUtcOffsetMinutes);
+                : await fetchWaqiHourlyWithFetch(
+                    targetUid,
+                    query.standard,
+                    { ...ctx, signal: raceSignal },
+                    cityUtcOffsetMinutes
+                  );
             if (!pts || pts.length < 3) throw new Error('Insufficient direct points');
             return pts;
           })()
         );
 
         try {
-          return await Promise.any(racers);
+          const winner = await Promise.any(racers);
+          raceCtrl?.abort();
+          return winner;
         } catch {
           return null;
+        } finally {
+          ctx.signal?.removeEventListener('abort', onParentAbort);
         }
       };
 
@@ -603,6 +659,9 @@ export const waqiProvider: AirQualityProvider = {
         const json = (await res.json()) as any;
         assertWaqiNotRateLimitedOrAuthError(json, 'WAQI forecast');
         if (json?.status !== 'ok' || !json.data) return null;
+        if (city && !target.startsWith('@') && !isWaqiFeedGeoValidForCity(json.data.city?.geo, city)) {
+          return null;
+        }
         if (city && typeof json.data.idx === 'number' && json.data.idx > 0) {
           setCityWaqiIdxCache(city.id, json.data.idx, ctx.nowMs);
         }

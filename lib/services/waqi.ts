@@ -55,7 +55,7 @@ function buildWaqiBoundsUrl(minLat: number, minLng: number, maxLat: number, maxL
   const latlng = `${minLat},${minLng},${maxLat},${maxLng}`;
   const token = getNextWaqiToken();
   if (token) {
-    return `https://api.waqi.info/v2/map/bounds?latlng=${latlng}&token=${token}`;
+    return `https://api.waqi.info/v2/map/bounds?latlng=${latlng}&token=${encodeURIComponent(token)}`;
   }
   return `/api/waqi/bounds?latlng=${encodeURIComponent(latlng)}`;
 }
@@ -76,15 +76,24 @@ export async function fetchWAQICityData(cityIdentifier: string): Promise<AirQual
       // 容灾继续往下探测
     }
 
-    // 2. 若无活跃实测站 (例如全城测站暂时停更或维护)，优先检查官方 slug 并如实展示其离线/停更状态
+    // 2. 若无活跃实测站 (例如全城测站暂时停更或维护)，优先检查官方 slug 并如实展示其离线/停更状态（严格校验 <= 35km）
     if (cityMeta.waqiSlug) {
       try {
         const url = buildWaqiFeedUrl(cityMeta.waqiSlug);
-        const res = await fetch(url, { cache: 'no-store' });
+        const res = await fetch(url, { cache: 'no-store', signal: createTimeoutSignal(8000) });
         if (res.ok) {
           const json = await res.json();
           if (json.status === 'ok' && json.data) {
-            return parseWaqiStationResponse(json.data, cityMeta);
+            const geo = json.data.city?.geo;
+            const geoOk =
+              !Array.isArray(geo) ||
+              geo.length < 2 ||
+              (Number.isFinite(Number(geo[0])) &&
+                Number.isFinite(Number(geo[1])) &&
+                getDistanceKm(Number(geo[0]), Number(geo[1]), cityMeta.latitude, cityMeta.longitude) <= 35);
+            if (geoOk) {
+              return parseWaqiStationResponse(json.data, cityMeta);
+            }
           }
         }
       } catch {}
@@ -96,13 +105,24 @@ export async function fetchWAQICityData(cityIdentifier: string): Promise<AirQual
   const url = buildWaqiFeedUrl(targetSlug);
 
   try {
-    const res = await fetch(url, { cache: 'no-store' });
+    const res = await fetch(url, { cache: 'no-store', signal: createTimeoutSignal(8000) });
     if (!res.ok) {
       throw new Error(`WAQI HTTP status ${res.status}`);
     }
     const json = await res.json();
     if (json.status !== 'ok' || !json.data) {
       throw new Error(`WAQI API error: ${json.data || 'Unknown error'}`);
+    }
+    if (cityMeta && Array.isArray(json.data.city?.geo) && json.data.city.geo.length >= 2) {
+      const gLat = Number(json.data.city.geo[0]);
+      const gLon = Number(json.data.city.geo[1]);
+      if (
+        Number.isFinite(gLat) &&
+        Number.isFinite(gLon) &&
+        getDistanceKm(gLat, gLon, cityMeta.latitude, cityMeta.longitude) > 35
+      ) {
+        throw new Error(`WAQI 返回站点距目标城市超过 35km 物理边界红线`);
+      }
     }
 
     return parseWaqiStationResponse(json.data, cityMeta);

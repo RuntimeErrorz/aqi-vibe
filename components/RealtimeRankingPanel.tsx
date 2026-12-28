@@ -10,7 +10,6 @@ import {
   Globe,
   Navigation,
   Search,
-  ChevronDown,
   X,
   Users,
 } from 'lucide-react';
@@ -189,7 +188,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   useEffect(() => {
     setCleanPage(1);
     setPollutedPage(1);
-  }, [scope, searchQuery, pageSize, populationTier, metricMode]);
+  }, [scope, searchQuery, pageSize, populationTier, metricMode, onlyPm25, standard, data]);
 
   const activeCategory = scope === 'global' ? data?.global : data?.domestic;
 
@@ -232,16 +231,18 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
 
     if (onlyPm25) {
       if (metricMode === 'rep') {
-        if (c.repPm25AqiUS !== undefined) {
-          return standard === 'CN' ? (c.repPm25AqiCN ?? c.repPm25AqiUS) : c.repPm25AqiUS;
+        const repPm25Aqi = standard === 'CN' ? (c.repPm25AqiCN ?? c.repPm25AqiUS) : c.repPm25AqiUS;
+        if (typeof repPm25Aqi === 'number' && repPm25Aqi > 0) {
+          return repPm25Aqi;
         }
         const pm25Val = c.repPm25 ?? c.pm25;
         if (pm25Val !== undefined && pm25Val > 0) {
           return evaluateAQI({ pm25: pm25Val }, standard, true).aqi;
         }
       } else {
-        if (c.pm25AqiUS !== undefined) {
-          return standard === 'CN' ? (c.pm25AqiCN ?? c.pm25AqiUS) : c.pm25AqiUS;
+        const pm25Aqi = standard === 'CN' ? (c.pm25AqiCN ?? c.pm25AqiUS) : c.pm25AqiUS;
+        if (typeof pm25Aqi === 'number' && pm25Aqi > 0) {
+          return pm25Aqi;
         }
         if (c.pm25 !== undefined && c.pm25 > 0) {
           return evaluateAQI({ pm25: c.pm25 }, standard, true).aqi;
@@ -289,12 +290,9 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   }, [filteredCleanest]);
 
   const filteredPolluted = useMemo(() => {
-    if (!searchQuery.trim()) {
-      return [...allCitiesWithRank].reverse();
-    }
-    // 搜索时按当前标准与口径下的污染程度降序排
-    return [...searchMatchedCities].sort((a, b) => getCityCurrentAqi(b) - getCityCurrentAqi(a));
-  }, [allCitiesWithRank, searchMatchedCities, searchQuery, standard, metricMode, onlyPm25, cityCompositeRecords]);
+    // allCitiesWithRank 已按升序排列并赋予互补的 cleanRank / pollutedRank；直接逆序可保证同分名次单调递增且从 O(N log N) 降至 O(N)
+    return [...searchMatchedCities].reverse();
+  }, [searchMatchedCities]);
 
 
 
@@ -449,7 +447,7 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                           : `在测 ${activeCategory?.cleanest.length || 0} 官方代表站`)
                       : (populationTier !== 'all' || searchQuery.trim()
                           ? `筛选 ${filteredCleanest.length} 城 · ${currentFilteredStations} 站`
-                          : `在测 ${activeCategory?.cleanest.length || 0} 城 · ${data.totalStations} 站`)}
+                          : `在测 ${activeCategory?.cleanest.length || 0} 城 · ${currentFilteredStations} 站`)}
                   </span>
                 )}
               </div>

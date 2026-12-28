@@ -28,15 +28,21 @@ export function normalizePollutantUnit(
   value: number | undefined | null,
   rawUnit?: string | null
 ): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     return undefined;
   }
 
-  const u = (rawUnit || '').trim().toLowerCase().replace(/\s+/g, '');
+  // Collapse Unicode micro/mu (µ/μ) and superscript cube (³) so variants like 'µg/m3' and 'μg/m³' normalize identically
+  const u = (rawUnit || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[µμ]/g, 'u')
+    .replace(/³/g, '3');
 
   if (pollutant === 'pm25' || pollutant === 'pm10') {
     // Expect μg/m³
-    if (u === 'mg/m3' || u === 'mg/m³') {
+    if (u === 'mg/m3' || u === 'milligrams_per_cubic_meter') {
       return roundVal(value * 1000, 1);
     }
     return roundVal(value, 1);
@@ -44,10 +50,10 @@ export function normalizePollutantUnit(
 
   if (pollutant === 'co') {
     // Canonical CO unit is mg/m³
-    if (u === 'mg/m3' || u === 'mg/m³' || u === 'milligrams_per_cubic_meter') {
+    if (u === 'mg/m3' || u === 'milligrams_per_cubic_meter') {
       return roundVal(value, 2);
     }
-    if (u === 'ug/m3' || u === 'µg/m³' || u === 'μg/m³' || u === 'micrograms_per_cubic_meter') {
+    if (u === 'ug/m3' || u === 'micrograms_per_cubic_meter') {
       return roundVal(value / 1000, 2);
     }
     if (u === 'ppm' || u === 'parts_per_million') {
@@ -56,7 +62,7 @@ export function normalizePollutantUnit(
     if (u === 'ppb' || u === 'parts_per_billion') {
       return roundVal((value * GAS_PPB_TO_UGM3.co) / 1000, 2);
     }
-    // Heuristic-free default if unit omitted: assume mg/m³ when <= 50, else μg/m³
+    // Fallback if unit omitted: assume mg/m³ when <= 50, else μg/m³
     return value > 50 ? roundVal(value / 1000, 2) : roundVal(value, 2);
   }
 
@@ -68,7 +74,7 @@ export function normalizePollutantUnit(
   if (u === 'ppm' || u === 'parts_per_million') {
     return roundVal(value * 1000 * factor, 1);
   }
-  if (u === 'mg/m3' || u === 'mg/m³') {
+  if (u === 'mg/m3' || u === 'milligrams_per_cubic_meter') {
     return roundVal(value * 1000, 1);
   }
   return roundVal(value, 1);

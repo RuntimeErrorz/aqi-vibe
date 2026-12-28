@@ -26,7 +26,13 @@ export async function GET(request: Request) {
         success: false,
         error: error.message || 'Failed to fetch realtime rankings',
       },
-      { status: 500 }
+      {
+        status: 500,
+        headers: {
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': '*',
+        },
+      }
     );
   }
 }

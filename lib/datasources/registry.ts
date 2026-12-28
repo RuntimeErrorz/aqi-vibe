@@ -4,7 +4,7 @@ import type {
   ProviderRuntimeContext,
   ProviderSecrets,
 } from './types';
-import { DEFAULT_WAQI_TOKENS, parseWaqiTokens } from '../services/cf-ranking-engine';
+import { DEFAULT_WAQI_TOKENS, parseWaqiTokens } from '../utils/common';
 
 interface CircuitState {
   failures: number;

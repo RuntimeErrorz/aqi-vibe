@@ -22,3 +22,10 @@ id = "c3aefc1ad7514cc291776f5e9f4c1dd4"
 [[r2_buckets]]
 binding = "HISTORY_R2"
 bucket_name = "aqi-vibe-history"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1

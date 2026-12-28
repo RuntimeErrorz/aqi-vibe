@@ -10,9 +10,13 @@ AQI Vibe - 国内历史空气质量数据 Cloudflare R2 每日增量同步引擎
 import argparse
 import datetime
 import os
+import re
 import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+MIN_EXISTING_ARCHIVE_CITIES = 500
+SYNC_STATE_KEY = 'sync_state.json'
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from r2_client import R2Client
@@ -34,10 +38,20 @@ def check_missing_recent_dates_r2(r2, lookback_days=3):
         raise RuntimeError('R2 中未找到基准档案 history/cn-beijing.json，请先执行一次全量初始化上传！')
     existing_dates = set(bj.get('daily', {}).keys())
 
+    # Prefer atomic checkpoint written only after all cities + summary + index succeed
+    state = r2.get_json(SYNC_STATE_KEY)
+    completed_dates = (
+        set(state.get('completedDates', []))
+        if isinstance(state, dict) and isinstance(state.get('completedDates'), list)
+        else None
+    )
+
     missing = []
     for i in range(1, lookback_days + 1):
         target_d = today - datetime.timedelta(days=i)
-        if target_d.strftime('%Y-%m-%d') not in existing_dates:
+        iso = target_d.strftime('%Y-%m-%d')
+        is_recorded = (iso in completed_dates) if completed_dates is not None else (iso in existing_dates)
+        if not is_recorded:
             missing.append(target_d.strftime('%Y%m%d'))
     return sorted(missing)
 
@@ -79,6 +93,7 @@ def sync_dates_to_r2(r2, dates_to_sync, workers=12):
         key = f'history/{cid}.json'
         cobj = r2.get_json(key)
         if not cobj:
+            print(f'[WARN] R2 中缺失城市档案 {key}，跳过增量合并。')
             return None
         daily = cobj.get('daily')
         if not isinstance(daily, dict):
@@ -121,8 +136,18 @@ def sync_dates_to_r2(r2, dates_to_sync, workers=12):
 
     # 3. 从 R2 读取 history_summary.json & history_index.json，重算受影响年份并写回 R2
     print(f'[*] 正在重算 {len(updated_daily_maps)} 座城市的年度汇总并写回 R2...')
-    summary = r2.get_json('history_summary.json') or {}
-    index = r2.get_json('history_index.json') or {}
+    summary = r2.get_json('history_summary.json')
+    index = r2.get_json('history_index.json')
+    if not isinstance(summary, dict) or len(summary) < MIN_EXISTING_ARCHIVE_CITIES:
+        raise RuntimeError(
+            f'R2 history_summary.json 缺失或异常过小（{len(summary) if isinstance(summary, dict) else 0} 城），'
+            '中止写入以防全量覆盖损毁！'
+        )
+    if not isinstance(index, dict) or len(index) < MIN_EXISTING_ARCHIVE_CITIES:
+        raise RuntimeError(
+            f'R2 history_index.json 缺失或异常过小（{len(index) if isinstance(index, dict) else 0} 城），'
+            '中止写入以防全量覆盖损毁！'
+        )
 
     for cid, (daily_map, years_list, touched_years) in updated_daily_maps.items():
         if cid not in summary:
@@ -150,6 +175,22 @@ def sync_dates_to_r2(r2, dates_to_sync, workers=12):
 
     s_bytes = r2.put_json('history_summary.json', summary)
     i_bytes = r2.put_json('history_index.json', index)
+
+    # 4. 全部城市 + 汇总 + 索引写入成功后，落盘原子完成检查点（仅保留最近 90 天记录）
+    synced_iso_dates = sorted({f'{d[:4]}-{d[4:6]}-{d[6:8]}' for d in dates_to_sync if any(f'{d[:4]}-{d[4:6]}-{d[6:8]}' in dm for dm, _, _ in updated_daily_maps.values())})
+    if synced_iso_dates:
+        prev_state = r2.get_json(SYNC_STATE_KEY)
+        prev_dates = (
+            prev_state.get('completedDates', [])
+            if isinstance(prev_state, dict) and isinstance(prev_state.get('completedDates'), list)
+            else []
+        )
+        merged_completed = sorted(set(prev_dates) | set(synced_iso_dates))[-90:]
+        r2.put_json(SYNC_STATE_KEY, {
+            'updatedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            'completedDates': merged_completed,
+        })
+
     print(
         f'[✓] 已完成 R2 同步：{len(updated_daily_maps)} 座城市更新，'
         f'history_summary.json ({s_bytes / 1024:.0f} KB) 与 history_index.json ({i_bytes / 1024:.0f} KB) 已生效！'
@@ -163,6 +204,15 @@ def main():
     parser.add_argument('--days', type=int, default=3, help='向前自愈检查天数 (默认 3 天)')
     parser.add_argument('--workers', type=int, default=12, help='R2 并发读写线程数')
     args = parser.parse_args()
+
+    if args.date:
+        if not re.fullmatch(r'\d{8}', args.date):
+            raise ValueError(f'Invalid --date format (expected YYYYMMDD): {args.date!r}')
+        datetime.datetime.strptime(args.date, '%Y%m%d')
+    if args.days < 1 or args.days > 365:
+        raise ValueError(f'Invalid --days range (expected 1..365): {args.days}')
+    if args.workers < 1 or args.workers > 32:
+        raise ValueError(f'Invalid --workers range (expected 1..32): {args.workers}')
 
     print('=' * 65)
     print('  AQI Vibe · 国内历史数据 Cloudflare R2 增量同步引擎 (零 Git Commit)')

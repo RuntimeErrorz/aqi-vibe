@@ -4,7 +4,8 @@ import {
   extractWaqiObsFromJson,
   fetchWaqiHourlyDirect,
 } from './waqi-decoder';
-import { fetch5DayForecastMultiSource, getCityUtcOffsetMinutes, createTimeoutSignal } from '../datasources';
+import { getCityUtcOffsetMinutes } from '../datasources/freshness';
+import { createTimeoutSignal } from '../datasources/units';
 import { findCity } from '../constants/cities';
 
 export interface HourlyTrendPoint {
@@ -171,6 +172,10 @@ export async function fetch24HourHourlyTrend(
         let hedgeDone = false;
         let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
 
+        const onExternalAbort = () => {
+          finish(emptyResult);
+        };
+
         const finish = (result: HourlyTrendResult) => {
           if (settled) return;
           settled = true;
@@ -178,13 +183,26 @@ export async function fetch24HourHourlyTrend(
             clearTimeout(hedgeTimer);
             hedgeTimer = null;
           }
+          if (options.signal) {
+            options.signal.removeEventListener('abort', onExternalAbort);
+          }
           channel0Ctrl.abort();
           hedgeCtrl.abort();
           resolve(result);
         };
 
+        if (options.signal?.aborted) {
+          finish(emptyResult);
+          return;
+        }
+        options.signal?.addEventListener('abort', onExternalAbort, { once: true });
+
         const startHedge = () => {
-          if (settled || hedgeStarted || options.signal?.aborted) return;
+          if (settled || hedgeStarted) return;
+          if (options.signal?.aborted) {
+            finish(emptyResult);
+            return;
+          }
           hedgeStarted = true;
           if (hedgeTimer) {
             clearTimeout(hedgeTimer);
@@ -239,6 +257,8 @@ export async function fetch24HourHourlyTrend(
       cityMeta?.longitude ?? lng,
       cityMeta?.latitude ?? lat
     );
+    const raceCtrl = new AbortController();
+    const unlinkRace = linkAbortSignal(options?.signal, raceCtrl);
     const racers: Promise<HourlyTrendResult>[] = [];
 
     if (typeof window !== 'undefined' && window.location.origin) {
@@ -246,7 +266,7 @@ export async function fetch24HourHourlyTrend(
         (async () => {
           const edgeRes = await fetch(`${window.location.origin}/api/waqi-hourly?idx=${hedgeWaqiIdx}`, {
             cache: 'no-store',
-            signal: createTimeoutSignal(6000, options?.signal),
+            signal: createTimeoutSignal(6000, raceCtrl.signal),
           });
           if (!edgeRes.ok) throw new Error(`Edge HTTP ${edgeRes.status}`);
           const waqiJson = await edgeRes.json();
@@ -268,7 +288,7 @@ export async function fetch24HourHourlyTrend(
     racers.push(
       (async () => {
         const directPoints = await fetchWaqiHourlyDirect(hedgeWaqiIdx, standard, cityOffsetMin, {
-          signal: options?.signal,
+          signal: raceCtrl.signal,
         });
         if (!directPoints || directPoints.length < 3) {
           throw new Error('Insufficient direct points');
@@ -284,9 +304,13 @@ export async function fetch24HourHourlyTrend(
     );
 
     try {
-      return await Promise.any(racers);
+      const winner = await Promise.any(racers);
+      raceCtrl.abort();
+      return winner;
     } catch {
       // 双通道均无有效小时流，诚实返回空数据
+    } finally {
+      unlinkRace();
     }
   }
 
@@ -329,6 +353,8 @@ export async function fetch5DayForecast(
   }
 
   try {
+    // 仅在本地开发无 Worker 代理时按需动态导入多源编排，避免把 server-only provider 与 country-coder 打进首页客户端包
+    const { fetch5DayForecastMultiSource } = await import('../datasources');
     return await fetch5DayForecastMultiSource(lat, lng, undefined, city);
   } catch {
     return { list: [], source: '官方预报暂未发布' };

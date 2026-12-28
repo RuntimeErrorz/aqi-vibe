@@ -3,29 +3,34 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveEChart } from './ResponsiveEChart';
 import { getAnnualTrends, isHistorySummaryLoaded, loadHistorySummary } from '@/lib/services/history-data';
-import { useStandard } from './StandardContext';
 
 interface CompareLineChartProps {
   cities: { id: string; name: string; color: string }[];
 }
 
 export const CompareLineChart: React.FC<CompareLineChartProps> = ({ cities }) => {
-  const { standard } = useStandard();
   const [mounted, setMounted] = useState(false);
   const [summaryReady, setSummaryReady] = useState(() => isHistorySummaryLoaded());
 
   useEffect(() => {
     setMounted(true);
+    let active = true;
     if (!isHistorySummaryLoaded()) {
-      loadHistorySummary().then(() => setSummaryReady(true));
+      loadHistorySummary().then(() => {
+        if (active && isHistorySummaryLoaded()) setSummaryReady(true);
+      });
     }
+    return () => {
+      active = false;
+    };
   }, []);
 
   const option = useMemo(() => {
     if (!summaryReady) return null;
+    // pm25Avg 为物理质量浓度（与国标/美标无关），固定以 'CN' 读取避免切换标准时触发整图重绘
     const trendsByCity = cities.map((c) => ({
       city: c,
-      trends: getAnnualTrends(c.id, standard),
+      trends: getAnnualTrends(c.id, 'CN'),
     }));
     const allYears = Array.from(
       new Set(trendsByCity.flatMap((entry) => entry.trends.map((t) => t.year)))
@@ -33,7 +38,14 @@ export const CompareLineChart: React.FC<CompareLineChartProps> = ({ cities }) =>
     const years = (allYears.length > 0 ? allYears : [2019, 2020, 2021, 2022, 2023, 2024, 2025]).map(String);
 
     const series = trendsByCity.map(({ city: c, trends }) => {
-      const trendMap = new Map(trends.map((t) => [t.year, t.pm25Avg]));
+      const trendMap = new Map(
+        trends.map((t) => [
+          t.year,
+          typeof t.pm25Avg === 'number' && Number.isFinite(t.pm25Avg) && t.pm25Avg > 0
+            ? t.pm25Avg
+            : null,
+        ])
+      );
       return {
         name: c.name,
         type: 'line',
@@ -83,7 +95,7 @@ export const CompareLineChart: React.FC<CompareLineChartProps> = ({ cities }) =>
       },
       series,
     };
-  }, [cities, standard, summaryReady]);
+  }, [cities, summaryReady]);
 
   if (!mounted || !summaryReady || !option) {
     return (

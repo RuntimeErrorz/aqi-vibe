@@ -10,19 +10,29 @@ import {
 } from '@/lib/aqi-calculator';
 
 describe('AQI Calculator (US EPA 2024 & CN HJ 633-2012 Hourly/Daily)', () => {
-  it('enforces US EPA 2024 PM2.5 breakpoints (9.0 Good ceiling, 325.4 = 500)', () => {
+  it('enforces US EPA 2024 PM2.5 discrete breakpoints & truncation (9.0 Good, 9.1 Moderate, 55.5 Unhealthy)', () => {
     expect(calculatePM25AQI(0, 'US')).toBe(0);
     expect(calculatePM25AQI(9.0, 'US')).toBe(50);
+    expect(calculatePM25AQI(9.1, 'US')).toBe(51);
     expect(calculatePM25AQI(12.0, 'US')).toBeGreaterThan(50); // Under 2024 rule, 12.0 is Moderate, not Good!
     expect(calculatePM25AQI(35.4, 'US')).toBe(100);
+    expect(calculatePM25AQI(35.5, 'US')).toBe(101);
     expect(calculatePM25AQI(55.4, 'US')).toBe(150);
+    expect(calculatePM25AQI(55.5, 'US')).toBe(151);
     expect(calculatePM25AQI(125.4, 'US')).toBe(200);
+    expect(calculatePM25AQI(125.5, 'US')).toBe(201);
     expect(calculatePM25AQI(225.4, 'US')).toBe(300);
     expect(calculatePM25AQI(325.4, 'US')).toBe(500);
     expect(calculatePM25AQI(600, 'US')).toBe(500);
   });
 
-  it('distinguishes CN HJ 633-2012 hourly vs daily breakpoints for NO2, SO2, CO, O3', () => {
+  it('enforces CN HJ 633-2012 §4.1 ceiling rounding and hourly vs daily breakpoints', () => {
+    // HJ 633-2012 §4.1 mandates ceiling rounding: 35.0 -> 50 (优), 35.1 -> 51 (良), 75.1 -> 101 (轻度污染)
+    expect(calculatePM25AQI(35.0, 'CN')).toBe(50);
+    expect(calculatePM25AQI(35.1, 'CN')).toBe(51);
+    expect(calculatePM25AQI(75.0, 'CN')).toBe(100);
+    expect(calculatePM25AQI(75.1, 'CN')).toBe(101);
+
     // NO2 = 80 ug/m3: daily ceiling for IAQI 100, but only IAQI 40 on 1h scale
     const hourlyNO2 = calculateCNIAQI({ no2: 80 }, 'hourly').no2;
     const dailyNO2 = calculateCNIAQI({ no2: 80 }, 'daily').no2;
@@ -55,20 +65,24 @@ describe('AQI Calculator (US EPA 2024 & CN HJ 633-2012 Hourly/Daily)', () => {
     expect(calculateUSIAQI({ o3: 106 }).o3).toBe(50);
   });
 
-  it('decodes WAQI upstream IAQI using EPA 2012 breakpoints while evaluating display under EPA 2024 & CN HJ 633', () => {
+  it('decodes WAQI upstream IAQI using EPA 2012 breakpoints (incl. AQI 400 bend) while evaluating display under EPA 2024 & CN HJ 633', () => {
     // WAQI live & historical feeds encode 12.0 ug/m3 as IAQI 50 (EPA 2012)
     const pm25FromWaqi50 = convertWaqiIAQIToConcentration('pm25', 50);
     expect(pm25FromWaqi50).toBe(12.0);
-    // Re-evaluating the recovered 12.0 ug/m3 under platform EPA 2024 yields Moderate (>50)
+    // Re-evaluating the recovered 12.0 ug/m3 under platform EPA 2024 yields Moderate (56)
     expect(calculatePM25AQI(pm25FromWaqi50, 'US')).toBe(56);
-    // And under CN HJ 633 yields 17 (12/35 * 50)
-    expect(calculatePM25AQI(pm25FromWaqi50, 'CN')).toBe(17);
+    // And under CN HJ 633-2012 §4.1 ceiling rounding yields 18 (ceil(12/35 * 50) = ceil(17.14) = 18)
+    expect(calculatePM25AQI(pm25FromWaqi50, 'CN')).toBe(18);
 
     // Heavy episode: WAQI IAQI 200 -> 150.4 ug/m3 (EPA 2012), not 125.4 ug/m3
     const pm25FromWaqi200 = convertWaqiIAQIToConcentration('pm25', 200);
     expect(pm25FromWaqi200).toBe(150.4);
-    expect(calculatePM25AQI(pm25FromWaqi200, 'CN')).toBe(200);
-    expect(calculatePM25AQI(pm25FromWaqi200, 'US')).toBe(225);
+    expect(calculatePM25AQI(pm25FromWaqi200, 'CN')).toBe(201);
+    expect(calculatePM25AQI(pm25FromWaqi200, 'US')).toBe(226);
+
+    // Hazardous AQI 400 bend (EPA 2012): PM2.5 = 350.4 ug/m3, PM10 = 504 ug/m3
+    expect(convertWaqiIAQIToConcentration('pm25', 400)).toBe(350.4);
+    expect(convertWaqiIAQIToConcentration('pm10', 400)).toBe(504);
   });
 
   it('isolates PM2.5 strictly when onlyPm25 = true (no max with O3/PM10)', () => {

@@ -48,8 +48,10 @@ def _load_dotenv_file(path):
 
 
 def load_r2_config():
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     dotenv = {}
     for fn in ('.env.local', '.dev.vars'):
+        dotenv.update(_load_dotenv_file(os.path.join(repo_root, fn)))
         dotenv.update(_load_dotenv_file(fn))
 
     def get_val(name, default=''):
@@ -105,10 +107,6 @@ class R2Client:
         return self._sign(k_service, 'aws4_request')
 
     def _request(self, method, key='', query_params=None, body=b'', content_type=None, timeout=30, retries=3):
-        now = datetime.datetime.now(datetime.timezone.utc)
-        amz_date = now.strftime('%Y%m%dT%H%M%SZ')
-        date_stamp = now.strftime('%Y%m%d')
-
         quoted_key = urllib.parse.quote(key.lstrip('/'), safe='/~-_.')
         canonical_uri = f'{self.base_path}/{self.bucket}'
         if quoted_key:
@@ -121,58 +119,64 @@ class R2Client:
         )
 
         payload_hash = hashlib.sha256(body).hexdigest()
-        headers_to_sign = {
-            'host': self.host,
-            'x-amz-content-sha256': payload_hash,
-            'x-amz-date': amz_date,
-        }
-        if content_type:
-            headers_to_sign['content-type'] = content_type
-
-        sorted_header_keys = sorted(headers_to_sign.keys())
-        canonical_headers = ''.join(f'{k}:{headers_to_sign[k]}\n' for k in sorted_header_keys)
-        signed_headers = ';'.join(sorted_header_keys)
-
-        canonical_request = '\n'.join([
-            method,
-            canonical_uri,
-            canonical_querystring,
-            canonical_headers,
-            signed_headers,
-            payload_hash,
-        ])
-
-        credential_scope = f'{date_stamp}/{self.region}/{self.service}/aws4_request'
-        string_to_sign = '\n'.join([
-            'AWS4-HMAC-SHA256',
-            amz_date,
-            credential_scope,
-            hashlib.sha256(canonical_request.encode('utf-8')).hexdigest(),
-        ])
-
-        signing_key = self._signing_key(date_stamp)
-        signature = hmac.new(signing_key, string_to_sign.encode('utf-8'), hashlib.sha256).hexdigest()
-
-        auth_header = (
-            f'AWS4-HMAC-SHA256 Credential={self.access_key}/{credential_scope}, '
-            f'SignedHeaders={signed_headers}, Signature={signature}'
-        )
-
         url = f'{self.scheme}://{self.host}{canonical_uri}'
         if canonical_querystring:
             url = f'{url}?{canonical_querystring}'
 
-        req_headers = {
-            'Authorization': auth_header,
-            'x-amz-content-sha256': payload_hash,
-            'x-amz-date': amz_date,
-            'User-Agent': 'aqi-vibe-r2-sync/1.0',
-        }
-        if content_type:
-            req_headers['Content-Type'] = content_type
-
         last_err = None
         for attempt in range(retries):
+            # Re-sign inside each retry attempt so stalled attempts never suffer SigV4 clock skew
+            now = datetime.datetime.now(datetime.timezone.utc)
+            amz_date = now.strftime('%Y%m%dT%H%M%SZ')
+            date_stamp = now.strftime('%Y%m%d')
+
+            headers_to_sign = {
+                'host': self.host,
+                'x-amz-content-sha256': payload_hash,
+                'x-amz-date': amz_date,
+            }
+            if content_type:
+                headers_to_sign['content-type'] = content_type
+
+            sorted_header_keys = sorted(headers_to_sign.keys())
+            canonical_headers = ''.join(f'{k}:{headers_to_sign[k]}\n' for k in sorted_header_keys)
+            signed_headers = ';'.join(sorted_header_keys)
+
+            canonical_request = '\n'.join([
+                method,
+                canonical_uri,
+                canonical_querystring,
+                canonical_headers,
+                signed_headers,
+                payload_hash,
+            ])
+
+            credential_scope = f'{date_stamp}/{self.region}/{self.service}/aws4_request'
+            string_to_sign = '\n'.join([
+                'AWS4-HMAC-SHA256',
+                amz_date,
+                credential_scope,
+                hashlib.sha256(canonical_request.encode('utf-8')).hexdigest(),
+            ])
+
+            signing_key = self._signing_key(date_stamp)
+            signature = hmac.new(signing_key, string_to_sign.encode('utf-8'), hashlib.sha256).hexdigest()
+
+            auth_header = (
+                f'AWS4-HMAC-SHA256 Credential={self.access_key}/{credential_scope}, '
+                f'SignedHeaders={signed_headers}, Signature={signature}'
+            )
+
+            req_headers = {
+                'Authorization': auth_header,
+                'x-amz-content-sha256': payload_hash,
+                'x-amz-date': amz_date,
+                'User-Agent': 'aqi-vibe-r2-sync/1.0',
+            }
+            if content_type:
+                req_headers['Content-Type'] = content_type
+
+            retry_after_sec = None
             try:
                 req = urllib.request.Request(
                     url,
@@ -183,16 +187,21 @@ class R2Client:
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
                     return resp.status, resp.read(), dict(resp.headers)
             except urllib.error.HTTPError as e:
-                if e.code == 404:
+                # Only treat 404 as missing object on GET/HEAD; PUT/POST 404 (e.g. NoSuchBucket) MUST raise!
+                if e.code == 404 and method in ('GET', 'HEAD'):
                     return 404, b'', {}
                 err_body = e.read().decode('utf-8', errors='ignore')[:300]
                 last_err = RuntimeError(f'R2 {method} {key} HTTP {e.code}: {err_body}')
-                if e.code in (400, 401, 403):
+                if e.code in (400, 401, 403, 404):
                     raise last_err
+                ra = e.headers.get('Retry-After') if e.headers else None
+                if ra and ra.isdigit():
+                    retry_after_sec = min(30, int(ra))
             except Exception as e:
                 last_err = e
             if attempt < retries - 1:
-                time.sleep(1.5 * (attempt + 1))
+                delay = retry_after_sec if retry_after_sec is not None else 1.5 * (attempt + 1)
+                time.sleep(delay)
         raise last_err
 
     def get_bytes(self, key):
@@ -208,7 +217,9 @@ class R2Client:
         return json.loads(raw.decode('utf-8'))
 
     def put_bytes(self, key, data, content_type='application/json; charset=utf-8'):
-        self._request('PUT', key=key, body=data, content_type=content_type)
+        status, _, _ = self._request('PUT', key=key, body=data, content_type=content_type)
+        if status not in (200, 201, 204):
+            raise RuntimeError(f'R2 PUT {key} unexpected HTTP {status}')
 
     def put_json(self, key, obj):
         raw = json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
@@ -224,7 +235,9 @@ class R2Client:
                 qp['prefix'] = prefix
             if token:
                 qp['continuation-token'] = token
-            _, data, _ = self._request('GET', key='', query_params=qp)
+            status, data, _ = self._request('GET', key='', query_params=qp)
+            if status != 200:
+                raise RuntimeError(f'R2 list_keys failed with HTTP {status} (bucket="{self.bucket}")')
             root = ET.fromstring(data)
             ns = ''
             if root.tag.startswith('{'):
@@ -308,8 +321,21 @@ def cmd_verify():
     print(f'[*] R2 bucket "{client.bucket}": {len(keys)} total objects ({len(hist_keys)} city histories, summary={has_summary}, index={has_index})')
     bj = client.get_json('history/cn-beijing.json')
     if bj:
-        dates2026 = sorted(d for d in bj.get('daily', {}) if d.startswith('2026-'))
-        print(f'[✓] Sample check history/cn-beijing.json: 2026 days={len(dates2026)} ({dates2026[0]} -> {dates2026[-1]})')
+        cst_tz = datetime.timezone(datetime.timedelta(hours=8))
+        cur_year = datetime.datetime.now(cst_tz).year
+        all_dates = sorted(bj.get('daily', {}).keys())
+        cur_year_dates = [d for d in all_dates if d.startswith(f'{cur_year}-')]
+        latest_overall = all_dates[-1] if all_dates else 'none'
+        if cur_year_dates:
+            print(
+                f'[✓] Sample check history/cn-beijing.json: {cur_year} days={len(cur_year_dates)} '
+                f'({cur_year_dates[0]} -> {cur_year_dates[-1]}), total={len(all_dates)}'
+            )
+        else:
+            print(
+                f'[✓] Sample check history/cn-beijing.json: {cur_year} days=0, '
+                f'latest={latest_overall}, total={len(all_dates)}'
+            )
     else:
         print('[!] Missing history/cn-beijing.json in R2!')
         sys.exit(1)

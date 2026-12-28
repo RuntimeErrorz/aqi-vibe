@@ -133,13 +133,15 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       return { aqi, iaqi: validIaqiVals.length > 0 ? iaqi : d.iaqi };
     });
 
+    const positiveOrNull = (v?: number) =>
+      typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
     const aqiVals = computedPerPoint.map((p) => p.aqi);
-    const pm25Vals = activePoints.map((d) => (d.pm25 > 0 ? d.pm25 : null));
-    const pm10Vals = activePoints.map((d) => d.pm10 ?? null);
-    const o3Vals = activePoints.map((d) => d.o3 ?? null);
-    const no2Vals = activePoints.map((d) => d.no2 ?? null);
-    const so2Vals = activePoints.map((d) => d.so2 ?? null);
-    const coVals = activePoints.map((d) => d.co ?? null);
+    const pm25Vals = activePoints.map((d) => positiveOrNull(d.pm25));
+    const pm10Vals = activePoints.map((d) => positiveOrNull(d.pm10));
+    const o3Vals = activePoints.map((d) => positiveOrNull(d.o3));
+    const no2Vals = activePoints.map((d) => positiveOrNull(d.no2));
+    const so2Vals = activePoints.map((d) => positiveOrNull(d.so2));
+    const coVals = activePoints.map((d) => positiveOrNull(d.co));
 
     const hasPm25 = activePoints.some((d) => d.pm25 > 0);
     const hasO3 = activePoints.some((d) => d.o3 !== undefined && d.o3 > 0);
@@ -239,7 +241,8 @@ export const TrendChart: React.FC<TrendChartProps> = ({
           const idx = params[0].dataIndex;
           const isLatest = idx === hours.length - 1;
           const item = activePoints[idx];
-          const timeDisplay = item?.fullTime || params[0].name;
+          if (!item) return '';
+          const timeDisplay = item.fullTime || params[0].name;
 
           let html = `<div style="font-weight: bold; margin-bottom: 6px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
             <span>${escapeHtml(String(timeDisplay ?? ''))}</span>
@@ -330,12 +333,15 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     () => ({
       legendselectchanged: (params: any) => {
         if (params && params.selected) {
-          setSelectedMap(params.selected);
-          try {
-            localStorage.setItem('aqi_trend_legend_selected_v3', JSON.stringify(params.selected));
-          } catch {
-            // 忽略
-          }
+          setSelectedMap((prev) => {
+            const next = { ...prev, ...params.selected };
+            try {
+              localStorage.setItem('aqi_trend_legend_selected_v3', JSON.stringify(next));
+            } catch {
+              // 忽略
+            }
+            return next;
+          });
         }
       },
     }),

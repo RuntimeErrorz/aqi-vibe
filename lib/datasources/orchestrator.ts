@@ -131,6 +131,8 @@ export function filterAndRankStationsForCity(
     let nearerNeighbor = false;
     for (let j = 0; j < neighbors.length; j++) {
       const nb = neighbors[j];
+      // Only compare Voronoi distance against same-sovereignty neighbors so cross-border stations are never orphaned
+      if (!isSameSovereignCountry(stCountry, nb.country)) continue;
       if (getDistanceKm(s.latitude, s.longitude, nb.latitude, nb.longitude) < distToTarget) {
         nearerNeighbor = true;
         break;
@@ -275,9 +277,11 @@ function toStationCompositeSample(sample: NormalizedStationSample): StationCompo
     ? evaluateAQI(sample.pollutants, 'US')
     : null;
   const aqiVal =
-    sample.rawUsAqi && sample.rawUsAqi > 0
-      ? Math.round(sample.rawUsAqi)
-      : usEval?.aqi || 0;
+    usEval && usEval.aqi > 0
+      ? usEval.aqi
+      : sample.rawUsAqi && sample.rawUsAqi > 0
+        ? Math.round(sample.rawUsAqi)
+        : 0;
 
   return {
     uid: sample.numericUid,
@@ -523,6 +527,14 @@ export class DataSourceOrchestrator {
       allowWeatherEnrich && primary.id !== 'waqi' && typeof AbortController !== 'undefined'
         ? new AbortController()
         : null;
+    const onParentWeatherAbort = () => weatherAbortController?.abort();
+    if (weatherAbortController && ctx.signal) {
+      if (ctx.signal.aborted) {
+        weatherAbortController.abort();
+      } else {
+        ctx.signal.addEventListener('abort', onParentWeatherAbort, { once: true });
+      }
+    }
     const weatherPromise: Promise<WeatherInfo | undefined> | null =
       allowWeatherEnrich && primary.id !== 'waqi'
         ? fetchOpenMeteoCurrentWeather(city.latitude, city.longitude, {
@@ -530,6 +542,7 @@ export class DataSourceOrchestrator {
             signal: weatherAbortController?.signal ?? ctx.signal,
           })
         : null;
+    try {
     const primaryOutcome = await this.querySingleProvider(primary, city, primaryCtx);
 
     let needBackup = true;
@@ -696,6 +709,12 @@ export class DataSourceOrchestrator {
       provenance,
       freshness: resolvedFreshness,
     };
+    } finally {
+      if (weatherAbortController && ctx.signal) {
+        ctx.signal.removeEventListener('abort', onParentWeatherAbort);
+      }
+      weatherAbortController?.abort();
+    }
   }
 
   /**

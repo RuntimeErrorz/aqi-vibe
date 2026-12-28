@@ -173,7 +173,10 @@ export function aggregateCompositeRecord(
       (s.pollutants?.pm25 !== undefined && s.pollutants.pm25 > 0) ||
       (s.pm25 !== undefined && s.pm25 > 0) ||
       (s.pollutants?.pm10 !== undefined && s.pollutants.pm10 > 0) ||
-      (s.pollutants?.o3 !== undefined && s.pollutants.o3 > 0)
+      (s.pollutants?.o3 !== undefined && s.pollutants.o3 > 0) ||
+      (s.pollutants?.no2 !== undefined && s.pollutants.no2 > 0) ||
+      (s.pollutants?.so2 !== undefined && s.pollutants.so2 > 0) ||
+      (s.pollutants?.co !== undefined && s.pollutants.co > 0)
   );
 
   // AGENTS.md §9.1: 若全城无活跃实测站且基准站已标记离线，严格保留离线灰色降级语义
@@ -233,31 +236,23 @@ export function parseWaqiStationResponse(
   const iaqiRaw = data.iaqi || {};
 
   // WAQI 返回的 iaqiRaw 键值均为旧版 US EPA 2012 分指数，先精确反演为客观物理质量浓度 (μg/m³，CO 为 mg/m³)
+  const validIaqiNum = (raw: unknown): number | undefined =>
+    typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : undefined;
+
+  const pm25Raw = validIaqiNum(iaqiRaw.pm25?.v);
+  const pm10Raw = validIaqiNum(iaqiRaw.pm10?.v);
+  const o3Raw = validIaqiNum(iaqiRaw.o3?.v);
+  const no2Raw = validIaqiNum(iaqiRaw.no2?.v);
+  const so2Raw = validIaqiNum(iaqiRaw.so2?.v);
+  const coRaw = validIaqiNum(iaqiRaw.co?.v);
+
   const pollutants: PollutantValues = {
-    pm25:
-      iaqiRaw.pm25?.v !== undefined
-        ? convertWaqiIAQIToConcentration('pm25', iaqiRaw.pm25.v)
-        : undefined,
-    pm10:
-      iaqiRaw.pm10?.v !== undefined
-        ? convertWaqiIAQIToConcentration('pm10', iaqiRaw.pm10.v)
-        : undefined,
-    o3:
-      iaqiRaw.o3?.v !== undefined
-        ? convertWaqiIAQIToConcentration('o3', iaqiRaw.o3.v)
-        : undefined,
-    no2:
-      iaqiRaw.no2?.v !== undefined
-        ? convertWaqiIAQIToConcentration('no2', iaqiRaw.no2.v)
-        : undefined,
-    so2:
-      iaqiRaw.so2?.v !== undefined
-        ? convertWaqiIAQIToConcentration('so2', iaqiRaw.so2.v)
-        : undefined,
-    co:
-      iaqiRaw.co?.v !== undefined
-        ? convertWaqiIAQIToConcentration('co', iaqiRaw.co.v)
-        : undefined,
+    pm25: pm25Raw !== undefined ? convertWaqiIAQIToConcentration('pm25', pm25Raw) : undefined,
+    pm10: pm10Raw !== undefined ? convertWaqiIAQIToConcentration('pm10', pm10Raw) : undefined,
+    o3: o3Raw !== undefined ? convertWaqiIAQIToConcentration('o3', o3Raw) : undefined,
+    no2: no2Raw !== undefined ? convertWaqiIAQIToConcentration('no2', no2Raw) : undefined,
+    so2: so2Raw !== undefined ? convertWaqiIAQIToConcentration('so2', so2Raw) : undefined,
+    co: coRaw !== undefined ? convertWaqiIAQIToConcentration('co', coRaw) : undefined,
   };
 
   // 由真实物理浓度统一按平台标准（US EPA 2024 + 国标 HJ 633-2012）重算双标分指数，与和风/OpenAQ 完全对齐

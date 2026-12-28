@@ -67,21 +67,27 @@ export function buildHourlyRingPointFromStations(
   );
   if (iaqiVals.length === 0) return null;
 
-  // 选取站群内最新有效观测整点（不超过当前时间 +15m，不早于 4h），否则回落当前整点
+  // 选取站群内最新有效观测整点（不超过当前时间 +15m，不早于 4h）；若全部携带时间戳的站均已停更超 4h，严禁伪造当前整点
   let bestObsMs = 0;
+  let sawAnyTimestamp = false;
   for (const s of pool) {
     const obsMs =
       typeof (s as { observedAtMs?: number }).observedAtMs === 'number'
         ? (s as { observedAtMs?: number }).observedAtMs!
         : parseObservedTimeMs(s.station?.time);
-    if (
-      obsMs &&
-      obsMs <= nowMs + 15 * 60_000 &&
-      nowMs - obsMs <= MAX_STATION_OBS_AGE_FOR_RING_MS &&
-      obsMs > bestObsMs
-    ) {
-      bestObsMs = obsMs;
+    if (obsMs && Number.isFinite(obsMs)) {
+      sawAnyTimestamp = true;
+      if (
+        obsMs <= nowMs + 15 * 60_000 &&
+        nowMs - obsMs <= MAX_STATION_OBS_AGE_FOR_RING_MS &&
+        obsMs > bestObsMs
+      ) {
+        bestObsMs = obsMs;
+      }
     }
+  }
+  if (sawAnyTimestamp && bestObsMs === 0) {
+    return null;
   }
   const bucketMs = Math.floor((bestObsMs || nowMs) / HOUR_MS) * HOUR_MS;
   const local = formatLocalTimeForCityWithTz(bucketMs, city.country, city.longitude, city.latitude);
@@ -158,6 +164,7 @@ export function composeHourlyTrendWithRing(params: {
 }): HourlyTrendResult | null {
   const { ringPoints, backfillTrend, city, nowMs, sampledStations, ringProviderId } = params;
   const cutoffMs = nowMs - (HOURLY_RING_MAX_HOURS + 1) * HOUR_MS;
+  const futureGuardMs = nowMs + 15 * 60_000;
   const byBucket = new Map<number, HourlyTrendPoint>();
   let usedBackfill = false;
 
@@ -169,7 +176,7 @@ export function composeHourlyTrendWithRing(params: {
   ) {
     for (const p of backfillTrend.points) {
       if (typeof p.timestampMs !== 'number' || !Number.isFinite(p.timestampMs)) continue;
-      if (p.timestampMs < cutoffMs) continue;
+      if (p.timestampMs < cutoffMs || p.timestampMs > futureGuardMs) continue;
       byBucket.set(Math.floor(p.timestampMs / HOUR_MS), p);
     }
   }
@@ -178,7 +185,7 @@ export function composeHourlyTrendWithRing(params: {
   const ringBuckets = new Set<number>();
   for (const p of ringPoints) {
     if (typeof p.timestampMs !== 'number' || !Number.isFinite(p.timestampMs)) continue;
-    if (p.timestampMs < cutoffMs) continue;
+    if (p.timestampMs < cutoffMs || p.timestampMs > futureGuardMs) continue;
     const b = Math.floor(p.timestampMs / HOUR_MS);
     ringBuckets.add(b);
     byBucket.set(b, p);

@@ -13,7 +13,22 @@ export function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: nu
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const clamped = Math.min(1, Math.max(0, a));
+  return R * 2 * Math.atan2(Math.sqrt(clamped), Math.sqrt(1 - clamped));
+}
+
+// 零源码硬编码 Token：所有 WAQI Token 均由 Cloudflare Workers Secret (`WAQI_TOKENS`) 或本地 `.env.local` 注入
+export const DEFAULT_WAQI_TOKENS: readonly string[] = [];
+
+export function parseWaqiTokens(raw?: string): string[] {
+  if (raw && raw.trim().length > 0) {
+    const parsed = raw
+      .split(/[,\s]+/)
+      .map((t) => t.trim())
+      .filter((t) => Boolean(t) && !t.startsWith('your_') && t !== 'CHANGE_ME');
+    if (parsed.length > 0) return parsed;
+  }
+  return [...DEFAULT_WAQI_TOKENS];
 }
 
 /**

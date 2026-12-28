@@ -1,0 +1,79 @@
+name: R2 历史数据科学口径全量回填 (2014-2025 HJ 663 O3 MDA8)
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '强制重拉已存在的 R2 年份缓存 (true/false)'
+        required: false
+        default: 'false'
+
+concurrency:
+  group: r2-scientific-backfill
+  cancel-in-progress: false
+
+jobs:
+  fetch-year:
+    name: 拉取并校准 ${{ matrix.year }} 年
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        year: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+    steps:
+      - name: 检出仓库代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 设置 Python 运行环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 按 HJ 663-2013 口径拉取并缓存至 R2
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME || 'aqi-vibe-history' }}
+          YEAR: ${{ matrix.year }}
+          INPUT_FORCE: ${{ github.event.inputs.force }}
+        run: |
+          if [ "$INPUT_FORCE" = "true" ]; then
+            python scripts/backfill_quotsoft_scientific.py --fetch-cache-r2 --years "$YEAR" --workers 4 --force
+          else
+            python scripts/backfill_quotsoft_scientific.py --fetch-cache-r2 --years "$YEAR" --workers 4
+          fi
+
+  merge-and-publish:
+    name: 合并 12 年档案并全量重建 R2 汇总
+    needs: fetch-year
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: 检出仓库代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: 设置 Python 运行环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 一次性合并写回 R2 history/cn-*.json 与全站 history_summary.json
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME || 'aqi-vibe-history' }}
+        run: |
+          python scripts/backfill_quotsoft_scientific.py --merge-cache-r2 --years 2014 2015 2016 2017 2018 2019 2020 2021 2022 2023 2024 2025 --workers 6
+          python scripts/r2_client.py verify

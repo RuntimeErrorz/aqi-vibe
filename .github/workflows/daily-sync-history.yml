@@ -18,10 +18,19 @@ on:
         description: '仅校验 R2 历史桶完整性 (true/false)'
         required: false
         default: 'false'
+      backfill_year:
+        description: '按科学口径(HJ 663-2013 O3 MDA8)回填指定年份至 R2 (可选，如 2025)'
+        required: false
+        default: ''
+
+concurrency:
+  group: r2-daily-history-sync
+  cancel-in-progress: false
 
 jobs:
   sync-data-r2:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -40,13 +49,19 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET_NAME: aqi-vibe-history
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME || 'aqi-vibe-history' }}
+          INPUT_VERIFY_ONLY: ${{ github.event.inputs.verify_only }}
+          INPUT_SPECIFIC_DATE: ${{ github.event.inputs.specific_date }}
+          INPUT_DAYS: ${{ github.event.inputs.days }}
+          INPUT_BACKFILL_YEAR: ${{ github.event.inputs.backfill_year }}
         run: |
-          if [ "${{ github.event.inputs.verify_only }}" = "true" ]; then
+          if [ "$INPUT_VERIFY_ONLY" = "true" ]; then
             python scripts/r2_client.py verify
-          elif [ -n "${{ github.event.inputs.specific_date }}" ]; then
-            python scripts/sync_r2_quotsoft.py --date "${{ github.event.inputs.specific_date }}"
+          elif [ -n "$INPUT_BACKFILL_YEAR" ]; then
+            python scripts/backfill_quotsoft_scientific.py --years "$INPUT_BACKFILL_YEAR" --workers 4 --upload-r2
+          elif [ -n "$INPUT_SPECIFIC_DATE" ]; then
+            python scripts/sync_r2_quotsoft.py --date "$INPUT_SPECIFIC_DATE"
           else
-            DAYS="${{ github.event.inputs.days || '3' }}"
+            DAYS="${INPUT_DAYS:-3}"
             python scripts/sync_r2_quotsoft.py --days "$DAYS"
           fi

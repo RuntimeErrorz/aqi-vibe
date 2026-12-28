@@ -285,6 +285,7 @@ export async function runHotCitiesCronPack(
   // （20 城 × 24 次/天 × 30 天 = 14,400 次/月，稳稳控制在免费额度的 30% 以内！）
   const QWEATHER_REUSE_WINDOW_MS = 50 * 60 * 1000;
   let prevPackCities: Record<string, EdgeCityRealtimeResult> = {};
+  let prevPackReadFailed = false;
   try {
     const prevRaw = await kv.get(getHotPackKey(packIndex));
     if (prevRaw) {
@@ -293,12 +294,35 @@ export async function runHotCitiesCronPack(
         prevPackCities = prevPack.cities;
       }
     }
-  } catch {}
+  } catch {
+    prevPackReadFailed = true;
+  }
+
+  // 若读取上一轮 KV 分包发生异常，立即中止本轮写入以防销毁已沉淀 72h 环形曲线与和风配额指纹
+  if (prevPackReadFailed) {
+    return {
+      packIndex,
+      citiesProcessed: 0,
+      subrequestsUsed: 0,
+      stationsFetched: 0,
+      perCitySampled: {},
+      hourlyCached: 0,
+    };
+  }
 
   // 预检：哪些城市已配置了优先于 WAQI 的低延迟区域源（如中国大陆配了和风、香港免费直连 EPD、台湾/北美配了 OpenAQ）
   const multiSourceResults: Record<string, EdgeCityRealtimeResult> = {};
   const waqiFallbackCityIds: string[] = [];
   let subrequestsUsed = 0;
+
+  // 统一全流程硬预算 fetch 包装器，确保每条真实外网子请求（无论成功/失败）严格计入预算且不突破 Cloudflare Free 50 子请求红线
+  const budgetFetch: typeof fetch = (input, init) => {
+    if (subrequestsUsed >= MAX_SUBREQUESTS_PER_PACK) {
+      return Promise.reject(new Error('Pack subrequest budget exhausted'));
+    }
+    subrequestsUsed++;
+    return fetchImpl(input, init);
+  };
 
   for (const cityId of cityIds) {
     const city = findCity(cityId);
@@ -341,14 +365,14 @@ export async function runHotCitiesCronPack(
         !defaultProviderRegistry.breaker.isOpen(preferredProvider.id, nowMs)
     );
 
-    // 仅当存在明确优先的非 WAQI 区域源且余量充足时直接走策略 A 多源编排
-    if (hasPreferredSource && subrequestsUsed + 8 <= MAX_SUBREQUESTS_PER_PACK) {
+    // 仅当存在明确优先的非 WAQI 区域源且余量充足时直接走策略 A 多源编排（通过 budgetFetch 精确记账所有真实外网请求）
+    if (hasPreferredSource && subrequestsUsed + 4 <= MAX_SUBREQUESTS_PER_PACK) {
       try {
         const res = await fetchCityRealtimeMultiSource(
           city,
           {
             secrets,
-            fetchImpl,
+            fetchImpl: budgetFetch,
             nowMs,
             isServer: true,
             maxStations: 8,
@@ -359,8 +383,6 @@ export async function runHotCitiesCronPack(
         );
         if (res && res.success) {
           multiSourceResults[city.id] = res;
-          // Conservatively account for bounds/stations/weather enrichment subrequests within CF 50-subrequest limit
-          subrequestsUsed += Math.max(2, Math.min(10, res.sampledStations + 2));
           continue;
         }
       } catch {
@@ -424,13 +446,20 @@ export async function runHotCitiesCronPack(
       const minLon = (city.longitude - 0.35).toFixed(4);
       const maxLat = (city.latitude + 0.35).toFixed(4);
       const maxLon = (city.longitude + 0.35).toFixed(4);
-      const boundsUrl = `https://api.waqi.info/v2/map/bounds?latlng=${minLat},${minLon},${maxLat},${maxLon}&token=${nextToken()}`;
+      const boundsUrl = `https://api.waqi.info/v2/map/bounds?latlng=${minLat},${minLon},${maxLat},${maxLon}&token=${encodeURIComponent(nextToken())}`;
       try {
         const res = await fetchImpl(boundsUrl, { signal: createTimeoutSignal(FETCH_TIMEOUT_MS) });
-        if (res.ok) {
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          defaultProviderRegistry.breaker.recordFailure('waqi', { status: res.status, nowMs });
+        } else if (res.ok) {
           const json = (await res.json()) as any;
           if (json?.status === 'ok' && Array.isArray(json.data)) {
             stations = filterStationsEdge(json.data, city, nowMs);
+          } else if (
+            json?.status === 'error' &&
+            /over\s*quota|invalid\s*key/i.test(String(json?.data || ''))
+          ) {
+            defaultProviderRegistry.breaker.recordFailure('waqi', { status: 429, nowMs });
           }
         }
       } catch {}
@@ -614,10 +643,21 @@ export async function runHotCitiesCronPack(
       const task = tasks[cursor++];
       subrequestsUsed++;
       try {
-        const url = `https://api.waqi.info/feed/@${task.station.uid}/?token=${nextToken()}`;
+        const url = `https://api.waqi.info/feed/@${task.station.uid}/?token=${encodeURIComponent(nextToken())}`;
         const res = await fetchImpl(url, { signal: createTimeoutSignal(FETCH_TIMEOUT_MS) });
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          defaultProviderRegistry.breaker.recordFailure('waqi', { status: res.status, nowMs });
+          continue;
+        }
         if (!res.ok) continue;
         const json = (await res.json()) as any;
+        if (
+          json?.status === 'error' &&
+          /over\s*quota|invalid\s*key/i.test(String(json?.data || ''))
+        ) {
+          defaultProviderRegistry.breaker.recordFailure('waqi', { status: 429, nowMs });
+          continue;
+        }
         if (json?.status !== 'ok' || !json.data) continue;
 
         stationsFetched++;
@@ -684,7 +724,7 @@ export async function runHotCitiesCronPack(
   for (const [cid, res] of Object.entries(multiSourceResults)) {
     perCitySampled[cid] = res.sampledStations;
     stationsFetched += res.sampledStations;
-    if (res.provenance?.providerId === 'openaq') {
+    if (res.provenance?.providerId === 'openaq' || res.provenance?.providerId === 'waqi') {
       sampledThisRun.add(cid);
     }
   }
@@ -1161,9 +1201,11 @@ export async function runHotCitiesCronPack(
     cities: citiesMap,
   };
 
-  await kv.put(getHotPackKey(packIndex), JSON.stringify(payload), {
-    expirationTtl: 3 * 60 * 60, // 3 小时兜底过期
-  });
+  if (Object.keys(citiesMap).length > 0) {
+    await kv.put(getHotPackKey(packIndex), JSON.stringify(payload), {
+      expirationTtl: 3 * 60 * 60, // 3 小时兜底过期
+    });
+  }
 
   const hourlyCached = Object.values(citiesMap).filter(
     (c) => c.hourlyTrend?.isReal && c.hourlyTrend.points.length >= 3

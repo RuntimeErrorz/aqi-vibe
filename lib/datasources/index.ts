@@ -30,12 +30,7 @@ export const defaultOrchestrator = new DataSourceOrchestrator(defaultProviderReg
   maxFallbackProbes: 2,
 });
 
-export const PROVIDER_SHORT_LABELS: Record<ProviderId, string> = {
-  waqi: 'WAQI',
-  qweather: '和风天气',
-  openaq: 'OpenAQ',
-  'open-meteo': 'ECMWF CAMS',
-};
+export { PROVIDER_SHORT_LABELS } from './freshness';
 
 export function createRuntimeContext(options?: {
   rawEnv?: RawEnvBag;

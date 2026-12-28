@@ -22,10 +22,20 @@ import type {
 interface CachedJwtEntry {
   cacheKey: string;
   token: string;
+  issuedAtMs: number;
   expiresAtMs: number;
 }
 
 let cachedJwt: CachedJwtEntry | null = null;
+
+function fnv1aHash(str: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
 
 function base64UrlEncodeBytes(bytes: Uint8Array): string {
   let binary = '';
@@ -72,11 +82,12 @@ export async function signQWeatherJwt(params: {
 }): Promise<string> {
   const nowMs = params.nowMs ?? Date.now();
   const ttlSeconds = Math.min(Math.max(params.ttlSeconds ?? 900, 60), 82800); // 15 min default, < 24h QWeather max
-  const cacheKey = `${params.developerId || ''}:${params.projectId}:${params.credentialId}`;
+  const cacheKey = `${params.developerId || ''}:${params.projectId}:${params.credentialId}:${fnv1aHash(params.privateKeyPem)}`;
 
   if (
     cachedJwt &&
     cachedJwt.cacheKey === cacheKey &&
+    cachedJwt.issuedAtMs <= nowMs &&
     cachedJwt.expiresAtMs - nowMs > 120_000
   ) {
     return cachedJwt.token;
@@ -126,6 +137,7 @@ export async function signQWeatherJwt(params: {
   cachedJwt = {
     cacheKey,
     token,
+    issuedAtMs: iat * 1000,
     expiresAtMs: exp * 1000,
   };
 
@@ -138,8 +150,19 @@ interface QWeatherTagRecord {
 }
 
 // Per-isolate content fingerprint tracker: detects QWeather frozen feeds (> 3h unchanged metadata.tag)
+const MAX_QWEATHER_TAG_ENTRIES = 500;
 const qweatherTagTracker = new Map<string, QWeatherTagRecord>();
 export const QWEATHER_STALL_THRESHOLD_MIN = 180; // 3 hours unchanged tag -> suspected upstream stall
+
+function setQWeatherTagBounded(cityId: string, record: QWeatherTagRecord): void {
+  if (qweatherTagTracker.has(cityId)) {
+    qweatherTagTracker.delete(cityId);
+  } else if (qweatherTagTracker.size >= MAX_QWEATHER_TAG_ENTRIES) {
+    const oldest = qweatherTagTracker.keys().next().value;
+    if (oldest !== undefined) qweatherTagTracker.delete(oldest);
+  }
+  qweatherTagTracker.set(cityId, record);
+}
 
 export function clearQWeatherTagTracker(): void {
   qweatherTagTracker.clear();
@@ -158,9 +181,9 @@ export function seedQWeatherContentTag(
   if (!tag || !Number.isFinite(firstSeenMs) || firstSeenMs <= 0) return;
   const existing = qweatherTagTracker.get(cityId);
   if (!existing) {
-    qweatherTagTracker.set(cityId, { tag, firstSeenMs });
+    setQWeatherTagBounded(cityId, { tag, firstSeenMs });
   } else if (existing.tag === tag && firstSeenMs < existing.firstSeenMs) {
-    qweatherTagTracker.set(cityId, { tag, firstSeenMs });
+    setQWeatherTagBounded(cityId, { tag, firstSeenMs });
   }
 }
 
@@ -174,7 +197,7 @@ export function trackQWeatherContentTag(
   const existing = qweatherTagTracker.get(cityId) || seed;
   if (existing && existing.tag === tag) {
     const firstSeenMs = Math.min(existing.firstSeenMs, nowMs);
-    qweatherTagTracker.set(cityId, { tag, firstSeenMs });
+    setQWeatherTagBounded(cityId, { tag, firstSeenMs });
     const unchangedMinutes = Math.max(0, Math.round((nowMs - firstSeenMs) / 60_000));
     return {
       contentTag: tag,
@@ -183,7 +206,7 @@ export function trackQWeatherContentTag(
       isStalled: unchangedMinutes >= QWEATHER_STALL_THRESHOLD_MIN,
     };
   }
-  qweatherTagTracker.set(cityId, { tag, firstSeenMs: nowMs });
+  setQWeatherTagBounded(cityId, { tag, firstSeenMs: nowMs });
   return {
     contentTag: tag,
     tagFirstSeenMs: nowMs,
@@ -364,6 +387,7 @@ export const qweatherProvider: AirQualityProvider = {
       const maxLinked = Math.min(linkedStations.length, ctx.isServer ? 6 : 8);
       const stationSamples: NormalizedStationSample[] = [];
 
+      let linkedBreakerError: (Error & { status?: number }) | null = null;
       if (maxLinked > 0) {
         const tasks = linkedStations.slice(0, maxLinked).map(async (st: any) => {
           const stId = String(st?.id || '').trim();
@@ -377,12 +401,36 @@ export const qweatherProvider: AirQualityProvider = {
                 signal: createTimeoutSignal(timeoutMs, ctx.signal),
               }
             );
+            if (stRes.status === 401 || stRes.status === 403 || stRes.status === 429) {
+              linkedBreakerError = createHttpError(stRes.status, `QWeather station HTTP ${stRes.status}`);
+              return;
+            }
             if (!stRes.ok) return;
             const stJson = (await stRes.json()) as any;
             const stPollutants = extractPollutantsFromQWeather(stJson?.pollutants);
             if (!hasValidPollutants(stPollutants)) return;
 
-            const stObsMs = parseObservedTimeMs(stJson?.updateTime) ?? obsMs;
+            const explicitStObsMs = parseObservedTimeMs(stJson?.updateTime);
+            const stObsMs = explicitStObsMs ?? obsMs;
+            const stBaseFreshness = computeFreshness(stObsMs, ctx.nowMs);
+            const stIsEstimated = !explicitStObsMs;
+            const stFreshness = stBaseFreshness
+              ? {
+                  ...stBaseFreshness,
+                  isEstimatedTime: stIsEstimated,
+                  ...(tagState.contentTag ? { contentTag: tagState.contentTag } : {}),
+                  ...(tagState.tagFirstSeenMs ? { tagFirstSeenMs: tagState.tagFirstSeenMs } : {}),
+                  ...(tagState.isStalled
+                    ? {
+                        delayMinutes: Math.max(
+                          stBaseFreshness.delayMinutes,
+                          tagState.unchangedMinutes ?? QWEATHER_STALL_THRESHOLD_MIN
+                        ),
+                        isStale: true,
+                      }
+                    : {}),
+                }
+              : undefined;
             const stCanonical = `qweather:${stId}` as const;
             stationSamples.push({
               stationId: stCanonical,
@@ -393,7 +441,7 @@ export const qweatherProvider: AirQualityProvider = {
               latitude: typeof st.latitude === 'number' ? st.latitude : city.latitude,
               longitude: typeof st.longitude === 'number' ? st.longitude : city.longitude,
               isOfficial: true,
-              freshness: computeFreshness(stObsMs, ctx.nowMs),
+              freshness: stFreshness,
               pollutants: stPollutants,
               rawUsAqi: evaluateAQI(stPollutants, 'US').aqi,
               pm25IaqiUS: calculateUSIAQI(stPollutants).pm25,
@@ -404,6 +452,10 @@ export const qweatherProvider: AirQualityProvider = {
           }
         });
         await Promise.all(tasks);
+      }
+
+      if (linkedBreakerError && stationSamples.length === 0) {
+        throw linkedBreakerError;
       }
 
       return {

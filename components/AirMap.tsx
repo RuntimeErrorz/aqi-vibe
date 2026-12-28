@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import './AirMap.css';
 import {
   fetchWAQIMapBounds,
   WaqiBoundStation,
@@ -92,9 +93,9 @@ function getStationPinEvaluation(
     };
   }
 
+  // 综合 AQI 模式（onlyPm25 === false）：严禁用缓存的 st.pm25 单项覆盖综合 AQI（会导致臭氧/PM10 主导站点突变失真）
   const realPm25 = st.pm25 !== undefined && st.pm25 > 0 ? st.pm25 : undefined;
-
-  const estConc = realPm25 ?? convertWaqiIAQIToConcentration('pm25', rawAqi);
+  const estConc = convertWaqiIAQIToConcentration('pm25', rawAqi);
   const evalResult = evaluateAQI({ pm25: estConc }, standard);
   return {
     displayAqi: String(evalResult.aqi),
@@ -215,7 +216,7 @@ function buildStationDetailPopupHtml(
   return `
     <div class="p-3.5 min-w-[248px] max-w-[290px]">
       <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-        <span class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">官方实测站点 #${st.uid}</span>
+        <span class="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">官方实测站点 #${escapeHtml(String(st.uid))}</span>
         <span class="text-[10px] px-2 py-0.5 rounded-full font-bold" style="background-color: ${colorHex}20; color: ${colorHex};">
           ${escapeHtml(levelText)}
         </span>
@@ -620,6 +621,7 @@ export default function AirMap({
       if (resizeObserver) resizeObserver.disconnect();
       if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
       if (enrichAbortRef.current) enrichAbortRef.current.abort();
+      initialViewAppliedRef.current = false;
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;

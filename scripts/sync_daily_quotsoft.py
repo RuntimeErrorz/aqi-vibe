@@ -14,70 +14,45 @@ Daily incremental synchronization pipeline for Chinese historical air quality da
 import argparse
 import datetime
 import json
-import math
 import os
 import re
 import sys
 import time
 import urllib.request
-from collections import defaultdict
 
-sys.stdout.reconfigure(encoding='utf-8')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aqi_standards import (
+    CN_DAILY_BP,
+    MIN_VALID_HOURS_24H,
+    MIN_VALID_HOURS_O3,
+    REPO_ROOT,
+    US_2024_BP,
+    calc_cn_iaqi,
+    calc_daily_aqi,
+    calc_pm25_aqi,
+    calc_us_iaqi,
+    compute_year_trend_item,
+    parse_quotsoft_daily_csv,
+)
 
-STANDARDS_FILE = 'shared/aqi-standards.json'
-HISTORY_DIR = 'public/data/history'
-SUMMARY_FILE = 'data/processed/history_summary.json'
-PUBLIC_SUMMARY_FILE = 'public/data/history_summary.json'
-INDEX_FILE = 'data/processed/history_index.json'
-CITIES_REGISTRY_FILE = 'lib/constants/cities.ts'
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+
+HISTORY_DIR = os.path.join(REPO_ROOT, 'public', 'data', 'history')
+SUMMARY_FILE = os.path.join(REPO_ROOT, 'data', 'processed', 'history_summary.json')
+PUBLIC_SUMMARY_FILE = os.path.join(REPO_ROOT, 'public', 'data', 'history_summary.json')
+INDEX_FILE = os.path.join(REPO_ROOT, 'data', 'processed', 'history_index.json')
+CITIES_REGISTRY_FILE = os.path.join(REPO_ROOT, 'lib', 'constants', 'cities.ts')
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 }
 
-with open(STANDARDS_FILE, 'r', encoding='utf-8') as _sf:
-    _STANDARDS = json.load(_sf)
-
-CN_DAILY_BP = _STANDARDS['cn_daily']
-US_2024_BP = _STANDARDS['us_2024']
-
-# HJ 663-2012 日均有效小时数门槛（24h 指标至少 20 个有效小时，O3_8h 至少 14 个有效滑窗）
-MIN_VALID_HOURS_24H = 20
-MIN_VALID_HOURS_O3 = 14
-
-
-def calc_iaqi(val, bp_conc, bp_iaqi):
-    if val is None or val <= 0:
-        return 0
-    max_idx = min(len(bp_conc) - 1, len(bp_iaqi) - 1)
-    if val >= bp_conc[max_idx]:
-        return bp_iaqi[max_idx]
-    for i in range(max_idx):
-        c_low = bp_conc[i]
-        c_high = bp_conc[i + 1]
-        i_low = bp_iaqi[i]
-        i_high = bp_iaqi[i + 1]
-        if c_low <= val <= c_high:
-            iaqi = ((i_high - i_low) / (c_high - c_low)) * (val - c_low) + i_low
-            return max(1, int(math.floor(iaqi + 0.5)))
-    return 0
-
 
 def evaluate_day_aqi(rec, standard='CN', only_pm25=False):
-    bp = CN_DAILY_BP if standard == 'CN' else US_2024_BP
-    aqi_scale = bp['iaqi'] if standard == 'CN' else bp['aqi']
-
     if only_pm25:
-        pm25 = rec.get('pm25')
-        return calc_iaqi(pm25, bp['pm25'], aqi_scale) if (pm25 is not None and pm25 > 0) else 0
-
-    iaqi_vals = []
-    for key in ('pm25', 'pm10', 'o3', 'no2', 'so2', 'co'):
-        v = rec.get(key)
-        if v is not None and v > 0:
-            iaqi_vals.append(calc_iaqi(v, bp[key], aqi_scale))
-
-    return max(iaqi_vals) if iaqi_vals else 0
+        return calc_pm25_aqi(rec.get('pm25'), standard)
+    return calc_daily_aqi(rec, standard)
 
 
 def load_cities_registry():
@@ -97,60 +72,9 @@ def load_cities_registry():
 
 
 def parse_day_csv(csv_text):
-    """解析单日全国城市 24 小时实测宽表，严格按 HJ 663-2012 生成日度统计"""
-    lines = csv_text.strip().splitlines()
-    if len(lines) < 2:
-        return None
-
-    header = lines[0].strip().split(',')
-    if len(header) < 4:
-        return None
-    cities = [c.strip() for c in header[3:]]
-
-    city_vals = defaultdict(lambda: defaultdict(list))
-    for line in lines[1:]:
-        parts = line.strip().split(',')
-        if len(parts) >= 4:
-            m_type = parts[2].strip()
-            for idx, cname in enumerate(cities):
-                col_idx = idx + 3
-                if col_idx < len(parts):
-                    v_str = parts[col_idx].strip()
-                    if v_str:
-                        try:
-                            val = float(v_str)
-                            if val > 0:
-                                city_vals[cname][m_type].append(val)
-                        except ValueError:
-                            pass
-
-    day_res = {}
-    for cname, metrics in city_vals.items():
-        if not cname:
-            continue
-        p25 = metrics.get('PM2.5', [])
-        p10 = metrics.get('PM10', [])
-        # HJ 633-2012 日评优先使用 O3_8h 日最大 8 小时滑动平均，缺失时回退 O3
-        o3_8h = metrics.get('O3_8h', [])
-        o3_1h = metrics.get('O3', [])
-        o3 = o3_8h if len(o3_8h) >= MIN_VALID_HOURS_O3 else (o3_8h or o3_1h)
-        no2 = metrics.get('NO2', [])
-        so2 = metrics.get('SO2', [])
-        co = metrics.get('CO', [])
-
-        rec = {
-            'pm25': round(sum(p25) / len(p25), 1) if len(p25) >= MIN_VALID_HOURS_24H else None,
-            'pm10': round(sum(p10) / len(p10), 1) if len(p10) >= MIN_VALID_HOURS_24H else None,
-            'o3':   round(max(o3), 1) if len(o3) >= MIN_VALID_HOURS_O3 else None,
-            'no2':  round(sum(no2) / len(no2), 1) if len(no2) >= MIN_VALID_HOURS_24H else None,
-            'so2':  round(sum(so2) / len(so2), 1) if len(so2) >= MIN_VALID_HOURS_24H else None,
-            'co':   round(sum(co) / len(co), 2) if len(co) >= MIN_VALID_HOURS_24H else None,
-        }
-        # 仅保留至少有一项有效日均监测值的记录
-        if any(v is not None for v in rec.values()):
-            day_res[cname] = rec
-
-    return day_res
+    """解析单日全国城市 24 小时实测宽表，严格按 HJ 663-2013（O3 MDA8 + >=20h/>=14h 有效门禁）生成日度统计"""
+    res = parse_quotsoft_daily_csv(csv_text)
+    return res if res else None
 
 
 def fetch_date_csv(d_str, max_retries=3):
@@ -161,7 +85,7 @@ def fetch_date_csv(d_str, max_retries=3):
             req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=15) as resp:
                 if resp.status == 200:
-                    text = resp.read().decode('utf-8', errors='ignore')
+                    text = resp.read().decode('utf-8-sig', errors='ignore')
                     return parse_day_csv(text)
         except Exception as e:
             if attempt < max_retries - 1:
@@ -169,60 +93,6 @@ def fetch_date_csv(d_str, max_retries=3):
             else:
                 print(f"[-] 下载 {d_str} 失败 ({url}): {e}")
     return None
-
-
-def compute_year_trend_item(target_year, daily_map):
-    """基于单个城市完整 daily 字典，精确聚合指定年份的双标综合与纯 PM2.5 年度指标"""
-    prefix = f"{target_year}-"
-    year_days = [rec for d_str, rec in daily_map.items() if d_str.startswith(prefix)]
-    total_days = len(year_days)
-    if total_days == 0:
-        return None
-
-    pm25_vals = [r['pm25'] for r in year_days if r.get('pm25') is not None and r['pm25'] > 0]
-    pm10_vals = [r['pm10'] for r in year_days if r.get('pm10') is not None and r['pm10'] > 0]
-
-    pm25_avg = round(sum(pm25_vals) / len(pm25_vals), 1) if pm25_vals else 0
-    pm10_avg = round(sum(pm10_vals) / len(pm10_vals), 1) if pm10_vals else 0
-
-    cn_aqis = [evaluate_day_aqi(r, 'CN', False) for r in year_days]
-    us_aqis = [evaluate_day_aqi(r, 'US', False) for r in year_days]
-
-    cn_valid = [a for a in cn_aqis if a > 0]
-    us_valid = [a for a in us_aqis if a > 0]
-    cn_denom = len(cn_valid) or total_days
-    us_denom = len(us_valid) or total_days
-
-    cn_compliant = sum(1 for aqi in cn_valid if aqi <= 100)
-    us_compliant = sum(1 for aqi in us_valid if aqi <= 100)
-    cn_heavy = sum(1 for aqi in cn_valid if aqi > 200)
-    us_heavy = sum(1 for aqi in us_valid if aqi > 150)
-
-    # 纯 PM2.5 单项年度达标统计（消除前端只看 PM2.5 模式首屏闪烁）
-    pm25_cn_aqis = [evaluate_day_aqi(r, 'CN', True) for r in year_days if r.get('pm25') is not None and r['pm25'] > 0]
-    pm25_us_aqis = [evaluate_day_aqi(r, 'US', True) for r in year_days if r.get('pm25') is not None and r['pm25'] > 0]
-    pm25_days = len(pm25_cn_aqis)
-    pm25_cn_compliant = sum(1 for aqi in pm25_cn_aqis if aqi <= 100)
-    pm25_us_compliant = sum(1 for aqi in pm25_us_aqis if aqi <= 100)
-
-    return {
-        'year': target_year,
-        'daysCount': total_days,
-        'pm25Avg': pm25_avg,
-        'pm10Avg': pm10_avg,
-        'goodDaysRatioCN': round((cn_compliant / cn_denom) * 100) if cn_valid else 0,
-        'goodDaysRatioUS': round((us_compliant / us_denom) * 100) if us_valid else 0,
-        'heavyPollutionDaysCN': cn_heavy,
-        'heavyPollutionDaysUS': us_heavy,
-        'aqiAvgCN': round(sum(cn_valid) / len(cn_valid)) if cn_valid else 0,
-        'aqiAvgUS': round(sum(us_valid) / len(us_valid)) if us_valid else 0,
-        'pollutedDaysCN': cn_denom - cn_compliant if cn_valid else 0,
-        'pollutedDaysUS': us_denom - us_compliant if us_valid else 0,
-        'goodDaysRatioPm25CN': round((pm25_cn_compliant / pm25_days) * 100) if pm25_days else 0,
-        'goodDaysRatioPm25US': round((pm25_us_compliant / pm25_days) * 100) if pm25_days else 0,
-        'pollutedDaysPm25CN': pm25_days - pm25_cn_compliant if pm25_days else 0,
-        'pollutedDaysPm25US': pm25_days - pm25_us_compliant if pm25_days else 0,
-    }
 
 
 def sync_dates(dates_to_sync):

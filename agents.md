@@ -309,7 +309,7 @@ CREATE INDEX idx_daily_target_date ON aqi_daily_stats(target_id, stat_date DESC)
 ## 10. 工程质量与防退化守则 (Engineering Quality & Harness Rules)
 
 ### 10.1 单一事实源与体量控制
-* **禁止重复造轮子**：通用工具统一收敛至 `lib/utils/common.ts`（距离、离群过滤、站名清洗、目标编码、HTML 转义、气象合并），分页统一复用 `PaginationJumper`。新增工具前必须先检索已有实现。
+* **禁止重复造轮子**：通用工具统一收敛至 `lib/utils/common.ts`（距离、离群过滤、站名清洗、目标编码、HTML 转义、气象合并），UI 原语统一收敛至 `components/ui/`（`RankingListShell`、`RankNumber`、`AqiBadge`、`SegmentedControl`、`PageSizeSelect`），分页统一复用 `PaginationJumper`。所有界面改动必须遵循根目录 `DESIGN.md` 设计系统规范。新增工具或 UI 组件前必须先检索已有实现。
 * **单文件体量红线**：新增或重构模块尽量控制在 **400 行以内**；修改超大文件前先评估是否拆分子组件/子模块，避免长文件导致注意力衰减与局部重复。
 * **依赖禁令**：未经用户明确确认，严禁自行 `npm install` 新包；定期清理未引用依赖与死代码。
 

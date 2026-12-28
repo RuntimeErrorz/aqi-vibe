@@ -1,4 +1,11 @@
-import type { FreshnessMeta, PollutantValues } from '../types';
+import type { FreshnessMeta, PollutantValues, ProviderId } from '../types';
+
+export const PROVIDER_SHORT_LABELS: Record<ProviderId, string> = {
+  waqi: 'WAQI',
+  qweather: '和风天气',
+  openaq: 'OpenAQ',
+  'open-meteo': 'ECMWF CAMS',
+};
 
 export const DEFAULT_STALE_THRESHOLD_MIN = 90;
 export const ZOMBIE_STATION_THRESHOLD_MIN = 240; // 4 hours
@@ -75,9 +82,10 @@ export function computeFreshness(
   timezoneOffset?: string
 ): FreshnessMeta | undefined {
   if (!observedAtMs || !Number.isFinite(observedAtMs)) return undefined;
-  // Clamp tiny negative clock skews (<= 15 min) to 0
+  // Clamp tiny negative clock skews (<= 15 min) to 0; reject wildly future timestamps (> 15 min ahead)
   const rawDiffMin = Math.round((nowMs - observedAtMs) / 60_000);
-  const delayMinutes = rawDiffMin < 0 && rawDiffMin >= -15 ? 0 : Math.max(0, rawDiffMin);
+  if (rawDiffMin < -15) return undefined;
+  const delayMinutes = Math.max(0, rawDiffMin);
   const derivedTz = timezoneOffset || extractUtcOffsetLabel(observedAtLocal);
 
   return {
@@ -99,7 +107,7 @@ export function extractUtcOffsetLabel(raw?: string | null): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  if (/^(?:Z|UTC|GMT)$/i.test(trimmed) || trimmed.endsWith('Z')) return 'UTC+0';
+  if (/^(?:Z|UTC|GMT)$/i.test(trimmed) || /z$/i.test(trimmed)) return 'UTC+0';
 
   const gmtMatch = trimmed.match(/(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?$/i);
   if (gmtMatch) {

@@ -37,19 +37,8 @@ const MAX_EXTRA_RETRIES = 4;
 const FETCH_TIMEOUT_MS = 8500;
 const MAX_CITY_RADIUS_KM = 35.0; // 与城市实况 (cf-city-realtime / geo-filter) 严格统一 35km 物理边界红线
 
-// 零源码硬编码 Token：所有 WAQI Token 均由 Cloudflare Workers Secret (`WAQI_TOKENS`) 或本地 `.env.local` 注入
-export const DEFAULT_WAQI_TOKENS: readonly string[] = [];
-
-export function parseWaqiTokens(raw?: string): string[] {
-  if (raw && raw.trim().length > 0) {
-    const parsed = raw
-      .split(/[,\s]+/)
-      .map((t) => t.trim())
-      .filter(Boolean);
-    if (parsed.length > 0) return parsed;
-  }
-  return [...DEFAULT_WAQI_TOKENS];
-}
+import { DEFAULT_WAQI_TOKENS, parseWaqiTokens } from '../utils/common';
+export { DEFAULT_WAQI_TOKENS, parseWaqiTokens };
 
 /**
  * 对应 Cron 表达式 `0-7,30-37 * * * *`（每 30 分钟 1 轮完整更新，每轮 8 分钟滚动跑完）
@@ -454,7 +443,8 @@ export async function runRankingCronBatch(
     };
   }
 
-  // 1. 读取现有滚动草稿（与网络拉取并行发起，零额外延迟）
+  // 1. 读取现有滚动草稿（与网络拉取并行发起，零额外延迟）；区分冷启动空值与 KV 读取异常，严禁 KV 异常覆盖健康草稿
+  let draftReadFailed = false;
   const draftPromise = kv
     .get(RANKING_DRAFT_KEY)
     .then((raw): RankingDraftState => {
@@ -467,7 +457,10 @@ export async function runRankingCronBatch(
       } catch {}
       return { updatedAt: nowMs, lastBatch: -1, cities: {} };
     })
-    .catch((): RankingDraftState => ({ updatedAt: nowMs, lastBatch: -1, cities: {} }));
+    .catch((): RankingDraftState => {
+      draftReadFailed = true;
+      return { updatedAt: nowMs, lastBatch: -1, cities: {} };
+    });
 
   // 2. 拉取本批 42 个高清切片（6 并发 + 最多 4 次全局重试额度，确保总请求 < 50）
   let nextIdx = 0;
@@ -481,11 +474,13 @@ export async function runRankingCronBatch(
     while (nextIdx < bounds.length) {
       const idx = nextIdx++;
       const boundStr = bounds[idx];
-      const token = activeTokens[(batchIndex * 42 + idx) % activeTokens.length];
-      const url = `https://api.waqi.info/v2/map/bounds/?latlng=${boundStr}&token=${token}`;
-
+      let attempt = 0;
       let done = false;
       while (!done) {
+        // 每次重试自动轮换至下一个 Token，避免 429 重试持续撞击同一限频 Token
+        const token = activeTokens[(batchIndex * 42 + idx + attempt) % activeTokens.length];
+        const url = `https://api.waqi.info/v2/map/bounds/?latlng=${boundStr}&token=${encodeURIComponent(token)}`;
+        attempt++;
         subrequestsUsed++;
         try {
           const res = await fetchImpl(url, {
@@ -495,7 +490,7 @@ export async function runRankingCronBatch(
           if (res.ok) {
             const json = (await res.json()) as any;
             const items = json?.data;
-            if (Array.isArray(items)) {
+            if (json?.status === 'ok' && Array.isArray(items)) {
               slicesSucceeded++;
               for (let i = 0; i < items.length; i++) {
                 const st = items[i];
@@ -537,8 +532,17 @@ export async function runRankingCronBatch(
                 });
                 stationsMatched++;
               }
+              done = true;
+            } else if (
+              json?.status === 'error' &&
+              /over\s*quota|rate|limit/i.test(String(json?.data || '')) &&
+              extraRetriesRemaining > 0
+            ) {
+              extraRetriesRemaining--;
+              await new Promise((r) => setTimeout(r, 350));
+            } else {
+              done = true;
             }
-            done = true;
           } else if ((res.status === 429 || res.status >= 500) && extraRetriesRemaining > 0) {
             extraRetriesRemaining--;
             await new Promise((r) => setTimeout(r, 350));
@@ -562,6 +566,18 @@ export async function runRankingCronBatch(
 
   // 3. 合并草稿并清理超过 2 小时未上报的失效测站
   const draft = await draftPromise;
+  if (draftReadFailed) {
+    // 读取草稿 KV 发生 I/O 异常时严禁覆盖写入，避免清空其余 7 批已沉淀的全网测站
+    return {
+      batchIndex,
+      slicesRequested: bounds.length,
+      slicesSucceeded,
+      subrequestsUsed,
+      stationsMatched,
+      published: false,
+      totalCities: 0,
+    };
+  }
   const prunedCities: Record<string, Record<string, DraftStationEntry>> = {};
 
   for (const [cityId, stationMap] of Object.entries(draft.cities)) {
@@ -617,9 +633,11 @@ export async function runRankingCronBatch(
   }
 
   const snapshot = buildRankingSnapshotFromDraft(nextDraft, nowMs);
-  await kv.put(RANKING_LATEST_KEY, JSON.stringify(snapshot), {
-    expirationTtl: 6 * 60 * 60, // 6 小时兜底过期
-  });
+  if (snapshot.totalCities > 0) {
+    await kv.put(RANKING_LATEST_KEY, JSON.stringify(snapshot), {
+      expirationTtl: 6 * 60 * 60, // 6 小时兜底过期
+    });
+  }
 
   return {
     batchIndex,
@@ -627,7 +645,7 @@ export async function runRankingCronBatch(
     slicesSucceeded,
     subrequestsUsed,
     stationsMatched,
-    published: true,
+    published: snapshot.totalCities > 0,
     totalCities: snapshot.totalCities,
   };
 }

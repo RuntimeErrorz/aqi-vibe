@@ -77,11 +77,11 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     return () => mq.removeEventListener('change', syncViewport);
   }, []);
 
-  // 当年份、城市、页面大小变化时，重置分页到第 1 页
+  // 当年份、城市、页面大小、口径或数据变化时，重置分页到第 1 页
   useEffect(() => {
     setBestPage(1);
     setWorstPage(1);
-  }, [year, cityName, pageSize]);
+  }, [year, cityName, pageSize, standard, onlyPm25, data]);
 
   // 当年份、城市、标准切换时，重置上下限为 [0, 300]（由 option.visualMap.range 单通道驱动 ECharts，避免双重更新）
   useEffect(() => {
@@ -123,7 +123,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
       if (d.date > latestDateStr) latestDateStr = d.date;
     }
 
-    const isInProgressYear = year === currentYear && latestDateStr.length === 10;
+    const isInProgressYear = year >= currentYear && latestDateStr.length === 10;
     let expectedDays = daysInYear;
     if (isInProgressYear) {
       const startMs = Date.UTC(year, 0, 1);
@@ -191,35 +191,45 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     return `AQI ${min} ~ ${max}`;
   }, [filterRange]);
 
-  // 天气最好 (最清新) 排序：AQI 升序，相同按 PM2.5 升序
+  // 天气最好 (最清新) 排序：AQI 升序，相同按 PM2.5 升序（缺失 PM2.5 一律沉底，严守 AGENTS.md §10.4）
   const bestDays = useMemo(() => {
     return [...validDays].sort((a, b) => {
       if (a.aqi !== b.aqi) return a.aqi - b.aqi;
-      return (a.pm25 ?? 0) - (b.pm25 ?? 0);
+      const aHas = typeof a.pm25 === 'number' && Number.isFinite(a.pm25) && a.pm25 > 0;
+      const bHas = typeof b.pm25 === 'number' && Number.isFinite(b.pm25) && b.pm25 > 0;
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (!aHas && !bHas) return 0;
+      return (a.pm25 as number) - (b.pm25 as number);
     });
   }, [validDays]);
 
-  // 天气最差 (污染最重) 排序：AQI 降序，相同按 PM2.5 降序
+  // 天气最差 (污染最重) 排序：AQI 降序，相同按 PM2.5 降序（缺失 PM2.5 一律沉底）
   const worstDays = useMemo(() => {
     return [...validDays].sort((a, b) => {
       if (a.aqi !== b.aqi) return b.aqi - a.aqi;
-      return (b.pm25 ?? 0) - (a.pm25 ?? 0);
+      const aHas = typeof a.pm25 === 'number' && Number.isFinite(a.pm25) && a.pm25 > 0;
+      const bHas = typeof b.pm25 === 'number' && Number.isFinite(b.pm25) && b.pm25 > 0;
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (!aHas && !bHas) return 0;
+      return (b.pm25 as number) - (a.pm25 as number);
     });
   }, [validDays]);
 
-  // 分页数据切片
+  // 分页数据切片（安全夹紧页码，防筛选后空白）
   const bestTotalPages = Math.max(1, Math.ceil(bestDays.length / pageSize));
   const worstTotalPages = Math.max(1, Math.ceil(worstDays.length / pageSize));
+  const safeBestPage = Math.min(bestPage, bestTotalPages);
+  const safeWorstPage = Math.min(worstPage, worstTotalPages);
 
   const paginatedBest = useMemo(() => {
-    const start = (bestPage - 1) * pageSize;
+    const start = (safeBestPage - 1) * pageSize;
     return bestDays.slice(start, start + pageSize);
-  }, [bestDays, bestPage, pageSize]);
+  }, [bestDays, safeBestPage, pageSize]);
 
   const paginatedWorst = useMemo(() => {
-    const start = (worstPage - 1) * pageSize;
+    const start = (safeWorstPage - 1) * pageSize;
     return worstDays.slice(start, start + pageSize);
-  }, [worstDays, worstPage, pageSize]);
+  }, [worstDays, safeWorstPage, pageSize]);
 
   // 捕获 ECharts visualMap 上下限拖拽变动事件
   const handleRangeChange = useCallback((params: any) => {

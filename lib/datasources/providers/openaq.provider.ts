@@ -382,6 +382,7 @@ export const openaqProvider: AirQualityProvider = {
       }
 
       if (points.length < 3) return null;
+      points.sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0));
       return {
         points: points.slice(-72),
         isReal: true,

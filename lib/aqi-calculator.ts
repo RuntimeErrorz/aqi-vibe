@@ -20,7 +20,17 @@ function getCNBreakpoints(period: AveragingPeriod) {
   return period === 'daily' ? CN_DAILY_BREAKPOINTS : CN_HOURLY_BREAKPOINTS;
 }
 
-function calculateIAQI(concentration: number, bpConcentrations: number[], bpIAQI: number[]): number {
+type PollutantKey = 'pm25' | 'pm10' | 'o3' | 'no2' | 'so2' | 'co';
+
+/**
+ * 中国国标 HJ 633-2012 §4.1 严格分指数计算：
+ * 连续线性插值后执行进位取整数（Math.ceil），保证 35.1 μg/m³ PM2.5 严归 51(良) 而非 50(优)。
+ */
+function calculateCNIAQIValue(
+  concentration: number,
+  bpConcentrations: number[],
+  bpIAQI: number[]
+): number {
   if (!Number.isFinite(concentration) || concentration <= 0) return 0;
 
   const maxIdx = Math.min(bpConcentrations.length - 1, bpIAQI.length - 1);
@@ -35,9 +45,52 @@ function calculateIAQI(concentration: number, bpConcentrations: number[], bpIAQI
     const iHigh = bpIAQI[i + 1];
 
     if (concentration >= cLow && concentration <= cHigh) {
-      const iaqi = ((iHigh - iLow) / (cHigh - cLow)) * (concentration - cLow) + iLow;
-      // Valid positive concentration should never round down to 0 ("No Data")
-      return Math.max(1, Math.round(iaqi));
+      const raw = ((iHigh - iLow) / (cHigh - cLow)) * (concentration - cLow) + iLow;
+      // 防浮点微误差（如 35.0 -> 50.00000000000001 误进位至 51）
+      return Math.max(1, Math.ceil(raw - 1e-9));
+    }
+  }
+
+  return 0;
+}
+
+/**
+ * 美国环保署 US EPA 2024（40 CFR Part 58 Appendix G）严格分指数计算：
+ * 1) 浓度按官方规则截断（PM2.5/CO 截断至 0.1，PM10/O3/NO2/SO2 截断至整数）；
+ * 2) 分段下界采用离散区间（[0,50], [51,100], [101,150], ...），保证 9.1 μg/m³ 归入 51(Moderate)、55.5 归入 151(Unhealthy)；
+ * 3) 四舍五入取整（Math.round），有效正值保底为 1。
+ */
+function calculateUSIAQIValue(
+  pollutant: PollutantKey,
+  concentration: number,
+  bpConcentrations: number[],
+  bpIAQI: number[]
+): number {
+  if (!Number.isFinite(concentration) || concentration <= 0) return 0;
+
+  const step = pollutant === 'pm25' || pollutant === 'co' ? 0.1 : 1;
+  const truncated =
+    step === 0.1
+      ? Math.floor(concentration * 10 + 1e-9) / 10
+      : Math.floor(concentration + 1e-9);
+
+  if (truncated <= 0) return 1;
+
+  const maxIdx = Math.min(bpConcentrations.length - 1, bpIAQI.length - 1);
+  if (truncated >= bpConcentrations[maxIdx]) {
+    return bpIAQI[maxIdx];
+  }
+
+  for (let i = 0; i < maxIdx; i++) {
+    const iLow = i === 0 ? bpIAQI[0] : bpIAQI[i] + 1;
+    const iHigh = bpIAQI[i + 1];
+    const cLow = i === 0 ? bpConcentrations[0] : Math.round((bpConcentrations[i] + step) * 10) / 10;
+    const cHigh = bpConcentrations[i + 1];
+
+    if (truncated <= cHigh) {
+      if (truncated <= cLow) return Math.max(1, iLow);
+      const raw = ((iHigh - iLow) / (cHigh - cLow)) * (truncated - cLow) + iLow;
+      return Math.max(1, Math.round(raw));
     }
   }
 
@@ -50,7 +103,8 @@ function calculateIAQI(concentration: number, bpConcentrations: number[], bpIAQI
 export function calculateConcentrationFromIAQI(
   iaqi: number,
   bpConcentrations: number[],
-  bpIAQI: number[]
+  bpIAQI: number[],
+  decimals = 1
 ): number {
   if (!Number.isFinite(iaqi) || iaqi <= 0) return 0;
   const maxIdx = Math.min(bpConcentrations.length - 1, bpIAQI.length - 1);
@@ -58,6 +112,7 @@ export function calculateConcentrationFromIAQI(
     return bpConcentrations[maxIdx];
   }
 
+  const factor = Math.pow(10, decimals);
   for (let i = 0; i < maxIdx; i++) {
     const iLow = bpIAQI[i];
     const iHigh = bpIAQI[i + 1];
@@ -66,7 +121,7 @@ export function calculateConcentrationFromIAQI(
 
     if (iaqi >= iLow && iaqi <= iHigh) {
       const conc = ((cHigh - cLow) / (iHigh - iLow)) * (iaqi - iLow) + cLow;
-      return Math.round(conc * 10) / 10;
+      return Math.round(conc * factor) / factor;
     }
   }
 
@@ -74,7 +129,7 @@ export function calculateConcentrationFromIAQI(
 }
 
 export function convertIAQIToConcentration(
-  pollutant: 'pm25' | 'pm10' | 'o3' | 'no2' | 'so2' | 'co',
+  pollutant: PollutantKey,
   iaqiVal: number,
   standard: StandardType = 'US',
   period: AveragingPeriod = 'hourly'
@@ -83,7 +138,7 @@ export function convertIAQIToConcentration(
   const bpIAQI = standard === 'CN' ? (bp as typeof CN_HOURLY_BREAKPOINTS).iaqi : US_BREAKPOINTS.aqi;
   const bpConc = (bp as Record<string, number[]>)[pollutant];
   if (!bpConc) return iaqiVal;
-  return calculateConcentrationFromIAQI(iaqiVal, bpConc, bpIAQI);
+  return calculateConcentrationFromIAQI(iaqiVal, bpConc, bpIAQI, pollutant === 'co' ? 2 : 1);
 }
 
 /**
@@ -92,12 +147,17 @@ export function convertIAQIToConcentration(
  * 平台对外展示仍严格使用 US EPA 2024 与中国国标 HJ 633-2012。
  */
 export function convertWaqiIAQIToConcentration(
-  pollutant: 'pm25' | 'pm10' | 'o3' | 'no2' | 'so2' | 'co',
+  pollutant: PollutantKey,
   waqiIaqiVal: number
 ): number {
   const bpConc = (WAQI_DECODE_BREAKPOINTS as Record<string, number[]>)[pollutant];
   if (!bpConc) return waqiIaqiVal;
-  return calculateConcentrationFromIAQI(waqiIaqiVal, bpConc, WAQI_DECODE_BREAKPOINTS.aqi);
+  return calculateConcentrationFromIAQI(
+    waqiIaqiVal,
+    bpConc,
+    WAQI_DECODE_BREAKPOINTS.aqi,
+    pollutant === 'co' ? 2 : 1
+  );
 }
 
 export function calculateCNIAQI(
@@ -107,22 +167,22 @@ export function calculateCNIAQI(
   const bp = getCNBreakpoints(period);
   const result: IAQIValues = {};
   if (pollutants.pm25 !== undefined) {
-    result.pm25 = calculateIAQI(pollutants.pm25, bp.pm25, bp.iaqi);
+    result.pm25 = calculateCNIAQIValue(pollutants.pm25, bp.pm25, bp.iaqi);
   }
   if (pollutants.pm10 !== undefined) {
-    result.pm10 = calculateIAQI(pollutants.pm10, bp.pm10, bp.iaqi);
+    result.pm10 = calculateCNIAQIValue(pollutants.pm10, bp.pm10, bp.iaqi);
   }
   if (pollutants.so2 !== undefined) {
-    result.so2 = calculateIAQI(pollutants.so2, bp.so2, bp.iaqi);
+    result.so2 = calculateCNIAQIValue(pollutants.so2, bp.so2, bp.iaqi);
   }
   if (pollutants.no2 !== undefined) {
-    result.no2 = calculateIAQI(pollutants.no2, bp.no2, bp.iaqi);
+    result.no2 = calculateCNIAQIValue(pollutants.no2, bp.no2, bp.iaqi);
   }
   if (pollutants.co !== undefined) {
-    result.co = calculateIAQI(pollutants.co, bp.co, bp.iaqi);
+    result.co = calculateCNIAQIValue(pollutants.co, bp.co, bp.iaqi);
   }
   if (pollutants.o3 !== undefined) {
-    result.o3 = calculateIAQI(pollutants.o3, bp.o3, bp.iaqi);
+    result.o3 = calculateCNIAQIValue(pollutants.o3, bp.o3, bp.iaqi);
   }
   return result;
 }
@@ -130,22 +190,22 @@ export function calculateCNIAQI(
 export function calculateUSIAQI(pollutants: PollutantValues): IAQIValues {
   const result: IAQIValues = {};
   if (pollutants.pm25 !== undefined) {
-    result.pm25 = calculateIAQI(pollutants.pm25, US_BREAKPOINTS.pm25, US_BREAKPOINTS.aqi);
+    result.pm25 = calculateUSIAQIValue('pm25', pollutants.pm25, US_BREAKPOINTS.pm25, US_BREAKPOINTS.aqi);
   }
   if (pollutants.pm10 !== undefined) {
-    result.pm10 = calculateIAQI(pollutants.pm10, US_BREAKPOINTS.pm10, US_BREAKPOINTS.aqi);
+    result.pm10 = calculateUSIAQIValue('pm10', pollutants.pm10, US_BREAKPOINTS.pm10, US_BREAKPOINTS.aqi);
   }
   if (pollutants.so2 !== undefined) {
-    result.so2 = calculateIAQI(pollutants.so2, US_BREAKPOINTS.so2, US_BREAKPOINTS.aqi);
+    result.so2 = calculateUSIAQIValue('so2', pollutants.so2, US_BREAKPOINTS.so2, US_BREAKPOINTS.aqi);
   }
   if (pollutants.no2 !== undefined) {
-    result.no2 = calculateIAQI(pollutants.no2, US_BREAKPOINTS.no2, US_BREAKPOINTS.aqi);
+    result.no2 = calculateUSIAQIValue('no2', pollutants.no2, US_BREAKPOINTS.no2, US_BREAKPOINTS.aqi);
   }
   if (pollutants.co !== undefined) {
-    result.co = calculateIAQI(pollutants.co, US_BREAKPOINTS.co, US_BREAKPOINTS.aqi);
+    result.co = calculateUSIAQIValue('co', pollutants.co, US_BREAKPOINTS.co, US_BREAKPOINTS.aqi);
   }
   if (pollutants.o3 !== undefined) {
-    result.o3 = calculateIAQI(pollutants.o3, US_BREAKPOINTS.o3, US_BREAKPOINTS.aqi);
+    result.o3 = calculateUSIAQIValue('o3', pollutants.o3, US_BREAKPOINTS.o3, US_BREAKPOINTS.aqi);
   }
   return result;
 }
@@ -178,9 +238,9 @@ export function calculatePM25AQI(
   }
   if (standard === 'CN') {
     const bp = getCNBreakpoints(period);
-    return calculateIAQI(pm25Concentration, bp.pm25, bp.iaqi);
+    return calculateCNIAQIValue(pm25Concentration, bp.pm25, bp.iaqi);
   } else {
-    return calculateIAQI(pm25Concentration, US_BREAKPOINTS.pm25, US_BREAKPOINTS.aqi);
+    return calculateUSIAQIValue('pm25', pm25Concentration, US_BREAKPOINTS.pm25, US_BREAKPOINTS.aqi);
   }
 }
 

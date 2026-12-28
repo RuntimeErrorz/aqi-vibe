@@ -40,9 +40,9 @@ describe('WAQI Delta Observation Decoder', () => {
     // then re-evaluates under platform EPA 2024 -> 56 (aligning server decoder with client TrendChart)
     expect(usPoints[2].pm25).toBe(12.0);
     expect(usPoints[2].aqi).toBe(56);
-    // Same physical mass concentration (12.0 ug/m3) under CN HJ 633 -> PM2.5 IAQI 17, O3 IAQI 20 (composite = 20)
+    // Same physical mass concentration (12.0 ug/m3) under CN HJ 633-2012 §4.1 -> PM2.5 IAQI ceil(17.14) = 18, O3 IAQI 20
     expect(cnPoints[2].pm25).toBe(12.0);
-    expect(cnPoints[2].iaqi?.pm25).toBe(17);
+    expect(cnPoints[2].iaqi?.pm25).toBe(18);
     expect(cnPoints[2].aqi).toBe(20);
   });
 });

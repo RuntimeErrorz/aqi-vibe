@@ -231,7 +231,8 @@ export const StandardProvider: React.FC<{
       const remaining = Object.entries(nextTimestamps).sort((a, b) => a[1] - b[1]);
       while (remaining.length > MAX_CITY_COMPOSITE_CACHE) {
         const oldest = remaining.shift();
-        if (!oldest || oldest[0] === cityId) break;
+        if (!oldest) break;
+        if (oldest[0] === cityId) continue;
         delete nextTimestamps[oldest[0]];
         evictedKeys.push(oldest[0]);
       }
@@ -282,11 +283,20 @@ export const StandardProvider: React.FC<{
     []
   );
 
+  const rankingFailedAtRef = useRef<number>(0);
+  const RANKING_FAIL_COOLDOWN_MS = 60 * 1000;
   const ensureRankingAqiLoaded = useCallback(() => {
     if (typeof window === 'undefined' || rankingInFlightRef.current) return;
+    const now = Date.now();
     if (
       rankingLastFetchedAtRef.current > 0 &&
-      Date.now() - rankingLastFetchedAtRef.current < RANKING_CACHE_TTL_MS
+      now - rankingLastFetchedAtRef.current < RANKING_CACHE_TTL_MS
+    ) {
+      return;
+    }
+    if (
+      rankingFailedAtRef.current > 0 &&
+      now - rankingFailedAtRef.current < RANKING_FAIL_COOLDOWN_MS
     ) {
       return;
     }
@@ -296,10 +306,15 @@ export const StandardProvider: React.FC<{
       .then((json) => {
         const list = json?.global?.cleanest;
         if (Array.isArray(list) && list.length > 0) {
+          rankingFailedAtRef.current = 0;
           reportRankingCities(list);
+        } else {
+          rankingFailedAtRef.current = Date.now();
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        rankingFailedAtRef.current = Date.now();
+      })
       .finally(() => {
         rankingInFlightRef.current = false;
       });
@@ -331,14 +346,27 @@ export const StandardProvider: React.FC<{
 
       savedFavCity = localStorage.getItem(STORAGE_KEY_FAVORITE_CITY);
       if (savedFavCity && savedFavCity.trim().length > 0) {
-        setFavoriteCityIdState(savedFavCity.trim());
+        const validFav = findCity(savedFavCity.trim());
+        if (validFav) {
+          setFavoriteCityIdState(validFav.id);
+        }
       }
 
       const savedWatchlist = localStorage.getItem(STORAGE_KEY_WATCHLIST);
       if (savedWatchlist) {
         const parsed = JSON.parse(savedWatchlist);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setWatchlistIdsState(parsed.filter((id) => typeof id === 'string').slice(0, MAX_WATCHLIST));
+          const validUnique = Array.from(
+            new Set(
+              parsed
+                .filter((id): id is string => typeof id === 'string')
+                .map((id) => findCity(id)?.id)
+                .filter((id): id is string => Boolean(id))
+            )
+          ).slice(0, MAX_WATCHLIST);
+          if (validUnique.length > 0) {
+            setWatchlistIdsState(validUnique);
+          }
         }
       }
     } catch {

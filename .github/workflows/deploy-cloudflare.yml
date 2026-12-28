@@ -7,9 +7,14 @@ on:
       - master
   workflow_dispatch:
 
+concurrency:
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       deployments: write
@@ -26,9 +31,11 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
-      - name: 运行类型检查与单元测试
+      - name: 运行类型检查、Python 标准单测与 Vitest 单元测试
         run: |
           npx tsc --noEmit
+          python3 -m py_compile scripts/aqi_standards.py scripts/r2_client.py scripts/sync_r2_quotsoft.py scripts/sync_daily_quotsoft.py scripts/backfill_quotsoft_scientific.py
+          python3 -m unittest tests/test_aqi_standards.py -v
           npm test
 
       - name: 构建静态资源 (Static HTML Export，零前端密钥，统一经 Worker 代理)

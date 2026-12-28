@@ -35,10 +35,12 @@ export const AqiBadge: React.FC<AqiBadgeProps> = ({
       ? 'h-6 px-2 text-xs rounded-md font-bold leading-none inline-flex items-center whitespace-nowrap shrink-0'
       : 'h-5 px-1.5 text-[11px] rounded-md font-bold leading-none inline-flex items-center whitespace-nowrap shrink-0';
 
+  const hasValidAqi = typeof aqi === 'number' && Number.isFinite(aqi) && aqi > 0;
+
   return (
     <div title={title} className={`inline-flex items-center gap-1.5 shrink-0 ${className}`}>
       <span className={`${valueClass} ${highlight ? 'text-sky-700' : 'text-slate-900'}`}>
-        {aqi}
+        {hasValidAqi ? aqi : '--'}
       </span>
       <span
         className={pillClass}

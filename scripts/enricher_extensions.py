@@ -2,9 +2,6 @@
 """
 Generate complete enriched cities.ts with population for 100% of cities.
 """
-import sys
-import io
-sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 import json
 import re
 

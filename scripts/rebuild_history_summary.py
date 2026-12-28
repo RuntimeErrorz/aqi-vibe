@@ -11,11 +11,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sync_daily_quotsoft import compute_year_trend_item
+from aqi_standards import REPO_ROOT, compute_year_trend_item
 
-HISTORY_DIR = 'public/data/history'
-SUMMARY_FILE = 'data/processed/history_summary.json'
-PUBLIC_SUMMARY_FILE = 'public/data/history_summary.json'
+HISTORY_DIR = os.path.join(REPO_ROOT, 'public', 'data', 'history')
+SUMMARY_FILE = os.path.join(REPO_ROOT, 'data', 'processed', 'history_summary.json')
+PUBLIC_SUMMARY_FILE = os.path.join(REPO_ROOT, 'public', 'data', 'history_summary.json')
 
 
 def main():

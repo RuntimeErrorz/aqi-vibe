@@ -26,19 +26,22 @@ export function filterStationsForCity(
   });
 
   return stations.filter((s) => {
-    // 0. 纯经纬度主权国家排他：若测站经纬度所属国家与目标城市不符，直接排除（兼容港澳 HK/MO 与 CN 归属）
-    const stCountry = iso1A2Code([s.lon, s.lat]);
-    if (!isSameSovereignCountry(stCountry, targetCity.country)) {
-      return false;
-    }
+    if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) return false;
 
     // 1. 严格物理几何距离门槛：测站必须在城市中心城区 35km 物理范围内
     const distToTarget = getDistanceKm(s.lat, s.lon, targetCity.latitude, targetCity.longitude);
     if (distToTarget > 35) return false;
 
-    // 2. 纯客观物理几何 Voronoi 空间排他仲裁 (0 字符串正则与名称猜测)：
-    // 若有其他邻近城市距离该测站更近，则该测站归属邻城
+    // 2. 纯经纬度主权国家排他：若测站经纬度所属国家与目标城市不符，直接排除（兼容港澳 HK/MO 与 CN 归属）
+    const stCountry = iso1A2Code([s.lon, s.lat]);
+    if (!isSameSovereignCountry(stCountry, targetCity.country)) {
+      return false;
+    }
+
+    // 3. 纯客观物理几何 Voronoi 空间排他仲裁 (0 字符串正则与名称猜测)：
+    // 仅与同一主权国家内的邻城进行 Voronoi 比较，避免跨国边境测站（如新加坡 vs 新山、圣地亚哥 vs 蒂华纳）被外籍邻城误判孤立
     for (const neighbor of neighborCities) {
+      if (!isSameSovereignCountry(stCountry, neighbor.country)) continue;
       const distToNeighbor = getDistanceKm(s.lat, s.lon, neighbor.latitude, neighbor.longitude);
       if (distToNeighbor < distToTarget) {
         return false;

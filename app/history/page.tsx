@@ -214,10 +214,12 @@ function HistoryPageContent() {
   const currentYearObj = annualTrends.find((t) => t.year === selectedYear);
   const prevYearObj = annualTrends.find((t) => t.year === selectedYear - 1);
 
-  const validTotalDays = calendarData.length > 0 ? calendarData.length : (currentYearObj?.daysCount ?? 0);
+  const validAqiDays = calendarData.filter((d) => typeof d.aqi === 'number' && d.aqi > 0);
+  // AGENTS.md §10.4: 统计优良率与污染天数分母必须严格仅计有效正值项 (aqi > 0)
+  const validTotalDays = calendarData.length > 0 ? validAqiDays.length : (currentYearObj?.daysCount ?? 0);
   const compliantDaysCount =
     calendarData.length > 0
-      ? calendarData.filter((d) => d.aqi > 0 && d.aqi <= 100).length
+      ? validAqiDays.filter((d) => d.aqi <= 100).length
       : Math.max(0, validTotalDays - (currentYearObj?.pollutedDays ?? 0));
   const compliantRatio =
     calendarData.length > 0 && validTotalDays > 0
@@ -225,7 +227,7 @@ function HistoryPageContent() {
       : (currentYearObj?.goodDaysRatio ?? 0);
   const pollutedDaysCount =
     calendarData.length > 0
-      ? calendarData.filter((d) => d.aqi > 100).length
+      ? validAqiDays.filter((d) => d.aqi > 100).length
       : (currentYearObj?.pollutedDays ?? 0);
 
   const firstYearPM25 = firstYearObj?.pm25Avg || 0;
@@ -236,7 +238,6 @@ function HistoryPageContent() {
       ? Math.round((validPm25Days.reduce((acc, d) => acc + (d.pm25 as number), 0) / validPm25Days.length) * 10) / 10
       : 0);
 
-  const validAqiDays = calendarData.filter((d) => typeof d.aqi === 'number' && d.aqi > 0);
   const dailyAvgAQI =
     validAqiDays.length > 0
       ? Math.round(validAqiDays.reduce((acc, d) => acc + d.aqi, 0) / validAqiDays.length)
@@ -277,12 +278,12 @@ function HistoryPageContent() {
           row.aqi,
           csvCell(row.level),
           csvCell(primary),
-          row.pm25 ?? '--',
-          row.pm10 ?? '--',
-          row.o3 ?? '--',
-          row.no2 ?? '--',
-          row.so2 ?? '--',
-          row.co ?? '--',
+          row.pm25 ?? '',
+          row.pm10 ?? '',
+          row.o3 ?? '',
+          row.no2 ?? '',
+          row.so2 ?? '',
+          row.co ?? '',
         ].join(',');
       }),
     ];

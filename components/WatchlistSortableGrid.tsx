@@ -663,12 +663,12 @@ export const WatchlistSortableGrid: React.FC<WatchlistSortableGridProps> = ({
                 <div className="flex items-center space-x-1 shrink-0">
                   {ev && ev.aqi > 0 ? (
                     <span
-                      className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold text-white leading-none"
+                      className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tabular-nums text-white leading-none"
                       style={{ backgroundColor: ev.color }}
                     >
                       {ev.aqi}
                     </span>
-                  ) : isFailed ? (
+                  ) : ev?.isOffline || ev?.aqi === 0 || isFailed ? (
                     <span className="px-1 py-0.5 rounded text-[10px] bg-slate-100 text-slate-400 leading-none">
                       --
                     </span>

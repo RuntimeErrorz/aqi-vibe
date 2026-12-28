@@ -130,8 +130,20 @@ function ComparePageContent() {
           setDailyDataMap((prev) => {
             const next = { ...prev };
             results.forEach(({ id, data }) => {
-              next[id] = data;
+              // 仅缓存非空实测日度字典，避免瞬时网络错误把 {} 永久锁死在内存中
+              if (data && Object.keys(data).length > 0) {
+                next[id] = data;
+              }
             });
+            // 控制内存上限（保留当前选中 + 最近访问共 24 城）
+            const keys = Object.keys(next);
+            if (keys.length > 24) {
+              const keep = new Set(selectedCityIds);
+              for (const k of keys) {
+                if (Object.keys(next).length <= 24) break;
+                if (!keep.has(k)) delete next[k];
+              }
+            }
             dailyDataMapRef.current = next;
             return next;
           });
@@ -175,15 +187,19 @@ function ComparePageContent() {
     handleQuickAddCity(city.id);
   };
 
-  const activeCities = selectedCityIds.map((id, idx) => {
-    const meta = findCity(id) || CITIES_REGISTRY[0];
-    return {
-      id: meta.id,
-      name: meta.nameZh,
-      nameEn: meta.nameEn,
-      color: PALETTE[idx % PALETTE.length],
-    };
-  });
+  const activeCities = useMemo(
+    () =>
+      selectedCityIds.map((id, idx) => {
+        const meta = findCity(id) || CITIES_REGISTRY[0];
+        return {
+          id: meta.id,
+          name: meta.nameZh,
+          nameEn: meta.nameEn,
+          color: PALETTE[idx % PALETTE.length],
+        };
+      }),
+    [selectedCityIds]
+  );
 
   // 雷达图数据：100% 严格基于真实逐日归档聚合，严禁按系数公式伪造缺失的 O3 / NO2 / SO2 / CO！
   const radarCities: RadarCityMetric[] = useMemo(() => {

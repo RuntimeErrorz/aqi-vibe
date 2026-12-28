@@ -22,7 +22,9 @@ export const AnnualTrendChart: React.FC<AnnualTrendChartProps> = ({ data, cityNa
 
   const option = useMemo(() => {
     const years = data.map((d) => d.year.toString());
-    const pm25s = data.map((d) => d.pm25Avg);
+    const pm25s = data.map((d) =>
+      typeof d.pm25Avg === 'number' && Number.isFinite(d.pm25Avg) && d.pm25Avg > 0 ? d.pm25Avg : null
+    );
     const goodRatios = data.map((d) => d.goodDaysRatio);
     const pollutedDays = data.map((d) => d.pollutedDays ?? d.heavyPollutionDays);
 
@@ -50,6 +52,7 @@ export const AnnualTrendChart: React.FC<AnnualTrendChartProps> = ({ data, cityNa
           if (!Array.isArray(params) || params.length === 0) return '';
           const dataIndex = params[0].dataIndex;
           const cur = data[dataIndex];
+          if (!cur) return '';
           let html = `<div class="font-bold text-slate-900 border-b border-slate-100 pb-1 mb-1.5">${escapeHtml(cityName)} · ${cur.year} 年度</div>`;
           params.forEach((p: any) => {
             html += `<div class="flex items-center justify-between gap-4 py-0.5 text-xs">

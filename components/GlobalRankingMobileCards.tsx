@@ -148,6 +148,7 @@ export const CityRankingMobileCards: React.FC<CityRankingCardsProps> = ({
                     e.stopPropagation();
                     onToggleCity(item.id);
                   }}
+                  onKeyDown={(e) => e.stopPropagation()}
                   aria-label={isSelected ? `移出对比 ${item.nameZh}` : `加入对比 ${item.nameZh}`}
                   className={`inline-flex items-center space-x-0.5 px-2 py-0.5 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isSelected
@@ -179,7 +180,7 @@ export const CityRankingMobileCards: React.FC<CityRankingCardsProps> = ({
                     sortMetric === 'pm25' ? 'font-extrabold text-sky-700' : 'font-bold text-slate-700'
                   }`}
                 >
-                  {item.pm25Avg}
+                  {item.pm25Avg > 0 ? item.pm25Avg : '-'}
                 </span>
               </div>
 

@@ -16,7 +16,8 @@ import {
   composeHourlyTrendWithRing,
   upsertHourlyRingPoints,
 } from '@/lib/services/hourly-ring';
-import { getRealtimeChainForCountry, DataSourceOrchestrator } from '@/lib/datasources/orchestrator';
+import { getRealtimeChainForCountry, DataSourceOrchestrator, filterAndRankStationsForCity } from '@/lib/datasources/orchestrator';
+import { filterStationsForCity } from '@/lib/services/geo-filter';
 import { ProviderRegistry } from '@/lib/datasources/registry';
 import { fetch24HourHourlyTrend } from '@/lib/services/realtime-trend';
 import {
@@ -25,14 +26,15 @@ import {
   seedQWeatherContentTag,
   trackQWeatherContentTag,
 } from '@/lib/datasources/providers/qweather.provider';
-import { formatDelayBadge } from '@/lib/datasources/freshness';
+import { computeFreshness, formatDelayBadge } from '@/lib/datasources/freshness';
+import { normalizePollutantUnit } from '@/lib/datasources/units';
 import { openaqProvider } from '@/lib/datasources/providers/openaq.provider';
 import { openMeteoProvider } from '@/lib/datasources/providers/openmeteo.provider';
 import { waqiProvider } from '@/lib/datasources/providers/waqi.provider';
 import { getAllAvailableHistoryYears } from '@/lib/services/history-data';
 import { build24HourPointsFromWaqiObs, extractWaqiObsFromJson } from '@/lib/services/waqi-decoder';
 import { CITIES_REGISTRY, findCity, searchCities } from '@/lib/constants/cities';
-import { encodeWaqiTarget, escapeHtml, mergeWeatherInfo } from '@/lib/utils/common';
+import { encodeWaqiTarget, escapeHtml, mergeWeatherInfo, parseWaqiTokens } from '@/lib/utils/common';
 import {
   resolveInitialActiveCityId,
   DEFAULT_FAVORITE_CITY_ID,
@@ -1337,5 +1339,331 @@ describe('Codebase Audit Regression Guards', () => {
         nextActiveKey: 'axis:12',
       })
     ).toBe(false);
+  });
+
+  it('prevents HEAD /data/history/* from poisoning GET Edge Cache with empty body', async () => {
+    const cacheStore = new Map<string, Response>();
+    const fakeCache = {
+      match: async (req: Request) => {
+        const hit = cacheStore.get(req.url);
+        return hit ? hit.clone() : undefined;
+      },
+      put: async (req: Request, res: Response) => {
+        cacheStore.set(req.url, res.clone());
+      },
+    };
+    const origCaches = (globalThis as any).caches;
+    (globalThis as any).caches = { default: fakeCache };
+
+    try {
+      const env: any = {
+        ASSETS: { fetch: async () => new Response('Not Found', { status: 404 }) },
+        HISTORY_R2: {
+          get: async () => ({ body: JSON.stringify({ id: 'cn-beijing', daily: {} }), httpEtag: '"etag-1"' }),
+          head: async () => ({ httpEtag: '"etag-1"' }),
+        },
+      };
+      const waitUntilPromises: Promise<unknown>[] = [];
+      const ctx = { waitUntil: (p: Promise<unknown>) => waitUntilPromises.push(p) };
+
+      // 1. HEAD on cold cache must return 200 with empty body and must NOT poison GET cache
+      const headRes = await worker.fetch(
+        new Request('https://aqi.example.com/data/history/cn-beijing.json', { method: 'HEAD' }),
+        env,
+        ctx
+      );
+      await Promise.all(waitUntilPromises);
+      expect(headRes.status).toBe(200);
+      expect(await headRes.text()).toBe('');
+      expect(cacheStore.size).toBe(0);
+
+      // 2. Subsequent GET must receive full JSON body and populate cache
+      const getRes = await worker.fetch(
+        new Request('https://aqi.example.com/data/history/cn-beijing.json', { method: 'GET' }),
+        env,
+        ctx
+      );
+      await Promise.all(waitUntilPromises);
+      expect(getRes.status).toBe(200);
+      const parsed = await getRes.json();
+      expect(parsed.id).toBe('cn-beijing');
+    } finally {
+      (globalThis as any).caches = origCaches;
+    }
+  });
+
+  it('validates Worker API methods, tile bounds, hourly-trend params, and same-origin .html fallback', async () => {
+    const seenAssetUrls: string[] = [];
+    const env: any = {
+      ASSETS: {
+        fetch: async (req: Request) => {
+          seenAssetUrls.push(req.url);
+          return new Response('Not Found', { status: 404 });
+        },
+      },
+      WAQI_TOKENS: 'tok-test',
+    };
+
+    // 1. Non-GET/HEAD method on /api/* -> 405
+    const postRes = await worker.fetch(
+      new Request('https://aqi.example.com/api/city-realtime?city=cn-beijing', { method: 'POST' }),
+      env
+    );
+    expect(postRes.status).toBe(405);
+
+    // 2. Invalid tile coordinates (z > 20 or x >= 2^z) -> 400
+    const badZoom = await worker.fetch(
+      new Request('https://aqi.example.com/api/waqi/tile/99/1/1.png'),
+      env
+    );
+    expect(badZoom.status).toBe(400);
+    const badCarto = await worker.fetch(
+      new Request('https://aqi.example.com/api/carto/voyager/2/999/1.png'),
+      env
+    );
+    expect(badCarto.status).toBe(400);
+
+    // 3. Invalid station or provider on /api/hourly-trend -> 400
+    const badStation = await worker.fetch(
+      new Request('https://aqi.example.com/api/hourly-trend?city=cn-beijing&station=rand_bust'),
+      env
+    );
+    expect(badStation.status).toBe(400);
+    const badProvider = await worker.fetch(
+      new Request('https://aqi.example.com/api/hourly-trend?city=cn-beijing&provider=evil'),
+      env
+    );
+    expect(badProvider.status).toBe(400);
+
+    // 4. Protocol-relative path //evil.com must stay on same origin during .html fallback
+    await worker.fetch(new Request('https://aqi.example.com//evil.com'), env);
+    expect(seenAssetUrls.every((u) => u.startsWith('https://aqi.example.com/'))).toBe(true);
+  });
+
+  it('preserves sovereign cross-border stations in Voronoi filtering (e.g., Singapore vs Johor Bahru)', () => {
+    const singapore = findCity('gl-singapore')!;
+    expect(singapore).toBeTruthy();
+
+    // Northern Singapore station (Woodlands, 1.443, 103.786): inside SG, closer to Johor Bahru (1.492, 103.741) than SG center (1.352, 103.820)
+    const sgNorthStation = {
+      uid: 77701,
+      lat: 1.443,
+      lon: 103.786,
+      aqi: '45',
+      station: { name: 'Singapore North (Woodlands)', time: '2026-06-01T08:00:00+08:00' },
+    };
+
+    const geoFiltered = filterStationsForCity([sgNorthStation], singapore);
+    expect(geoFiltered.map((s) => s.uid)).toEqual([77701]);
+
+    const ranked = filterAndRankStationsForCity(
+      [
+        {
+          stationId: 'waqi:77701',
+          providerId: 'waqi',
+          rawId: '77701',
+          numericUid: 77701,
+          name: 'Singapore North',
+          latitude: 1.443,
+          longitude: 103.786,
+          isOfficial: true,
+          pollutants: { pm25: 12 },
+          rawUsAqi: 56,
+        },
+      ],
+      singapore,
+      Date.parse('2026-06-01T08:30:00+08:00')
+    );
+    expect(ranked.map((s) => s.numericUid)).toEqual([77701]);
+  });
+
+  it('enforces 35km WAQI slug distance guard, prevents Wave 1 synthetic PM2.5 contamination, and trips breaker on Wave 2 429', async () => {
+    const nowMs = Date.parse('2026-06-01T08:30:00Z');
+    const losAngelesChile = findCity('gl-los-angeles')!;
+    expect(losAngelesChile.country).toBe('CL');
+    expect(losAngelesChile.waqiSlug).toBeUndefined();
+
+    // 1. Slug response pointing to California (9,200km away) must be rejected
+    const slugRejectFetch: typeof fetch = async (input) => {
+      const u = String(input);
+      if (u.includes('/map/bounds')) {
+        return new Response(JSON.stringify({ status: 'ok', data: [] }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          status: 'ok',
+          data: {
+            idx: 1451,
+            aqi: 55,
+            city: { name: 'Los Angeles, CA', geo: [34.0522, -118.2437] },
+            time: { iso: '2026-06-01T08:00:00Z' },
+            iaqi: { pm25: { v: 55 } },
+          },
+        }),
+        { status: 200 }
+      );
+    };
+    const rejected = await waqiProvider.realtime!.fetchCitySnapshot(losAngelesChile, {
+      env: { waqiTokens: ['tok-1'] },
+      fetchImpl: slugRejectFetch,
+      nowMs,
+      isServer: true,
+    });
+    expect(rejected).toBeNull();
+
+    // 2. Unenriched Wave 1 bounds stations must NOT fabricate synthetic pm25
+    const beijing = findCity('cn-beijing')!;
+    const partialWave2Fetch: typeof fetch = async (input) => {
+      const u = String(input);
+      if (u.includes('/map/bounds')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            data: [
+              { uid: 1001, lat: 39.904, lon: 116.407, aqi: '160', station: { name: 'Station A', time: '2026-06-01T08:00:00Z' } },
+              { uid: 1002, lat: 39.914, lon: 116.417, aqi: '180', station: { name: 'Station B', time: '2026-06-01T08:00:00Z' } },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (u.includes('/feed/@1001/')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            data: {
+              idx: 1001,
+              aqi: 160,
+              city: { name: 'Station A', geo: [39.904, 116.407] },
+              time: { iso: '2026-06-01T08:00:00Z' },
+              iaqi: { pm25: { v: 40 }, o3: { v: 160 } },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      // Station B detail fails (500) -> remains unenriched
+      return new Response('err', { status: 500 });
+    };
+    const partialSnap = await waqiProvider.realtime!.fetchCitySnapshot(beijing, {
+      env: { waqiTokens: ['tok-1'] },
+      fetchImpl: partialWave2Fetch,
+      nowMs,
+      isServer: true,
+      maxStations: 2,
+    });
+    expect(partialSnap).not.toBeNull();
+    const stB = partialSnap!.stations.find((s) => s.numericUid === 1002);
+    expect(stB?.pollutants.pm25).toBeUndefined();
+
+    // 3. Wave 2 HTTP 429 across all sampled stations must throw HTTP error to trip circuit breaker
+    const wave2RateLimitFetch: typeof fetch = async (input) => {
+      if (String(input).includes('/map/bounds')) {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            data: [
+              { uid: 1001, lat: 39.904, lon: 116.407, aqi: '80', station: { name: 'Station A', time: '2026-06-01T08:00:00Z' } },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('Too Many Requests', { status: 429 });
+    };
+    await expect(
+      waqiProvider.realtime!.fetchCitySnapshot(beijing, {
+        env: { waqiTokens: ['tok-1'] },
+        fetchImpl: wave2RateLimitFetch,
+        nowMs,
+        isServer: true,
+        maxStations: 1,
+      })
+    ).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('settles fetch24HourHourlyTrend immediately when aborted before hedge timer fires', async () => {
+    const origWindow = (globalThis as any).window;
+    const origFetch = globalThis.fetch;
+    (globalThis as any).window = { location: { origin: 'https://aqi.example.com' } };
+    globalThis.fetch = vi.fn(
+      (_input, init) =>
+        new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        })
+    ) as unknown as typeof fetch;
+
+    try {
+      const ctrl = new AbortController();
+      const promise = fetch24HourHourlyTrend(39.9042, 116.4074, 'US', 1451, {
+        cityId: 'cn-beijing',
+        signal: ctrl.signal,
+      });
+      ctrl.abort();
+      const result = await Promise.race([
+        promise,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 300)),
+      ]);
+      expect(result).not.toBeNull();
+      expect(result?.isReal).toBe(false);
+    } finally {
+      (globalThis as any).window = origWindow;
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('rejects >4h frozen stations in hourly ring, rejects future timestamps, normalizes ASCII micro units, and sanitizes tokens/city lookups', () => {
+    const nowMs = Date.parse('2026-06-01T12:00:00Z');
+    const beijing = findCity('cn-beijing')!;
+
+    // Frozen station (>6h old) must NOT fabricate a current-hour ring point
+    const frozenRing = buildHourlyRingPointFromStations(
+      [
+        {
+          uid: 1001,
+          lat: 39.904,
+          lon: 116.407,
+          aqi: '55',
+          station: { name: 'Frozen Station', time: '2026-06-01T05:00:00Z' },
+          pollutants: { pm25: 15 },
+        },
+      ],
+      beijing,
+      nowMs
+    );
+    expect(frozenRing).toBeNull();
+
+    // Wildly future observation (>15 min ahead) returns undefined instead of delayMinutes=0
+    expect(computeFreshness(nowMs + 60 * 60_000, nowMs)).toBeUndefined();
+    expect(computeFreshness(nowMs + 5 * 60_000, nowMs)?.delayMinutes).toBe(0);
+
+    // Unicode micro + ASCII '3' collapses cleanly and non-positive values return undefined
+    expect(normalizePollutantUnit('co', 450, 'µg/m3')).toBe(0.45);
+    expect(normalizePollutantUnit('co', 450, 'μg/m3')).toBe(0.45);
+    expect(normalizePollutantUnit('pm25', 0, 'ug/m3')).toBeUndefined();
+
+    // Whitespace-only query must NOT match cn-beijing
+    expect(findCity('   ')).toBeUndefined();
+
+    // Placeholder WAQI tokens must be filtered out
+    expect(parseWaqiTokens('your_waqi_token_here, CHANGE_ME, real-tok-123')).toEqual(['real-tok-123']);
+  });
+
+  it('aborts KV overwrite in runRankingCronBatch when KV draft read throws an error', async () => {
+    let putCalls = 0;
+    const flakyKv: KVNamespaceLike = {
+      get: async () => {
+        throw new Error('KV transient read failure');
+      },
+      put: async () => {
+        putCalls++;
+      },
+    };
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ status: 'ok', data: [] }), { status: 200 });
+
+    const summary = await runRankingCronBatch(flakyKv, ['tok-1'], 0, Date.now(), mockFetch);
+    expect(putCalls).toBe(0);
+    expect(summary.published).toBe(false);
   });
 });
