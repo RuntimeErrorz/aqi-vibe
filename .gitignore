@@ -6,11 +6,8 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
-
-# production
+# vite / production
+/dist/
 /build
 
 # misc
@@ -25,14 +22,12 @@ yarn-error.log*
 # local env files
 .env*.local
 
-# vercel / cloudflare
-.vercel
+# cloudflare
 /.wrangler/
 .dev.vars
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # raw offline data cache & R2-hosted historical archives (local copies kept for dev)
 /data/raw/
@@ -41,4 +36,3 @@ next-env.d.ts
 /public/data/history_summary.json
 __pycache__/
 *.pyc
-

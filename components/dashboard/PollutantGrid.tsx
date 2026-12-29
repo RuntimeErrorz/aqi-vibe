@@ -1,7 +1,5 @@
-'use client';
-
 import React from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import { Activity } from 'lucide-react';
 import { getCNEvaluation, getUSEvaluation } from '@/lib/aqi-calculator';
 import type { IAQIValues, StandardType } from '@/lib/types';
@@ -42,7 +40,7 @@ export const PollutantGrid: React.FC<PollutantGridProps> = ({
             </h3>
           </div>
           <Link
-            href={`/history?city=${cityId}`}
+            to={`/history?city=${cityId}`}
             className="text-xs text-sky-600 hover:text-sky-700 hover:underline font-semibold shrink-0 whitespace-nowrap"
           >
             历史数据

@@ -1,11 +1,6 @@
-'use client';
-
-import React, { useState, useEffect, useRef, useMemo, Suspense } from 'react';
-import Link from 'next/link';
-import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
+import { useSearchParams } from 'react-router';
 import { useStandard } from '@/components/StandardContext';
-import { AqiBadge } from '@/components/ui';
 import { PollutantGrid, type PollutantCardItem } from '@/components/dashboard/PollutantGrid';
 import { Forecast5DaySection } from '@/components/dashboard/Forecast5DaySection';
 import {
@@ -44,22 +39,12 @@ import {
   evaluateAQI,
   convertIAQIToConcentration,
   convertWaqiIAQIToConcentration,
-  getCNEvaluation,
-  getUSEvaluation,
 } from '@/lib/aqi-calculator';
 import { AirQualityRecord, CityMeta, ForecastDay, ProviderId } from '@/lib/types';
 
 // 按需异步加载 ECharts 24 小时走势图，避免首页首屏同步打包 ~400KB ECharts 阻塞主线程
-const TrendChart = dynamic(
-  () => import('@/components/TrendChart').then((mod) => mod.TrendChart),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="h-[260px] sm:h-[300px] w-full rounded-xl bg-slate-50/80 border border-slate-100 animate-pulse flex items-center justify-center text-xs text-slate-400">
-        正在加载逐小时实测走势图...
-      </div>
-    ),
-  }
+const TrendChart = lazy(() =>
+  import('@/components/TrendChart').then((mod) => ({ default: mod.TrendChart }))
 );
 import {
   MapPin,
@@ -69,16 +54,14 @@ import {
   Gauge,
   Activity,
   AlertTriangle,
-  Calendar,
   AlertCircle,
   ChevronDown,
   Layers,
-  Loader2,
   Heart,
   Star,
 } from 'lucide-react';
 
-function DashboardPageContent() {
+export default function DashboardPage() {
   const {
     standard,
     onlyPm25,
@@ -89,9 +72,8 @@ function DashboardPageContent() {
     watchlistIds,
     toggleWatchlistCity,
     reportCityCompositeRecord,
-    mounted,
   } = useStandard();
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const initialCityParam = searchParams.get('city');
   const initialStationParam = searchParams.get('station');
 
@@ -146,7 +128,7 @@ function DashboardPageContent() {
 
   // URL 深度链接同步 (?city=...&station=...)：仅在参数确实变化时调用 replaceState
   useEffect(() => {
-    if (typeof window === 'undefined' || !mounted || !favoriteInitializedRef.current) return;
+    if (typeof window === 'undefined' || !favoriteInitializedRef.current) return;
     const url = new URL(window.location.href);
     const targetStation = selectedStationMode && selectedStationMode !== 'composite' ? selectedStationMode : null;
     if (url.searchParams.get('city') === selectedCity.id && url.searchParams.get('station') === targetStation) {
@@ -159,7 +141,7 @@ function DashboardPageContent() {
       url.searchParams.delete('station');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [selectedCity.id, selectedStationMode, mounted]);
+  }, [selectedCity.id, selectedStationMode]);
 
   useEffect(() => {
     if (!isStationDropdownOpen) return;
@@ -660,9 +642,9 @@ function DashboardPageContent() {
     }
   };
 
-  // 挂载后对齐 URL ?city= 或全局 activeCityId / 最爱城市（单次初始化，绝不与 activeCityId 同帧互掐触发 3 轮重拉）
+  // 首帧挂载立即对齐 URL ?city= 或全局 activeCityId / 最爱城市并启动首屏实况加载
   useEffect(() => {
-    if (!mounted || favoriteInitializedRef.current) return;
+    if (favoriteInitializedRef.current) return;
     favoriteInitializedRef.current = true;
 
     let initialTarget = selectedCity;
@@ -694,21 +676,21 @@ function DashboardPageContent() {
         ? initialStationParam
         : 'composite';
     loadCityData(initialTarget, modeToUse);
-  }, [mounted]);
+  }, []);
 
-  // 响应 Header 全局城市切换器（仅在 activeCityId 真实变化为新城市时切换，不响应挂载首帧的旧 activeCityId）
+  // 响应 Header 全局城市切换器（仅在 activeCityId 真实变化为新城市时切换）
   useEffect(() => {
-    if (!mounted || !favoriteInitializedRef.current) return;
+    if (!favoriteInitializedRef.current) return;
     if (activeCityId === lastSyncedActiveIdRef.current) return;
     lastSyncedActiveIdRef.current = activeCityId;
     const nextCity = findCity(activeCityId);
     if (nextCity && nextCity.id !== selectedCity.id) {
       setSelectedCity(nextCity);
     }
-  }, [activeCityId, mounted, selectedCity.id]);
+  }, [activeCityId, selectedCity.id]);
 
   useEffect(() => {
-    if (!mounted || !favoriteInitializedRef.current) return;
+    if (!favoriteInitializedRef.current) return;
     if (lastLoadedCityIdRef.current === selectedCity.id) return;
     lastLoadedCityIdRef.current = selectedCity.id;
     lastSyncedActiveIdRef.current = selectedCity.id;
@@ -717,14 +699,13 @@ function DashboardPageContent() {
         ? initialStationParam
         : 'composite';
     loadCityData(selectedCity, modeToUse);
-  }, [selectedCity, mounted]);
+  }, [selectedCity]);
 
   const loadCityDataRef = useRef(loadCityData);
   loadCityDataRef.current = loadCityData;
 
   // 标签页长挂后切回前台时静默刷新当前城市实况（5 分钟节流，clearStale=false 零闪烁）
   useEffect(() => {
-    if (!mounted) return;
     const handleVisibilityChange = () => {
       if (
         document.visibilityState === 'visible' &&
@@ -736,7 +717,7 @@ function DashboardPageContent() {
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [mounted]);
+  }, []);
 
   // 国标/美标切换时，主卡片、污染物卡片与 24~72h 逐小时走势图均在前端基于客观物理浓度 0ms 本地即时重算，零网络重拉。
 
@@ -1443,13 +1424,21 @@ function DashboardPageContent() {
             )}
           </div>
         </div>
-        <TrendChart
-          data={trendResult?.points || []}
-          city={selectedCity.nameZh}
-          isReal={trendResult?.isReal}
-          loading={loading || stationLoading || trendLoading}
-          timezoneOffset={trendResult?.timezoneOffset || record?.freshness?.timezoneOffset}
-        />
+        <Suspense
+          fallback={
+            <div className="h-[260px] sm:h-[300px] w-full rounded-xl bg-slate-50/80 border border-slate-100 animate-pulse flex items-center justify-center text-xs text-slate-400">
+              正在加载逐小时实测走势图...
+            </div>
+          }
+        >
+          <TrendChart
+            data={trendResult?.points || []}
+            city={selectedCity.nameZh}
+            isReal={trendResult?.isReal}
+            loading={loading || stationLoading || trendLoading}
+            timezoneOffset={trendResult?.timezoneOffset || record?.freshness?.timezoneOffset}
+          />
+        </Suspense>
       </section>
 
       {/* 未来 5 天空气质量预测走势 */}
@@ -1461,20 +1450,5 @@ function DashboardPageContent() {
         loading={loading || forecastLoading}
       />
     </div>
-  );
-}
-
-export default function DashboardPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-3">
-          <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
-          <p className="text-xs text-slate-500 font-medium">正在加载实时空气质量总览...</p>
-        </div>
-      }
-    >
-      <DashboardPageContent />
-    </Suspense>
   );
 }

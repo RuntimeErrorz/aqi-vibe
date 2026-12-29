@@ -235,7 +235,7 @@ export async function fetch24HourHourlyTrend(
             return;
           }
           if (!hedgeStarted) {
-            // Channel 0 提前失败（如本地 next dev 404 或 Worker 502），立即 0ms 触发直连兜底
+            // Channel 0 提前失败（如 Worker 502/超时），立即 0ms 触发直连兜底
             startHedge();
           } else if (hedgeDone) {
             finish(emptyResult);

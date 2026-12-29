@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveEChart } from './ResponsiveEChart';
 import { escapeHtml } from '@/lib/utils/common';
@@ -22,13 +20,12 @@ interface CompareRadarChartProps {
 }
 
 export const CompareRadarChart: React.FC<CompareRadarChartProps> = ({ cities, loading = false }) => {
-  const [mounted, setMounted] = useState(false);
-  const [isCompact, setIsCompact] = useState(false);
+  const [isCompact, setIsCompact] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 560 : false
+  );
 
   useEffect(() => {
-    setMounted(true);
     const updateSize = () => setIsCompact(window.innerWidth < 560);
-    updateSize();
     window.addEventListener('resize', updateSize);
     return () => window.removeEventListener('resize', updateSize);
   }, []);
@@ -171,7 +168,7 @@ export const CompareRadarChart: React.FC<CompareRadarChartProps> = ({ cities, lo
     };
   }, [measuredCities, isCompact]);
 
-  if (!mounted || loading) {
+  if (loading) {
     return (
       <div className="w-full h-80 sm:h-[360px] rounded-xl bg-slate-50/70 border border-slate-100 p-4 flex flex-col items-center justify-center gap-4 animate-pulse">
         <div className="flex items-center gap-3">

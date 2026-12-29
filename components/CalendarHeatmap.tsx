@@ -1,8 +1,5 @@
-'use client';
-
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
-import type ReactECharts from 'echarts-for-react';
-import { ResponsiveEChart } from './ResponsiveEChart';
+import { ResponsiveEChart, type ResponsiveEChartHandle } from './ResponsiveEChart';
 import {
   Calendar,
   RotateCcw,
@@ -57,11 +54,12 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   loadingDaily = false,
   availableYears,
 }) => {
-  const [mounted, setMounted] = useState(false);
-  const [isDesktopHeatmap, setIsDesktopHeatmap] = useState(true);
+  const [isDesktopHeatmap, setIsDesktopHeatmap] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true
+  );
   const [filterRange, setFilterRange] = useState<[number, number]>([0, 300]);
   const [activeThumb, setActiveThumb] = useState<'min' | 'max' | null>(null);
-  const echartsRef = useRef<ReactECharts>(null);
+  const echartsRef = useRef<ResponsiveEChartHandle>(null);
   const sliderTrackRef = useRef<HTMLDivElement>(null);
 
   const [pageSize, setPageSize] = useState<number>(5);
@@ -72,7 +70,6 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
     const mq = window.matchMedia('(min-width: 1024px)');
     const syncViewport = () => setIsDesktopHeatmap(mq.matches);
     syncViewport();
-    setMounted(true);
     mq.addEventListener('change', syncViewport);
     return () => mq.removeEventListener('change', syncViewport);
   }, []);
@@ -757,7 +754,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
       </div>
 
       {/* 2. 365 天日历矩阵热力全景图：桌面端 53 周 ECharts 全景，移动端 12 月季度矩阵 + 点击内联展开逐日六项详情 */}
-      {!mounted || (loadingDaily && totalDays === 0) ? (
+      {loadingDaily && totalDays === 0 ? (
         <div className="space-y-2.5 py-2 animate-pulse">
           <div className="h-[142px] w-full rounded-xl bg-slate-50/90 border border-slate-100 p-3 flex flex-col justify-between">
             <div className="flex justify-between px-4">

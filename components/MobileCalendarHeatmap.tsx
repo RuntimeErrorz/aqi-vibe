@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useMemo, useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { CalendarHeatmapDay } from '@/lib/types';

@@ -1,7 +1,11 @@
-'use client';
-
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import ReactECharts, { EChartsReactProps } from 'echarts-for-react';
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from 'react';
+import * as echarts from 'echarts';
 
 export interface TouchClickDismissCheck {
   wasOpen: boolean;
@@ -64,15 +68,31 @@ export function shouldDismissOnTouchClick({
   return false;
 }
 
-export interface ResponsiveEChartProps extends Omit<EChartsReactProps, 'className'> {
+export interface ResponsiveEChartHandle {
+  getEchartsInstance: () => echarts.ECharts | null;
+}
+
+export interface ResponsiveEChartProps {
+  option: Record<string, any>;
   /** 外层容器样式类（默认占满父容器并建立独立层叠上下文） */
   containerClassName?: string;
-  /** 透传给 ReactECharts 自身的 className */
+  /** 透传给 ECharts 挂载节点的 className */
   chartClassName?: string;
   /** 是否将 tooltip 限制在图表容器内部，默认 true（热力图等极矮容器可传 false） */
   confineTooltip?: boolean;
   /** 是否建立独立 CSS 层叠上下文（isolation: isolate + z-0），默认 true */
   isolateStacking?: boolean;
+  notMerge?: boolean;
+  lazyUpdate?: boolean;
+  theme?: string | object;
+  opts?: Parameters<typeof echarts.init>[2];
+  onEvents?: Record<string, (params: any, instance: echarts.ECharts) => void>;
+  onChartReady?: (instance: echarts.ECharts) => void;
+  shouldSetOption?: (
+    prevProps: ResponsiveEChartProps,
+    currentProps: ResponsiveEChartProps
+  ) => boolean;
+  style?: React.CSSProperties;
 }
 
 interface TouchGestureState {
@@ -85,28 +105,36 @@ interface TouchGestureState {
 }
 
 /**
- * 全站统一 ECharts 响应式交互包装器：
+ * 全站统一原生 ECharts 响应式交互包装器（零第三方 React 封装依赖，原生适配 React 19）：
+ * - 通过 `echarts.init()` + `ResizeObserver` 自主管理图表生命周期与自适应缩放；
  * - 通过 `relative z-0 isolate` + `z-index: 30` 彻底杜绝 ECharts 默认 `z-index: 9999999` 遮挡顶栏与抽屉；
  * - 修复 zrender 在现代触屏浏览器上忽略 touch `pointerout`/`pointermove` 导致 tooltip 粘滞难消失的问题：
  *   支持点击图表外任意位置即刻关闭、Escape 关闭、移动端再点同点/空白处切换关闭（页面滚动时不强行关闭）。
  */
-export const ResponsiveEChart = React.forwardRef<ReactECharts, ResponsiveEChartProps>(
-  function ResponsiveEChart(
-    {
+export const ResponsiveEChart = React.forwardRef<ResponsiveEChartHandle, ResponsiveEChartProps>(
+  function ResponsiveEChart(props, forwardedRef) {
+    const {
       option,
       containerClassName = 'w-full h-full',
       chartClassName,
       confineTooltip = true,
       isolateStacking = true,
+      notMerge = false,
+      lazyUpdate = false,
+      theme,
+      opts,
+      onEvents,
       onChartReady,
+      shouldSetOption,
       style,
-      ...rest
-    },
-    forwardedRef
-  ) {
+    } = props;
+
     const containerRef = useRef<HTMLDivElement>(null);
-    const localChartRef = useRef<ReactECharts | null>(null);
-    const cleanupChartListenersRef = useRef<(() => void) | null>(null);
+    const chartElRef = useRef<HTMLDivElement>(null);
+    const instanceRef = useRef<echarts.ECharts | null>(null);
+    const prevPropsRef = useRef<ResponsiveEChartProps | null>(null);
+    const onChartReadyRef = useRef(onChartReady);
+    onChartReadyRef.current = onChartReady;
 
     const isTipVisibleRef = useRef(false);
     const activeKeyRef = useRef<string | null>(null);
@@ -115,21 +143,20 @@ export const ResponsiveEChart = React.forwardRef<ReactECharts, ResponsiveEChartP
     const lastPointerTypeRef = useRef<string>('mouse');
     const touchGestureRef = useRef<TouchGestureState | null>(null);
 
-    const setChartRef = useCallback(
-      (node: ReactECharts | null) => {
-        localChartRef.current = node;
-        if (typeof forwardedRef === 'function') {
-          forwardedRef(node);
-        } else if (forwardedRef) {
-          forwardedRef.current = node;
-        }
-      },
-      [forwardedRef]
+    useImperativeHandle(
+      forwardedRef,
+      () => ({
+        getEchartsInstance: () => {
+          const inst = instanceRef.current;
+          return inst && !inst.isDisposed() ? inst : null;
+        },
+      }),
+      []
     );
 
     const dismissTooltip = useCallback(() => {
-      const instance = localChartRef.current?.getEchartsInstance?.();
-      if (instance && !instance.isDisposed?.()) {
+      const instance = instanceRef.current;
+      if (instance && !instance.isDisposed()) {
         try {
           instance.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
           instance.dispatchAction({ type: 'hideTip' });
@@ -147,93 +174,159 @@ export const ResponsiveEChart = React.forwardRef<ReactECharts, ResponsiveEChartP
       [option, confineTooltip]
     );
 
-    const handleChartReady = useCallback(
-      (instance: any) => {
-        cleanupChartListenersRef.current?.();
-        cleanupChartListenersRef.current = null;
+    // 1. 初始化 ECharts 实例、绑定核心 Tooltip 交互事件与 ResizeObserver
+    useEffect(() => {
+      const el = chartElRef.current;
+      if (!el) return;
 
-        if (instance && typeof instance.on === 'function') {
-          const handleAxisPointer = (event: any) => {
-            if (event?.currTrigger === 'leave') {
-              isTipVisibleRef.current = false;
-              activeKeyRef.current = null;
-              return;
-            }
-            const axisVal = event?.axesInfo?.[0]?.value;
-            if (axisVal !== undefined && axisVal !== null) {
-              isTipVisibleRef.current = true;
-              activeKeyRef.current = `axis:${axisVal}`;
-              lastShowStampRef.current = performance.now();
-            }
-          };
+      const instance = echarts.init(el, theme, opts);
+      instanceRef.current = instance;
+      prevPropsRef.current = null;
 
-          const handleShowTip = (event: any) => {
+      const handleAxisPointer = (event: any) => {
+        if (event?.currTrigger === 'leave') {
+          isTipVisibleRef.current = false;
+          activeKeyRef.current = null;
+          return;
+        }
+        const axisVal = event?.axesInfo?.[0]?.value;
+        if (axisVal !== undefined && axisVal !== null) {
+          isTipVisibleRef.current = true;
+          activeKeyRef.current = `axis:${axisVal}`;
+          lastShowStampRef.current = performance.now();
+        }
+      };
+
+      const handleShowTip = (event: any) => {
+        isTipVisibleRef.current = true;
+        lastShowStampRef.current = performance.now();
+        if (event?.dataIndex !== undefined && event?.dataIndex !== null) {
+          const sIdx = event?.seriesIndex ?? 0;
+          if (!activeKeyRef.current?.startsWith('axis:')) {
+            activeKeyRef.current = `item:${sIdx}:${event.dataIndex}`;
+          }
+        }
+      };
+
+      const handleHideTip = () => {
+        isTipVisibleRef.current = false;
+        activeKeyRef.current = null;
+      };
+
+      const handleChartClick = (params: any) => {
+        if (params?.componentType === 'series') {
+          const sIdx = params.seriesIndex ?? 0;
+          const dIdx = params.dataIndex ?? params.name;
+          if (dIdx !== undefined && dIdx !== null && !activeKeyRef.current?.startsWith('axis:')) {
+            activeKeyRef.current = `item:${sIdx}:${dIdx}`;
             isTipVisibleRef.current = true;
             lastShowStampRef.current = performance.now();
-            if (event?.dataIndex !== undefined && event?.dataIndex !== null) {
-              const sIdx = event?.seriesIndex ?? 0;
-              // 若已由 updateAxisPointer 记录精准轴索引，不覆盖轴索引键，避免与同类事件不一致
-              if (!activeKeyRef.current?.startsWith('axis:')) {
-                activeKeyRef.current = `item:${sIdx}:${event.dataIndex}`;
-              }
-            }
-          };
-
-          const handleHideTip = () => {
-            isTipVisibleRef.current = false;
-            activeKeyRef.current = null;
-          };
-
-          const handleChartClick = (params: any) => {
-            if (params?.componentType === 'series') {
-              const sIdx = params.seriesIndex ?? 0;
-              const dIdx = params.dataIndex ?? params.name;
-              if (dIdx !== undefined && dIdx !== null && !activeKeyRef.current?.startsWith('axis:')) {
-                activeKeyRef.current = `item:${sIdx}:${dIdx}`;
-                isTipVisibleRef.current = true;
-                lastShowStampRef.current = performance.now();
-              }
-            }
-          };
-
-          const handleLegendInteraction = () => {
-            lastLegendTapStampRef.current = performance.now();
-          };
-
-          const handleGlobalOut = () => {
-            isTipVisibleRef.current = false;
-            activeKeyRef.current = null;
-          };
-
-          instance.on('updateAxisPointer', handleAxisPointer);
-          instance.on('showTip', handleShowTip);
-          instance.on('hideTip', handleHideTip);
-          instance.on('click', handleChartClick);
-          instance.on('legendselectchanged', handleLegendInteraction);
-          instance.on('legendscroll', handleLegendInteraction);
-
-          const zr = typeof instance.getZr === 'function' ? instance.getZr() : null;
-          zr?.on?.('globalout', handleGlobalOut);
-
-          cleanupChartListenersRef.current = () => {
-            if (!instance.isDisposed?.()) {
-              instance.off('updateAxisPointer', handleAxisPointer);
-              instance.off('showTip', handleShowTip);
-              instance.off('hideTip', handleHideTip);
-              instance.off('click', handleChartClick);
-              instance.off('legendselectchanged', handleLegendInteraction);
-              instance.off('legendscroll', handleLegendInteraction);
-              zr?.off?.('globalout', handleGlobalOut);
-            }
-          };
+          }
         }
+      };
 
-        onChartReady?.(instance);
-      },
-      [onChartReady]
-    );
+      const handleLegendInteraction = () => {
+        lastLegendTapStampRef.current = performance.now();
+      };
 
-    // 全局外部点击与 Escape 监听：确保移动端轻点图表外任意区域时弹出层立即干净收起（滚动时不强行关闭）
+      const handleGlobalOut = () => {
+        isTipVisibleRef.current = false;
+        activeKeyRef.current = null;
+      };
+
+      instance.on('updateAxisPointer', handleAxisPointer);
+      instance.on('showTip', handleShowTip);
+      instance.on('hideTip', handleHideTip);
+      instance.on('click', handleChartClick);
+      instance.on('legendselectchanged', handleLegendInteraction);
+      instance.on('legendscroll', handleLegendInteraction);
+
+      const zr = instance.getZr();
+      zr?.on('globalout', handleGlobalOut);
+
+      let resizeRafId: number | null = null;
+      const scheduleResize = () => {
+        if (resizeRafId !== null) cancelAnimationFrame(resizeRafId);
+        resizeRafId = requestAnimationFrame(() => {
+          resizeRafId = null;
+          if (!instance.isDisposed() && el.clientWidth > 0 && el.clientHeight > 0) {
+            instance.resize();
+          }
+        });
+      };
+
+      let resizeObserver: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(scheduleResize);
+        resizeObserver.observe(el);
+      } else {
+        window.addEventListener('resize', scheduleResize);
+      }
+
+      onChartReadyRef.current?.(instance);
+
+      return () => {
+        if (resizeRafId !== null) cancelAnimationFrame(resizeRafId);
+        if (resizeObserver) {
+          resizeObserver.disconnect();
+        } else {
+          window.removeEventListener('resize', scheduleResize);
+        }
+        if (!instance.isDisposed()) {
+          instance.off('updateAxisPointer', handleAxisPointer);
+          instance.off('showTip', handleShowTip);
+          instance.off('hideTip', handleHideTip);
+          instance.off('click', handleChartClick);
+          instance.off('legendselectchanged', handleLegendInteraction);
+          instance.off('legendscroll', handleLegendInteraction);
+          zr?.off('globalout', handleGlobalOut);
+          instance.dispose();
+        }
+        if (instanceRef.current === instance) {
+          instanceRef.current = null;
+        }
+      };
+      // theme / opts 变更时重建实例；常规数据更新交由下方的 setOption effect 处理
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [theme, opts]);
+
+    // 2. 响应式同步 option（支持 shouldSetOption 门控与 notMerge / lazyUpdate）
+    useEffect(() => {
+      const instance = instanceRef.current;
+      if (!instance || instance.isDisposed()) return;
+
+      const prevProps = prevPropsRef.current;
+      if (prevProps && shouldSetOption && !shouldSetOption(prevProps, props)) {
+        prevPropsRef.current = props;
+        return;
+      }
+
+      instance.setOption(enhancedOption, { notMerge, lazyUpdate });
+      prevPropsRef.current = props;
+    }, [enhancedOption, notMerge, lazyUpdate, shouldSetOption, props]);
+
+    // 3. 动态绑定/解绑调用方自定义事件 (onEvents)
+    useEffect(() => {
+      const instance = instanceRef.current;
+      if (!instance || instance.isDisposed() || !onEvents) return;
+
+      const entries: Array<[string, (params: any) => void]> = [];
+      for (const [eventName, handler] of Object.entries(onEvents)) {
+        if (typeof handler !== 'function') continue;
+        const wrapped = (params: any) => handler(params, instance);
+        instance.on(eventName, wrapped);
+        entries.push([eventName, wrapped]);
+      }
+
+      return () => {
+        if (instance.isDisposed()) return;
+        for (const [eventName, wrapped] of entries) {
+          instance.off(eventName, wrapped);
+        }
+      };
+    }, [onEvents]);
+
+    // 4. 全局外部点击与 Escape 监听：确保移动端轻点图表外任意区域时弹出层立即干净收起（滚动时不强行关闭）
     useEffect(() => {
       if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
@@ -278,8 +371,6 @@ export const ResponsiveEChart = React.forwardRef<ReactECharts, ResponsiveEChartP
           document.removeEventListener('mousedown', handleOutsidePointerDown, true);
         }
         window.removeEventListener('keydown', handleKeyDown);
-        cleanupChartListenersRef.current?.();
-        cleanupChartListenersRef.current = null;
       };
     }, [dismissTooltip]);
 
@@ -345,13 +436,10 @@ export const ResponsiveEChart = React.forwardRef<ReactECharts, ResponsiveEChartP
         onPointerMoveCapture={handlePointerMoveCapture}
         onClick={handleClickBubble}
       >
-        <ReactECharts
-          ref={setChartRef}
-          option={enhancedOption}
+        <div
+          ref={chartElRef}
           className={chartClassName}
           style={{ height: '100%', width: '100%', ...style }}
-          onChartReady={handleChartReady}
-          {...rest}
         />
       </div>
     );

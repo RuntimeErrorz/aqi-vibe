@@ -12,7 +12,7 @@ import {
   runRankingCronBatch,
 } from '../lib/services/cf-ranking-engine';
 import worker from '../worker';
-import type { RankingApiResponse } from '../lib/services/realtime-ranking';
+import type { RankingApiResponse } from '../lib/types';
 import { fetchEdgeCityRealtimePayload } from '../lib/services/cf-city-realtime';
 import { preferOfficialStations } from '../lib/services/composite-aggregator';
 import {

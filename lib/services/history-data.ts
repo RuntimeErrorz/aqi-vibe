@@ -13,13 +13,11 @@ const clientDailyInFlight = new Map<string, Promise<Record<string, any>>>();
 
 function getSummarySync(): Record<string, any[]> {
   if (summaryCache) return summaryCache;
-  // Node.js 服务端/测试环境直接同步读取本地文件
-  if (typeof window === 'undefined') {
+  // Node.js 单测环境通过原生 getBuiltinModule 同步读取本地文件，避免 Vite 浏览器构建触发 fs/path 外部化警告
+  if (typeof window === 'undefined' && typeof process !== 'undefined' && typeof process.getBuiltinModule === 'function') {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const fs = require('fs');
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const path = require('path');
+      const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs');
+      const path = process.getBuiltinModule('node:path') as typeof import('node:path');
       const candidates = [
         path.join(process.cwd(), 'public', 'data', 'history_summary.json'),
         path.join(process.cwd(), 'data', 'processed', 'history_summary.json'),
@@ -320,12 +318,10 @@ export function get365CalendarHeatmap(
 ): CalendarHeatmapDay[] {
   let records = dailyRecords || clientDailyCache[cityId];
 
-  if (!records && typeof window === 'undefined') {
+  if (!records && typeof window === 'undefined' && typeof process !== 'undefined' && typeof process.getBuiltinModule === 'function') {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const fs = require('fs');
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const path = require('path');
+      const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs');
+      const path = process.getBuiltinModule('node:path') as typeof import('node:path');
       const safeId = cityId.replace(/[^a-zA-Z0-9_\-]/g, '_');
       const filePath = path.join(process.cwd(), 'public', 'data', 'history', `${safeId}.json`);
       if (fs.existsSync(filePath)) {

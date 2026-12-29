@@ -1,7 +1,5 @@
-'use client';
-
 import React from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import { Check, Plus, TrendingDown, TrendingUp } from 'lucide-react';
 import { AqiBadge, RankNumber } from '@/components/ui';
 import { getCNEvaluation, getUSEvaluation } from '@/lib/aqi-calculator';
@@ -330,7 +328,7 @@ export const CountryRankingDesktopTable: React.FC<CountryRankingDesktopTableProp
                   <td className="py-3.5 px-3 whitespace-nowrap">
                     <div className="flex items-center space-x-2 whitespace-nowrap">
                       <Link
-                        href={`/history?city=${cItem.cleanestCity.id}&year=${selectedYear}`}
+                        to={`/history?city=${cItem.cleanestCity.id}&year=${selectedYear}`}
                         className="flex items-center space-x-1.5 hover:text-sky-600 font-bold group/c1 text-slate-800 text-sm whitespace-nowrap"
                         title="点击跳转查看该城市历史数据"
                       >
@@ -358,7 +356,7 @@ export const CountryRankingDesktopTable: React.FC<CountryRankingDesktopTableProp
                   <td className="py-3 px-3 whitespace-nowrap">
                     <div className="flex items-center space-x-2 whitespace-nowrap">
                       <Link
-                        href={`/history?city=${cItem.worstCity.id}&year=${selectedYear}`}
+                        to={`/history?city=${cItem.worstCity.id}&year=${selectedYear}`}
                         className="flex items-center space-x-1.5 hover:text-rose-600 font-semibold group/c2 text-slate-800 whitespace-nowrap"
                         title="点击跳转查看该城市历史数据"
                       >

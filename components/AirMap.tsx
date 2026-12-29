@@ -1,6 +1,4 @@
-'use client';
-
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './AirMap.css';
@@ -22,12 +20,8 @@ import { useStandard } from '@/components/StandardContext';
 import { convertWaqiIAQIToConcentration, evaluateAQI } from '@/lib/aqi-calculator';
 import { escapeHtml } from '@/lib/utils/common';
 
-const CARTO_KEY = process.env.NEXT_PUBLIC_CARTO_KEY || '';
 function getCartoTileUrl(): string {
-  if (CARTO_KEY) {
-    return `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png?key=${CARTO_KEY}`;
-  }
-  // 线上零前端 Key 时自动走 Cloudflare Worker 边缘代理（30 天强缓存，读取服务端 CARTO_API_KEY Secret，无水印）
+  // 全环境（含本地 vite dev 与线上）统一走同源 Cloudflare Worker 边缘代理（30 天强缓存，读取服务端 CARTO_API_KEY Secret，零前端密钥）
   return `/api/carto/voyager/{z}/{x}/{y}.png`;
 }
 

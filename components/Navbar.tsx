@@ -1,8 +1,5 @@
-'use client';
-
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link, useLocation } from 'react-router';
 import { useStandard } from './StandardContext';
 import { HeaderCitySwitcher } from './HeaderCitySwitcher';
 import {
@@ -19,8 +16,8 @@ import {
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
-  const pathname = usePathname();
-  const { standard, toggleStandard, onlyPm25, toggleOnlyPm25, mounted } = useStandard();
+  const { pathname } = useLocation();
+  const { standard, toggleStandard, onlyPm25, toggleOnlyPm25 } = useStandard();
   // 单一互斥浮层状态：确保移动端抽屉与城市搜索面板严格互斥，杜绝重叠遮挡与焦点冲突
   const [activeOverlay, setActiveOverlay] = useState<'none' | 'menu' | 'search'>('none');
   const isMobileMenuOpen = activeOverlay === 'menu';
@@ -78,7 +75,7 @@ export const Navbar: React.FC = () => {
         {/* 左侧：Logo + 全局城市检索与关注胶囊 */}
         <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0 flex-1 lg:flex-initial lg:max-w-full lg:justify-self-start">
           <Link
-            href="/"
+            to="/"
             onClick={() => setActiveOverlay('none')}
             className="flex items-center space-x-2 sm:space-x-2.5 group shrink-0"
           >
@@ -112,7 +109,7 @@ export const Navbar: React.FC = () => {
                   />
                 )}
                 <Link
-                  href={link.href}
+                  to={link.href}
                   className={`flex items-center space-x-1.5 px-2 xl:px-3 py-1 rounded-lg border text-xs xl:text-sm font-medium whitespace-nowrap shrink-0 transition-all ${
                     isActive
                       ? 'bg-sky-50 text-sky-600 border-sky-200 shadow-sm'
@@ -134,13 +131,21 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={toggleOnlyPm25}
-              data-active={mounted ? (onlyPm25 ? 'true' : 'false') : undefined}
-              className="pm25-toggle-btn pm25-toggle-btn-desktop flex items-center space-x-1.5 px-2.5 xl:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap"
+              aria-pressed={onlyPm25}
+              className={`flex items-center space-x-1.5 px-2.5 xl:px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none whitespace-nowrap ${
+                onlyPm25
+                  ? 'bg-sky-600 text-white border-sky-600 ring-2 ring-sky-300/40 shadow-xs shadow-sky-600/25'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900 shadow-2xs'
+              }`}
               title="开启/关闭仅看 PM2.5 模式 (全站实时指标、日历与排行仅按 PM2.5 评级)"
             >
               <Filter className="w-3.5 h-3.5 shrink-0" />
               <span className="whitespace-nowrap">只看 PM2.5</span>
-              <span className="pm25-toggle-dot w-2 h-2 rounded-full shrink-0 transition-all" />
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 transition-all ${
+                  onlyPm25 ? 'bg-white shadow-xs animate-pulse' : 'bg-slate-300'
+                }`}
+              />
             </button>
 
             {/* 悬停 Tip 浮层说明卡片 */}
@@ -177,20 +182,9 @@ export const Navbar: React.FC = () => {
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span className="hidden xl:inline text-slate-500 shrink-0">标准:</span>
               <span className="inline-flex items-center text-left shrink-0">
-                {!mounted ? (
-                  <>
-                    <span className="aqi-std-us font-bold text-slate-900 whitespace-nowrap">
-                      美标 (EPA)
-                    </span>
-                    <span className="aqi-std-cn font-bold text-slate-900 whitespace-nowrap">
-                      国标 (HJ633)
-                    </span>
-                  </>
-                ) : (
-                  <span className="font-bold text-slate-900 whitespace-nowrap">
-                    {standard === 'US' ? '美标 (EPA)' : '国标 (HJ633)'}
-                  </span>
-                )}
+                <span className="font-bold text-slate-900 whitespace-nowrap">
+                  {standard === 'US' ? '美标 (EPA)' : '国标 (HJ633)'}
+                </span>
               </span>
             </button>
 
@@ -277,8 +271,12 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={toggleOnlyPm25}
-            data-active={mounted ? (onlyPm25 ? 'true' : 'false') : undefined}
-            className="pm25-toggle-btn flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0"
+            aria-pressed={onlyPm25}
+            className={`flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer select-none shadow-2xs whitespace-nowrap shrink-0 ${
+              onlyPm25
+                ? 'bg-sky-600 text-white border-sky-600'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+            }`}
             title="点击开启/关闭只看 PM2.5 模式"
           >
             <Filter className="hidden xs:block w-3 h-3 shrink-0" />
@@ -294,16 +292,7 @@ export const Navbar: React.FC = () => {
           >
             <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-500 shrink-0" />
             <span className="text-slate-800 whitespace-nowrap">
-              {!mounted ? (
-                <>
-                  <span className="aqi-std-us">美标</span>
-                  <span className="aqi-std-cn">国标</span>
-                </>
-              ) : standard === 'US' ? (
-                '美标'
-              ) : (
-                '国标'
-              )}
+              {standard === 'US' ? '美标' : '国标'}
             </span>
           </button>
 
@@ -346,7 +335,7 @@ export const Navbar: React.FC = () => {
                 return (
                   <Link
                     key={link.href}
-                    href={link.href}
+                    to={link.href}
                     onClick={() => setActiveOverlay('none')}
                     className={`flex items-center justify-between p-3 rounded-xl text-sm font-semibold transition-all ${
                       isActive
@@ -413,7 +402,7 @@ export const Navbar: React.FC = () => {
                   <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
                   <span className="text-slate-500">计算标准:</span>
                   <span className="font-bold text-slate-900">
-                    {!mounted ? '...' : standard === 'US' ? '美国标准 (US EPA)' : '中国国标 (HJ 633)'}
+                    {standard === 'US' ? '美国标准 (US EPA)' : '中国国标 (HJ 633)'}
                   </span>
                 </div>
                 <span className="text-[11px] text-sky-600 font-medium">点击切换</span>

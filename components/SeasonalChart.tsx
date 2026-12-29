@@ -1,6 +1,4 @@
-'use client';
-
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ResponsiveEChart } from './ResponsiveEChart';
 import { CalendarRange, Layers } from 'lucide-react';
 import { MonthlySeasonalStat } from '@/lib/services/history-data';
@@ -20,12 +18,7 @@ export const SeasonalChart: React.FC<SeasonalChartProps> = ({
   cityName,
   loading = false,
 }) => {
-  const [mounted, setMounted] = useState(false);
   const [scope, setScope] = useState<'year' | 'all'>('all');
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const activeData = scope === 'year' ? monthlySelectedYear : monthlyAllYears;
   const hasAnyData = activeData.some((m) => m.pm25Avg !== null || m.o3Avg !== null);
@@ -119,7 +112,7 @@ export const SeasonalChart: React.FC<SeasonalChartProps> = ({
         </div>
       </div>
 
-      {!mounted || (loading && !hasAnyData) ? (
+      {loading && !hasAnyData ? (
         <div className="w-full h-64 sm:h-72 rounded-xl bg-slate-50/80 border border-slate-100 p-4 flex flex-col justify-between animate-pulse">
           <div className="flex justify-center gap-4">
             <div className="h-3 w-24 bg-slate-200 rounded" />

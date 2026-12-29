@@ -159,3 +159,46 @@ export interface CalendarHeatmapDay {
   co?: number;
 }
 
+export interface RankedCityItem {
+  id: string;
+  nameZh: string;
+  nameEn: string;
+  country: string;
+  province?: string;
+  latitude: number;
+  longitude: number;
+  isDomestic: boolean;
+  aqi: number;
+  aqiUS: number;
+  aqiCN: number;
+  pm25AqiUS?: number;
+  pm25AqiCN?: number;
+  pm25: number;
+  stationsCount: number;
+  population?: number;
+  populationScope?: 'metro';
+  repAqiUS?: number;
+  repAqiCN?: number;
+  repPm25AqiUS?: number;
+  repPm25AqiCN?: number;
+  repPm25?: number;
+  repStationName?: string;
+  repStationUid?: number;
+}
+
+export interface RankingApiResponse {
+  success: boolean;
+  updatedAt: string;
+  totalStations: number;
+  totalCities: number;
+  isRefreshing?: boolean;
+  domestic: {
+    cleanest: RankedCityItem[];
+    polluted: RankedCityItem[];
+  };
+  global: {
+    cleanest: RankedCityItem[];
+    polluted: RankedCityItem[];
+  };
+}
+

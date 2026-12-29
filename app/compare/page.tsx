@@ -1,7 +1,5 @@
-'use client';
-
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router';
 import { useStandard } from '@/components/StandardContext';
 import { CITIES_REGISTRY, findCity } from '@/lib/constants/cities';
 import { getCountryInfo } from '@/lib/constants/countries';
@@ -24,9 +22,9 @@ import { BarChart3, Plus, X, Check, Calendar, Loader2 } from 'lucide-react';
 const PALETTE = ['#0284c7', '#059669', '#d97706', '#db2777', '#7c3aed'];
 const DEFAULT_CITIES = ['cn-chengdu', 'cn-beijing', 'gl-london', 'gl-tokyo'];
 
-function ComparePageContent() {
+export default function ComparePage() {
   const { standard } = useStandard();
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [summaryReady, setSummaryReady] = useState(() => isHistorySummaryLoaded());
 
   const [selectedCityIds, setSelectedCityIds] = useState<string[]>(() => {
@@ -398,20 +396,5 @@ function ComparePageContent() {
         </div>
       </section>
     </div>
-  );
-}
-
-export default function ComparePage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-3">
-          <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
-          <p className="text-xs text-slate-500 font-medium">正在加载全球对比...</p>
-        </div>
-      }
-    >
-      <ComparePageContent />
-    </Suspense>
   );
 }

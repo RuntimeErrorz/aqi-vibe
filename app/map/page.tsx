@@ -1,8 +1,5 @@
-'use client';
-
-import React, { useState, useEffect, useRef, Suspense } from 'react';
-import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { useSearchParams } from 'react-router';
 import { Globe2, Heart } from 'lucide-react';
 import { CitySearchAutocomplete } from '@/components/CitySearchAutocomplete';
 import { RealtimeRankingPanel, RankedCityItem } from '@/components/RealtimeRankingPanel';
@@ -11,25 +8,13 @@ import { CityMeta } from '@/lib/types';
 import { useStandard } from '@/components/StandardContext';
 import { FocusCityInfo } from '@/components/AirMap';
 
-const AirMap = dynamic(() => import('@/components/AirMap'), {
-  ssr: false,
-  loading: () => (
-    <div className="w-full h-[440px] sm:h-[480px] lg:h-full rounded-2xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-500 shadow-sm">
-      <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p className="text-xs sm:text-sm font-medium">正在加载地图与监测坐标...</p>
-    </div>
-  ),
-});
+const AirMap = lazy(() => import('@/components/AirMap'));
 
-function MapPageContent() {
-  const { standard, favoriteCityId, setFavoriteCityId, activeCityId, setActiveCityId, mounted } = useStandard();
-  const searchParams = useSearchParams();
+export default function MapPage() {
+  const { standard, favoriteCityId, setFavoriteCityId, activeCityId, setActiveCityId } = useStandard();
+  const [searchParams] = useSearchParams();
   const cityParam = searchParams.get('city');
   const defaultCity = findCity(activeCityId) || findCity('cn-chengdu') || CITIES_REGISTRY[0];
-  const favInitRef = useRef(false);
-  const lastSyncedActiveIdRef = useRef<string | null>(null);
-  const [cityReady, setCityReady] = useState<boolean>(() => Boolean(cityParam && findCity(cityParam)));
-
   const [focusCity, setFocusCity] = useState<CityMeta>(() => {
     if (cityParam) {
       const found = findCity(cityParam);
@@ -37,6 +22,7 @@ function MapPageContent() {
     }
     return defaultCity;
   });
+  const lastSyncedActiveIdRef = useRef<string>(focusCity.id);
   const [focusCityInfo, setFocusCityInfo] = useState<FocusCityInfo | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number]>([focusCity.latitude, focusCity.longitude]);
   const [mapZoom, setMapZoom] = useState<number>(() => {
@@ -48,36 +34,19 @@ function MapPageContent() {
     loading: false,
   });
 
-  // 挂载后若 URL 未指定 ?city=，自动飞抵全局 activeCityId / 最爱城市（带 lastSyncedActiveIdRef 防首帧双向回弹）
+  // 若通过 URL ?city= 深链进入地图页，同步更新全局 activeCityId
   useEffect(() => {
-    if (!mounted || favInitRef.current) return;
-    favInitRef.current = true;
     if (cityParam) {
       const found = findCity(cityParam);
-      if (found) {
+      if (found && found.id !== activeCityId) {
         lastSyncedActiveIdRef.current = found.id;
-        if (found.id !== activeCityId) setActiveCityId(found.id);
-      } else {
-        lastSyncedActiveIdRef.current = focusCity.id;
-      }
-    } else {
-      const targetCity = findCity(activeCityId) || findCity(favoriteCityId);
-      if (targetCity && targetCity.id !== focusCity.id) {
-        lastSyncedActiveIdRef.current = targetCity.id;
-        setFocusCity(targetCity);
-        setFocusCityInfo(null);
-        setMapCenter([targetCity.latitude, targetCity.longitude]);
-        setMapZoom(10);
-      } else {
-        lastSyncedActiveIdRef.current = focusCity.id;
+        setActiveCityId(found.id);
       }
     }
-    setCityReady(true);
-  }, [mounted, favoriteCityId, activeCityId, cityParam]);
+  }, [cityParam, activeCityId, setActiveCityId]);
 
-  // 响应 Header 全局城市切换器（仅在 activeCityId 真实变为新城市时飞抵，忽略首帧旧值回弹）
+  // 响应 Header 全局城市切换器（仅在 activeCityId 真实变为新城市时飞抵）
   useEffect(() => {
-    if (!mounted || !favInitRef.current) return;
     if (activeCityId === lastSyncedActiveIdRef.current) return;
     lastSyncedActiveIdRef.current = activeCityId;
     const nextCity = findCity(activeCityId);
@@ -87,11 +56,11 @@ function MapPageContent() {
       setMapCenter([nextCity.latitude, nextCity.longitude]);
       setMapZoom(10);
     }
-  }, [activeCityId, mounted, focusCity.id]);
+  }, [activeCityId, focusCity.id]);
 
   // URL 深度链接同步 (?city=...&z=...)：仅在参数确实变化时调用 replaceState
   useEffect(() => {
-    if (typeof window === 'undefined' || !mounted || !favInitRef.current) return;
+    if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     const nextZ = String(mapZoom);
     if (url.searchParams.get('city') === focusCity.id && url.searchParams.get('z') === nextZ) {
@@ -100,7 +69,7 @@ function MapPageContent() {
     url.searchParams.set('city', focusCity.id);
     url.searchParams.set('z', nextZ);
     window.history.replaceState({}, '', url.toString());
-  }, [focusCity.id, mapZoom, mounted]);
+  }, [focusCity.id, mapZoom]);
 
   const handleSelectCity = (city: CityMeta) => {
     lastSyncedActiveIdRef.current = city.id;
@@ -218,53 +187,49 @@ function MapPageContent() {
             <div className="w-full flex items-center gap-2">
               <CitySearchAutocomplete
                 selectedCity={focusCity}
-                loading={!cityReady}
                 onSelectCity={handleSelectCity}
                 placeholder={`定位国内 ${DOMESTIC_CITY_COUNT} 城市或全球 ${GLOBAL_CITY_COUNT} 城市并在地图上飞抵...`}
                 className="flex-1 min-w-0"
                 showCachedAqi={true}
               />
-              {!mounted || !cityReady ? (
-                <div
-                  aria-hidden="true"
-                  className="inline-flex items-center space-x-1 px-2.5 py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-400 shrink-0 shadow-sm"
+              {findCity(focusCity.id) && (
+                <button
+                  type="button"
+                  onClick={() => setFavoriteCityId(focusCity.id)}
+                  disabled={favoriteCityId === focusCity.id}
+                  className={`inline-flex items-center space-x-1 px-2.5 py-2.5 rounded-xl text-xs font-bold border transition-all shrink-0 shadow-sm ${
+                    favoriteCityId === focusCity.id
+                      ? 'bg-rose-50 text-rose-600 border-rose-200 cursor-default'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer'
+                  }`}
+                  title={
+                    favoriteCityId === focusCity.id
+                      ? '当前焦点城市已是您的默认最爱城市'
+                      : `将 ${focusCity.nameZh} 设为最爱城市（城市实况与实时地图默认定位至此）`
+                  }
                 >
-                  <Heart className="w-3.5 h-3.5 text-slate-300" />
-                  <span className="hidden sm:inline w-12 h-3.5 rounded bg-slate-200/80 animate-pulse" />
-                </div>
-              ) : (
-                findCity(focusCity.id) && (
-                  <button
-                    type="button"
-                    onClick={() => setFavoriteCityId(focusCity.id)}
-                    disabled={favoriteCityId === focusCity.id}
-                    className={`inline-flex items-center space-x-1 px-2.5 py-2.5 rounded-xl text-xs font-bold border transition-all shrink-0 shadow-sm ${
-                      favoriteCityId === focusCity.id
-                        ? 'bg-rose-50 text-rose-600 border-rose-200 cursor-default'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer'
+                  <Heart
+                    className={`w-3.5 h-3.5 ${
+                      favoriteCityId === focusCity.id ? 'fill-rose-500 text-rose-500' : ''
                     }`}
-                    title={
-                      favoriteCityId === focusCity.id
-                        ? '当前焦点城市已是您的默认最爱城市'
-                        : `将 ${focusCity.nameZh} 设为最爱城市（城市实况与实时地图默认定位至此）`
-                    }
-                  >
-                    <Heart
-                      className={`w-3.5 h-3.5 ${
-                        favoriteCityId === focusCity.id ? 'fill-rose-500 text-rose-500' : ''
-                      }`}
-                    />
-                    <span className="hidden sm:inline">
-                      {favoriteCityId === focusCity.id ? '最爱' : '设为最爱'}
-                    </span>
-                  </button>
-                )
+                  />
+                  <span className="hidden sm:inline">
+                    {favoriteCityId === focusCity.id ? '最爱' : '设为最爱'}
+                  </span>
+                </button>
               )}
             </div>
           </div>
 
           <div className="relative isolate z-10 w-full flex-1 min-h-[440px] sm:min-h-[480px] lg:min-h-0 rounded-b-2xl overflow-hidden">
-            {cityReady ? (
+            <Suspense
+              fallback={
+                <div className="w-full h-[440px] sm:h-[480px] lg:h-full rounded-2xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-500 shadow-sm">
+                  <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+                  <p className="text-xs sm:text-sm font-medium">正在加载地图与监测坐标...</p>
+                </div>
+              }
+            >
               <AirMap
                 center={mapCenter}
                 zoom={mapZoom}
@@ -274,16 +239,10 @@ function MapPageContent() {
                   if (count >= 0) setStationStatus({ count, loading });
                 }}
               />
-            ) : (
-              <div className="w-full h-[440px] sm:h-[480px] lg:h-full rounded-2xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-500 shadow-sm">
-                <div className="w-8 h-8 border-2 border-sky-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-                <p className="text-xs sm:text-sm font-medium">正在定位目标城市与地图...</p>
-              </div>
-            )}
+            </Suspense>
 
             {/* 底部浮动图例 (上移 36px 彻底避开移动端双行 Leaflet 版权条，零遮挡零折行) */}
-            {mounted && (
-              <div className="absolute bottom-9 sm:bottom-7 left-2 right-2 sm:left-2.5 sm:right-auto z-[1000] pointer-events-auto max-w-[calc(100%-1rem)]">
+            <div className="absolute bottom-9 sm:bottom-7 left-2 right-2 sm:left-2.5 sm:right-auto z-[1000] pointer-events-auto max-w-[calc(100%-1rem)]">
                 <div className="bg-white/95 backdrop-blur-md rounded-xl border border-slate-200/90 shadow-lg px-2 py-1 flex items-center gap-1 text-[10px] font-bold overflow-x-auto no-scrollbar">
                   <span className="text-slate-400 font-normal shrink-0 hidden sm:inline">AQI:</span>
                   <div className="flex items-center gap-1 shrink-0">
@@ -311,7 +270,6 @@ function MapPageContent() {
                   </div>
                 </div>
               </div>
-            )}
           </div>
         </div>
 
@@ -321,19 +279,5 @@ function MapPageContent() {
         </div>
       </div>
     </div>
-  );
-}
-
-export default function MapPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-[60vh] flex items-center justify-center text-slate-500 text-xs">
-          正在加载地图...
-        </div>
-      }
-    >
-      <MapPageContent />
-    </Suspense>
   );
 }

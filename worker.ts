@@ -334,24 +334,10 @@ export default {
     const r2Res = await handleR2HistoryRoute(request, url, env, ctx);
     if (r2Res) return r2Res;
 
-    // 2. 优先交由 Cloudflare Workers Assets 静态托管分发
-    const response = await env.ASSETS.fetch(request);
-    if (response.status !== 404) {
-      return response;
-    }
-
-    // 3. 针对 Next.js 无后缀路由（如 /map, /history, /compare），同源安全回退尝试 .html 后缀
-    if (!url.pathname.includes('.')) {
-      const cleanPath = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname;
-      const htmlUrl = new URL(request.url);
-      htmlUrl.pathname = `${cleanPath}.html`;
-      const htmlResponse = await env.ASSETS.fetch(new Request(htmlUrl.toString(), request));
-      if (htmlResponse.status !== 404) {
-        return htmlResponse;
-      }
-    }
-
-    return response;
+    // 2. 交由 Cloudflare Workers Assets 静态托管分发
+    // （由 wrangler.jsonc 的 assets.not_found_handling="single-page-application" 自动承接 SPA 路由回退；
+    //   当 /data/* 在 R2 未命中时，仍可透明回落至打包进 Assets 的静态基线归档文件）
+    return env.ASSETS.fetch(request);
   },
 
   /**

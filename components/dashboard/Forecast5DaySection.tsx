@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { Calendar } from 'lucide-react';
 import { AqiBadge, RankingListShell } from '@/components/ui';

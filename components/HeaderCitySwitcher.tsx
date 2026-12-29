@@ -1,7 +1,5 @@
-'use client';
-
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useLocation, useNavigate } from 'react-router';
 import {
   Search,
   ChevronDown,
@@ -35,8 +33,8 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
   isOpen: controlledOpen,
   onOpenChange,
 }) => {
-  const pathname = usePathname();
-  const router = useRouter();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const {
     standard,
     onlyPm25,
@@ -52,7 +50,6 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
     reportCityCompositeRecord,
     rankingAqiMap,
     ensureRankingAqiLoaded,
-    mounted,
   } = useStandard();
 
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -144,7 +141,6 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
   // 1. 若首页已计算并上报 cityCompositeRecords[id]，直接 0 请求复用，100% 与页面大字对齐；
   // 2. 否则按需拉取该城多站实测均值并写入全局内存同步表。
   useEffect(() => {
-    if (!mounted) return;
     const controller = new AbortController();
     const idsToFetch = isOpen
       ? Array.from(new Set([activeCity.id, ...watchlistIds]))
@@ -196,7 +192,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
       controller.abort();
       missing.forEach((id) => inFlightIdsRef.current.delete(id));
     };
-  }, [mounted, activeCity.id, watchlistIds, isOpen, pathname, isCityCompositeFresh, reportCityCompositeRecord]);
+  }, [activeCity.id, watchlistIds, isOpen, pathname, isCityCompositeFresh, reportCityCompositeRecord]);
 
   const getCityEval = (cid: string) =>
     resolveCachedCityEvaluation({
@@ -232,7 +228,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
     setQuery('');
     // 在 /compare 选城时跳转至首页实况；在 /、/map、/history 直接无刷新原地联动切换
     if (pathname === '/compare') {
-      router.push(`/?city=${encodeURIComponent(city.id)}`);
+      navigate(`/?city=${encodeURIComponent(city.id)}`);
     }
   };
 
@@ -260,11 +256,7 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        title={
-          mounted
-            ? `当前城市: ${activeCity.nameZh} (${activeCity.nameEn}) — 点击搜索城市或管理关注列表 (Ctrl+K)`
-            : '切换城市或管理关注列表 (Ctrl+K)'
-        }
+        title={`当前城市: ${activeCity.nameZh} (${activeCity.nameEn}) — 点击搜索城市或管理关注列表 (Ctrl+K)`}
         className={`group flex items-center space-x-1 sm:space-x-1.5 h-8 rounded-xl border transition-colors cursor-pointer select-none shadow-2xs text-xs px-2 lg:px-2.5 max-w-[144px] xs:max-w-[176px] sm:max-w-[208px] lg:max-w-full ${
           isOpen
             ? 'bg-white border-sky-400 ring-2 ring-sky-500/15 text-slate-900'
@@ -274,29 +266,22 @@ export const HeaderCitySwitcher: React.FC<HeaderCitySwitcherProps> = ({
         <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600 transition-colors shrink-0" />
 
         <span className="inline-flex items-center space-x-1 min-w-0">
-          {mounted && isCurrentFavorite && (
+          {isCurrentFavorite && (
             <Heart className="w-2.5 h-2.5 fill-rose-500 text-rose-500 shrink-0" />
           )}
-          {mounted ? (
-            <span className="font-bold text-slate-900 truncate leading-none py-0.5 -translate-y-[0.5px] max-w-[56px] xs:max-w-[76px] sm:max-w-[100px]">
-              {activeCity.nameZh}
-            </span>
-          ) : (
-            <span
-              className="h-3.5 w-9 rounded bg-slate-200/80 animate-pulse inline-block shrink-0"
-              aria-label="加载当前城市"
-            />
-          )}
+          <span className="font-bold text-slate-900 truncate leading-none py-0.5 -translate-y-[0.5px] max-w-[56px] xs:max-w-[76px] sm:max-w-[100px]">
+            {activeCity.nameZh}
+          </span>
         </span>
 
-        {mounted && activeEval && activeEval.aqi > 0 ? (
+        {activeEval && activeEval.aqi > 0 ? (
           <span
             className="min-w-[26px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-md text-[11px] font-mono font-bold tabular-nums text-white leading-none shrink-0"
             style={{ backgroundColor: activeEval.color }}
           >
             {activeEval.aqi}
           </span>
-        ) : mounted && (activeEval?.isOffline || activeEval?.aqi === 0 || isActiveFailed) ? (
+        ) : activeEval?.isOffline || activeEval?.aqi === 0 || isActiveFailed ? (
           <span className="min-w-[26px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-md text-[11px] font-mono font-bold bg-slate-200/80 text-slate-500 leading-none shrink-0">
             --
           </span>

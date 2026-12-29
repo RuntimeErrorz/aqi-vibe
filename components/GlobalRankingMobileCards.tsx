@@ -1,7 +1,5 @@
-'use client';
-
 import React from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import { Plus, Check } from 'lucide-react';
 import type { CityRankingItem, CountryRankingItem } from '@/lib/services/history-data';
 import type { StandardType } from '@/lib/types';
@@ -361,7 +359,7 @@ export const CountryRankingMobileCards: React.FC<CountryRankingCardsProps> = ({
           <div className="pl-7 grid grid-cols-1 xs:grid-cols-2 gap-1.5 text-xs">
             <div className="flex items-center justify-between gap-1.5 min-w-0">
               <Link
-                href={`/history?city=${cItem.cleanestCity.id}&year=${selectedYear}`}
+                to={`/history?city=${cItem.cleanestCity.id}&year=${selectedYear}`}
                 className="flex items-center space-x-1 min-w-0 hover:text-sky-600 text-slate-700 font-semibold"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
@@ -382,7 +380,7 @@ export const CountryRankingMobileCards: React.FC<CountryRankingCardsProps> = ({
 
             <div className="flex items-center justify-between gap-1.5 min-w-0">
               <Link
-                href={`/history?city=${cItem.worstCity.id}&year=${selectedYear}`}
+                to={`/history?city=${cItem.worstCity.id}&year=${selectedYear}`}
                 className="flex items-center space-x-1 min-w-0 hover:text-rose-600 text-slate-700 font-semibold"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />

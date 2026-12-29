@@ -1,7 +1,5 @@
-'use client';
-
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router';
 import { useStandard } from '@/components/StandardContext';
 import { CITIES_REGISTRY, findCity, DOMESTIC_CITY_COUNT, GLOBAL_CITY_COUNT } from '@/lib/constants/cities';
 import {
@@ -25,14 +23,13 @@ import {
   TrendingUp,
   CheckCircle2,
   AlertCircle,
-  Loader2,
   Gauge,
 } from 'lucide-react';
 import { getCNEvaluation, getUSEvaluation, calculatePM25AQI } from '@/lib/aqi-calculator';
 
-function HistoryPageContent() {
-  const { standard, onlyPm25, favoriteCityId, activeCityId, setActiveCityId, mounted } = useStandard();
-  const searchParams = useSearchParams();
+export default function HistoryPage() {
+  const { standard, onlyPm25, favoriteCityId, activeCityId, setActiveCityId } = useStandard();
+  const [searchParams] = useSearchParams();
   const cityParam = searchParams.get('city');
   const yearParam = searchParams.get('year');
 
@@ -47,32 +44,21 @@ function HistoryPageContent() {
     if (active) return active.id;
     return 'cn-chengdu';
   });
-  const mountAlignedRef = React.useRef(false);
   const initStartedRef = React.useRef(false);
-  const [cityAligned, setCityAligned] = useState<boolean>(() => Boolean(cityParam && findCity(cityParam)));
 
-  // 第一阶段：挂载即刻对齐 URL/最爱/当前城市，不等 1.8MB history_summary.json 加载完，彻底杜绝搜索框长时间闪现「成都」
+  // 若通过 URL ?city= 深链进入历史页，同步全局 activeCityId
   useEffect(() => {
-    if (!mounted || mountAlignedRef.current) return;
-    mountAlignedRef.current = true;
     if (cityParam) {
       const found = findCity(cityParam);
-      if (found) {
-        setSelectedCityId(found.id);
-        if (found.id !== activeCityId) setActiveCityId(found.id);
-      }
-    } else {
-      const target = findCity(activeCityId) || findCity(favoriteCityId);
-      if (target) {
-        setSelectedCityId(target.id);
+      if (found && found.id !== activeCityId) {
+        setActiveCityId(found.id);
       }
     }
-    setCityAligned(true);
-  }, [mounted, cityParam, activeCityId, favoriteCityId, setActiveCityId]);
+  }, [cityParam, activeCityId, setActiveCityId]);
 
-  // 第二阶段：摘要就绪后校验所选城市是否存在历史归档，不存在时安全回落，并解锁 URL 同步与逐日拉取
+  // 摘要就绪后校验所选城市是否存在历史归档，不存在时安全回落，并解锁 URL 同步与逐日拉取
   useEffect(() => {
-    if (!mounted || !summaryReady || initStartedRef.current) return;
+    if (!summaryReady || initStartedRef.current) return;
     initStartedRef.current = true;
     if (cityParam) {
       const found = findCity(cityParam);
@@ -92,7 +78,7 @@ function HistoryPageContent() {
       setSelectedCityId(targetId);
     }
     setInitReady(true);
-  }, [mounted, summaryReady, cityParam, activeCityId, favoriteCityId, setActiveCityId]);
+  }, [summaryReady, cityParam, activeCityId, favoriteCityId, setActiveCityId]);
 
   // 响应 Header 全局城市切换器
   useEffect(() => {
@@ -311,7 +297,6 @@ function HistoryPageContent() {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 text-xs flex-1 md:max-w-3xl justify-end">
           <CitySearchAutocomplete
             selectedCity={city}
-            loading={!cityAligned}
             onSelectCity={(newCity) => {
               setSelectedCityId(newCity.id);
               setActiveCityId(newCity.id);
@@ -361,7 +346,7 @@ function HistoryPageContent() {
               <Gauge className="w-4 h-4 shrink-0 lg:hidden" style={{ color: `${avgEvaluation.color}70` }} />
             </div>
             <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-1 mt-1.5 min-h-[28px] sm:min-h-[32px]">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-7 w-16 sm:w-20 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : (
                 <>
@@ -378,7 +363,7 @@ function HistoryPageContent() {
               )}
             </div>
             <p className="text-[11px] sm:text-xs text-slate-400 mt-1.5 leading-snug">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-3.5 w-24 sm:w-28 bg-slate-100 rounded animate-pulse inline-block" />
               ) : onlyPm25 ? (
                 '基于年均 PM2.5 浓度折算'
@@ -397,14 +382,14 @@ function HistoryPageContent() {
               <CheckCircle2 className="w-4 h-4 text-emerald-500/45 shrink-0 lg:hidden" />
             </div>
             <div className="flex items-baseline space-x-2 mt-1.5 min-h-[28px] sm:min-h-[32px]">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-7 w-14 sm:w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : (
                 <span className="text-2xl sm:text-3xl font-black leading-none text-emerald-600">{compliantRatio}%</span>
               )}
             </div>
             <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-snug">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-3.5 w-24 sm:w-28 bg-slate-100 rounded animate-pulse inline-block" />
               ) : (
                 `共 ${compliantDaysCount} 天达标 / 实测 ${validTotalDays} 天`
@@ -421,14 +406,14 @@ function HistoryPageContent() {
               <AlertCircle className="w-4 h-4 text-rose-500/45 shrink-0 lg:hidden" />
             </div>
             <div className="flex items-baseline space-x-2 mt-1.5 min-h-[28px] sm:min-h-[32px]">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-7 w-14 sm:w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : (
                 <span className="text-2xl sm:text-3xl font-black leading-none text-rose-600">{pollutedDaysCount} 天</span>
               )}
             </div>
             <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-snug">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-3.5 w-20 sm:w-24 bg-slate-100 rounded animate-pulse inline-block" />
               ) : (
                 `超标占比 ${validTotalDays > 0 ? ((pollutedDaysCount / validTotalDays) * 100).toFixed(1) : 0}%`
@@ -453,7 +438,7 @@ function HistoryPageContent() {
               )}
             </div>
             <div className="flex items-baseline space-x-2 mt-1.5 min-h-[28px] sm:min-h-[32px]">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-7 w-14 sm:w-16 bg-slate-200/70 rounded-md animate-pulse inline-block" />
               ) : isBaselineYear ? (
                 <span className="text-xl sm:text-2xl md:text-3xl font-black leading-none text-slate-700">基准首年</span>
@@ -470,7 +455,7 @@ function HistoryPageContent() {
               )}
             </div>
             <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-snug">
-              {!mounted || !summaryReady ? (
+              {!summaryReady ? (
                 <span className="h-3.5 w-24 sm:w-28 bg-slate-100 rounded animate-pulse inline-block" />
               ) : isBaselineYear ? (
                 `起始首年 PM2.5: ${firstYearPM25} μg/m³`
@@ -545,20 +530,5 @@ function HistoryPageContent() {
         )}
       </section>
     </div>
-  );
-}
-
-export default function HistoryPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-3">
-          <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
-          <p className="text-xs text-slate-500 font-medium">正在加载空气质量历史数据...</p>
-        </div>
-      }
-    >
-      <HistoryPageContent />
-    </Suspense>
   );
 }

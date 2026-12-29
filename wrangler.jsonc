@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aqi-vibe",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/data/*"
+    ]
+  },
+  // 双 Cron 免费版配额精算（总 KV 写入 = 384 + 480 = 864 次/天 < 1,000 上限，留 13.6% 安全余量）：
+  // 1) 0-7,30-37 * * * *  : 每 30 分钟 8 批滚动拉完 336 切片（42 次/批，384 KV 写/天）
+  // 2) 9-18,39-48 * * * * : 每 30 分钟 10 批预热 40 座全球核心大都市高密度官方站（<= 44 次/批，480 KV 写/天）
+  "triggers": {
+    "crons": [
+      "0-7,30-37 * * * *",
+      "9-18,39-48 * * * *"
+    ]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "RANKING_KV",
+      "id": "c3aefc1ad7514cc291776f5e9f4c1dd4"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "HISTORY_R2",
+      "bucket_name": "aqi-vibe-history"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}

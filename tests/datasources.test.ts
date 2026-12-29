@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { findCity } from '@/lib/constants/cities';
 import { filterStationsForCity } from '@/lib/services/geo-filter';
 import type { WaqiBoundStation } from '@/lib/services/waqi';

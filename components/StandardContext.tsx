@@ -1,6 +1,4 @@
-'use client';
-
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 import { StandardType, AirQualityRecord, AQIEvaluation } from '../lib/types';
 import { evaluateAQI, getCNEvaluation, getUSEvaluation } from '../lib/aqi-calculator';
 import { findCity } from '../lib/constants/cities';
@@ -157,7 +155,6 @@ interface StandardContextProps {
     }>
   ) => void;
   ensureRankingAqiLoaded: () => void;
-  mounted: boolean;
 }
 
 const StandardContext = createContext<StandardContextProps>({
@@ -182,19 +179,78 @@ const StandardContext = createContext<StandardContextProps>({
   rankingAqiMap: {},
   reportRankingCities: () => {},
   ensureRankingAqiLoaded: () => {},
-  mounted: false,
 });
+
+function readStoredStandard(fallback: StandardType): StandardType {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const saved = localStorage.getItem('aqi_standard_v2') || localStorage.getItem('aqi_standard');
+    if (saved === 'CN' || saved === 'US') return saved;
+    localStorage.setItem('aqi_standard_v2', fallback);
+  } catch {}
+  return fallback;
+}
+
+function readStoredOnlyPm25(fallback: boolean): boolean {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const saved = localStorage.getItem('aqi_only_pm25_v2');
+    if (saved !== null) return saved === 'true';
+    localStorage.setItem('aqi_only_pm25_v2', String(fallback));
+  } catch {}
+  return fallback;
+}
+
+function readStoredFavoriteCityId(): string {
+  if (typeof window === 'undefined') return DEFAULT_FAVORITE_CITY_ID;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_FAVORITE_CITY)?.trim();
+    if (saved) {
+      const valid = findCity(saved);
+      if (valid) return valid.id;
+    }
+  } catch {}
+  return DEFAULT_FAVORITE_CITY_ID;
+}
+
+function readStoredWatchlistIds(): string[] {
+  if (typeof window === 'undefined') return DEFAULT_WATCHLIST;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_WATCHLIST);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const validUnique = Array.from(
+          new Set(
+            parsed
+              .filter((id): id is string => typeof id === 'string')
+              .map((id) => findCity(id)?.id)
+              .filter((id): id is string => Boolean(id))
+          )
+        ).slice(0, MAX_WATCHLIST);
+        if (validUnique.length > 0) return validUnique;
+      }
+    }
+  } catch {}
+  return DEFAULT_WATCHLIST;
+}
 
 export const StandardProvider: React.FC<{
   children: React.ReactNode;
   initialStandard?: StandardType;
   initialOnlyPm25?: boolean;
 }> = ({ children, initialStandard = 'US', initialOnlyPm25 = true }) => {
-  const [standard, setStandardState] = useState<StandardType>(initialStandard);
-  const [onlyPm25, setOnlyPm25State] = useState<boolean>(initialOnlyPm25);
-  const [favoriteCityId, setFavoriteCityIdState] = useState<string>(DEFAULT_FAVORITE_CITY_ID);
-  const [activeCityId, setActiveCityIdState] = useState<string>(DEFAULT_FAVORITE_CITY_ID);
-  const [watchlistIds, setWatchlistIdsState] = useState<string[]>(DEFAULT_WATCHLIST);
+  // 纯 SPA 首帧同步读取本地偏好与 URL ?city=，零预水合闪烁与二次挂载重排
+  const [standard, setStandardState] = useState<StandardType>(() => readStoredStandard(initialStandard));
+  const [onlyPm25, setOnlyPm25State] = useState<boolean>(() => readStoredOnlyPm25(initialOnlyPm25));
+  const [favoriteCityId, setFavoriteCityIdState] = useState<string>(readStoredFavoriteCityId);
+  const [activeCityId, setActiveCityIdState] = useState<string>(() =>
+    resolveInitialActiveCityId(
+      typeof window !== 'undefined' ? window.location.search : '',
+      typeof window !== 'undefined' ? readStoredFavoriteCityId() : null
+    )
+  );
+  const [watchlistIds, setWatchlistIdsState] = useState<string[]>(readStoredWatchlistIds);
   // 纯内存态实时多站均值同步表（严禁写入 localStorage，带 10 分钟 TTL 防止长会话脏数据倒灌）
   const [cityCompositeRecords, setCityCompositeRecords] = useState<Record<string, AirQualityRecord>>({});
   const [cityCompositeTimestamps, setCityCompositeTimestamps] = useState<Record<string, number>>({});
@@ -203,7 +259,6 @@ export const StandardProvider: React.FC<{
   const [rankingAqiMap, setRankingAqiMap] = useState<Record<string, CachedCityAqiSummary>>({});
   const rankingInFlightRef = useRef<boolean>(false);
   const rankingLastFetchedAtRef = useRef<number>(0);
-  const [mounted, setMounted] = useState<boolean>(false);
 
   const isCityCompositeFresh = useCallback((cityId: string) => {
     const ts = cityCompositeTimestampsRef.current[cityId];
@@ -320,72 +375,10 @@ export const StandardProvider: React.FC<{
       });
   }, [reportRankingCities]);
 
-  useEffect(() => {
-    let savedFavCity: string | null = null;
-    try {
-      const savedStd = (localStorage.getItem('aqi_standard_v2') || localStorage.getItem('aqi_standard')) as StandardType;
-      const resolvedStd: StandardType = savedStd === 'CN' || savedStd === 'US' ? savedStd : initialStandard;
-      if (savedStd === 'CN' || savedStd === 'US') {
-        if (savedStd !== standard) {
-          setStandardState(savedStd);
-        }
-      } else {
-        localStorage.setItem('aqi_standard_v2', initialStandard);
-      }
-      document.documentElement.dataset.aqiStandard = resolvedStd;
-
-      const savedOnlyPm25 = localStorage.getItem('aqi_only_pm25_v2');
-      const resolvedOnlyPm25 = savedOnlyPm25 !== null ? savedOnlyPm25 === 'true' : initialOnlyPm25;
-      if (savedOnlyPm25 !== null) {
-        setOnlyPm25State(resolvedOnlyPm25);
-      } else {
-        setOnlyPm25State(initialOnlyPm25);
-        localStorage.setItem('aqi_only_pm25_v2', String(initialOnlyPm25));
-      }
-      document.documentElement.dataset.aqiOnlyPm25 = String(resolvedOnlyPm25);
-
-      savedFavCity = localStorage.getItem(STORAGE_KEY_FAVORITE_CITY);
-      if (savedFavCity && savedFavCity.trim().length > 0) {
-        const validFav = findCity(savedFavCity.trim());
-        if (validFav) {
-          setFavoriteCityIdState(validFav.id);
-        }
-      }
-
-      const savedWatchlist = localStorage.getItem(STORAGE_KEY_WATCHLIST);
-      if (savedWatchlist) {
-        const parsed = JSON.parse(savedWatchlist);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const validUnique = Array.from(
-            new Set(
-              parsed
-                .filter((id): id is string => typeof id === 'string')
-                .map((id) => findCity(id)?.id)
-                .filter((id): id is string => Boolean(id))
-            )
-          ).slice(0, MAX_WATCHLIST);
-          if (validUnique.length > 0) {
-            setWatchlistIdsState(validUnique);
-          }
-        }
-      }
-    } catch {
-      // ignore storage restrictions
-    }
-
-    const initialActiveCityId = resolveInitialActiveCityId(
-      typeof window !== 'undefined' ? window.location.search : '',
-      savedFavCity
-    );
-    setActiveCityIdState(initialActiveCityId);
-    setMounted(true);
-  }, []);
-
   const setStandard = useCallback((std: StandardType) => {
     setStandardState(std);
     try {
       localStorage.setItem('aqi_standard_v2', std);
-      document.documentElement.dataset.aqiStandard = std;
     } catch {}
   }, []);
 
@@ -394,7 +387,6 @@ export const StandardProvider: React.FC<{
       const next: StandardType = prev === 'US' ? 'CN' : 'US';
       try {
         localStorage.setItem('aqi_standard_v2', next);
-        document.documentElement.dataset.aqiStandard = next;
       } catch {}
       return next;
     });
@@ -404,7 +396,6 @@ export const StandardProvider: React.FC<{
     setOnlyPm25State(val);
     try {
       localStorage.setItem('aqi_only_pm25_v2', String(val));
-      document.documentElement.dataset.aqiOnlyPm25 = String(val);
     } catch {}
   }, []);
 
@@ -413,7 +404,6 @@ export const StandardProvider: React.FC<{
       const next = !prev;
       try {
         localStorage.setItem('aqi_only_pm25_v2', String(next));
-        document.documentElement.dataset.aqiOnlyPm25 = String(next);
       } catch {}
       return next;
     });
@@ -520,7 +510,6 @@ export const StandardProvider: React.FC<{
       rankingAqiMap,
       reportRankingCities,
       ensureRankingAqiLoaded,
-      mounted,
     }),
     [
       standard,
@@ -544,7 +533,6 @@ export const StandardProvider: React.FC<{
       rankingAqiMap,
       reportRankingCities,
       ensureRankingAqiLoaded,
-      mounted,
     ]
   );
 

@@ -228,7 +228,7 @@ CREATE INDEX idx_daily_target_date ON aqi_daily_stats(target_id, stat_date DESC)
 | **Lead Architect Agent** | 整体系统架构把控、技术栈规范、API 契约定义与合规保障 | 架构协议、接口规范、进度把控 |
 | **Data Pipeline Agent** | 编写 QuotSoft 爬取与入库脚本、WAQI 轮询定时任务、OpenAQ S3 连接器 | `scripts/ingest_quotsoft.py`, `scripts/sync_realtime.py` |
 | **Backend & Engine Agent** | 实现高并发 REST/GraphQL API、TimescaleDB 聚合查询、国标/美标 AQI 计算引擎 | `/api/realtime`, `/api/history`, `/api/stations` |
-| **Frontend UI/UX Agent** | 搭建 Next.js/React 现代化前端、ECharts 图表封装、Leaflet 地图瓦片与站点打点 | 可交互大屏、图表组件、移动端适配 |
+| **Frontend UI/UX Agent** | 搭建 Vite 8 + React 19 + React Router 8 + Tailwind v4 SPA、原生 ECharts 封装、Leaflet 地图瓦片与站点打点 | 可交互大屏、图表组件、移动端适配 |
 | **QA & Verification Agent** | 校验数据连续性、比对官方发布值与计算值误差、性能与缓存压力测试 | 自动化测试脚本、对账报告 |
 
 ---
@@ -261,22 +261,28 @@ CREATE INDEX idx_daily_target_date ON aqi_daily_stats(target_id, stat_date DESC)
 - [x] 历史时间机器 (`/history`)：365 天日历热力谱系图、近 10 年蓝天保卫战成果双轴图、一键导出 CSV 报表。
 - [x] 全球沙盘对比 (`/compare`)：支持自由挑选 2~5 个国内外大城市，同坐标系对比改善曲线与污染物雷达图。
 
-### Phase 5：Cloudflare / GitHub Pages 部署就绪与交付 (已完成 ✅)
-- [x] 配置 Cloudflare Pages / Workers 部署配置文件 (`wrangler.toml`)。
+### Phase 5：Cloudflare 部署就绪与交付 (已完成 ✅)
+- [x] 配置 Cloudflare Workers 部署配置文件（已由 `wrangler.toml` 升级迁移为 `wrangler.jsonc`）。
 - [x] 编写 GitHub Actions 自动 CI/CD 流程 (`.github/workflows/deploy-cloudflare.yml`)，实现零服务器费用自动化部署。
 - [x] 全流程执行 `npm run build`，生产环境编译 100% 成功，0 错误交付。
+
+### Phase 6：SOTA 技术栈瘦身与 Cloudflare 边缘同构升级 (已完成 ✅)
+- [x] 去除 Next.js 14 静态导出黑盒，迁移至 **Vite 8 + React 19 + React Router 8 (Declarative SPA)**，`index.html` + `app/main.tsx` 实现路由级懒加载。
+- [x] 升级 **Wrangler 4 (`wrangler.jsonc`, `compatibility_date: 2026-12-17`)** 并接入 **`@cloudflare/vite-plugin`**，本地 `npm run dev` 直接同进程运行完整 `worker.ts`（含本地 KV/R2 模拟），移除残留的 Next Route Handler，实现本地开发与线上边缘 100% 同构。
+- [x] 静态资产配置 `not_found_handling: "single-page-application"` + `run_worker_first: ["/api/*", "/data/*"]`，兼顾 SPA 路由直刷回退与 R2 历史数据优先拦截。
+- [x] 重构 `components/ResponsiveEChart.tsx` 为原生 `echarts.init()` + `ResizeObserver` 封装，彻底移除不再维护的 `echarts-for-react`。
+- [x] 升级 **Tailwind CSS v4 (`@tailwindcss/vite`)** 与 **Vitest 5**，移除 PostCSS / Autoprefixer / `tailwind.config.ts`，CI 升级至 Node 22。
 
 ---
 
 ## 8. 智能体行为准则与调试守则 (Agent Guidelines & Rules)
 
-> [!WARNING]
-> **严禁随意或频繁执行 `npm run build`**：
-> - **原因**：用户本地通常保持 `npm run dev` 运行进行热重载预览。全量 `npm run build` 会强行重写/清理 `.next` 编译缓存与产物，导致开发服务器热更新失效或直接崩溃，迫使用户必须频繁重启 `run dev`。
+> [!TIP]
+> **优先轻量静态门禁，避免无意义的频繁全量 `npm run build`**：
+> - **现状说明**：迁至 Vite 8 后，`npm run dev` 走内存且 `npm run build` 输出至独立 `dist/`，已彻底消灭旧 Next.js `.next` 缓存互踩问题。
 > - **规范要求**：
->   1. **禁止动不动执行 `npm run build`**。在日常页面优化、UI 样式微调、局部组件修改时，严禁自行触发全量 build。
->   2. 代码正确性验证优先使用轻量静态类型检查（如 `npx tsc --noEmit`）或由开发者的 `run dev` 自动完成热编译校验。
->   3. 仅在用户明确发出打包/构建指令，或最终交付发布审查时，才可谨慎执行 `npm run build`。
+>   1. 在日常页面优化、UI 样式微调、局部组件修改时，优先使用轻量验证（`npx tsc --noEmit` + `npx vitest run`）配合开发者的 `npm run dev` 热重载校验，避免频繁触发全量生产打包拖慢节奏。
+>   2. 仅在涉及构建/路由/Worker 配置变更、用户明确要求构建，或最终交付发布审查时，再执行 `npm run build` 与 `npx wrangler deploy --dry-run`。
 
 ---
 
@@ -321,10 +327,10 @@ CREATE INDEX idx_daily_target_date ON aqi_daily_stats(target_id, stat_date DESC)
 ### 10.3 上游边界与资源安全
 * **熔断器闭环**：WAQI HTTP 200 限频/鉴权错误及所有上游子请求 `401/403/429` 必须抛带 `status` 的错误，确保 `ProviderCircuitBreaker` 正常跳闸。
 * **参数与并发守卫**：坐标/数值入参统一用 `Number.isFinite` 校验（防空串强转 `0`）；并发预发的辅助请求（如气象补齐）在走备源不再需要时必须显式 `abort()`。
-* **零前端密钥**：线上静态构建严禁注入 `NEXT_PUBLIC_*` 密钥，统一经 Cloudflare Worker 代理读取服务端 Secrets。
+* **零前端密钥**：线上静态构建严禁注入 `VITE_*` / `NEXT_PUBLIC_*` 等前端公开密钥，统一经 Cloudflare Worker 代理读取服务端 Secrets。
 
 ### 10.4 前端安全、渲染与数据口径
-* **Hooks 与性能**：严禁在条件 `return` 之后调用 React Hooks；ECharts `option` 与事件对象必须 `useMemo`；非地图页面不得全局引入 Leaflet CSS，CSS `@import` 严禁置于 `@tailwind` 之后。
+* **Hooks 与性能**：严禁在条件 `return` 之后调用 React Hooks；ECharts `option` 与事件对象必须 `useMemo`；非地图页面不得全局引入 Leaflet CSS；Tailwind v4 样式统一使用 `@import "tailwindcss"` + `@theme`，自定义基础规则须放进 `@layer base` 以防覆盖 utility 类。
 * **输出转义**：Leaflet Popup 与 ECharts HTML Tooltip 必须经 `escapeHtml` 转义；CSV 导出必须防范 `= + - @` 公式注入。
 * **缺失值口径**：排行榜排序时缺失值（`null` / `0`）无论正序或逆序一律沉底；聚合均值时分母仅统计有效正值项（`> 0`）。
 

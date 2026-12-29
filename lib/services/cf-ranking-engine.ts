@@ -1,6 +1,7 @@
 import RANKING_BOUNDS_RAW from '../../shared/ranking-bounds.json';
 import { CITIES_REGISTRY } from '../constants/cities';
-import type { CityMeta } from '../types';
+import type { CityMeta, RankedCityItem, RankingApiResponse } from '../types';
+export type { RankedCityItem, RankingApiResponse };
 import type { StationCompositeSample } from './composite-aggregator';
 import {
   convertIAQIToConcentration,
@@ -8,7 +9,6 @@ import {
   evaluateAQI,
   calculatePM25AQI,
 } from '../aqi-calculator';
-import type { RankedCityItem, RankingApiResponse } from './realtime-ranking';
 import { iso1A2Code } from '@rapideditor/country-coder';
 import { isSameSovereignCountry, parseObservedTimeMs } from '../datasources/freshness';
 import { createTimeoutSignal } from '../datasources/units';

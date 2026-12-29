@@ -1,6 +1,4 @@
-'use client';
-
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { ResponsiveEChart } from './ResponsiveEChart';
 import { AnnualTrend, StandardType } from '@/lib/types';
 import { calculatePM25AQI } from '@/lib/aqi-calculator';
@@ -14,12 +12,6 @@ interface AnnualTrendChartProps {
 }
 
 export const AnnualTrendChart: React.FC<AnnualTrendChartProps> = ({ data, cityName, standard, onlyPm25 = false }) => {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const option = useMemo(() => {
     const years = data.map((d) => d.year.toString());
     const pm25s = data.map((d) =>
@@ -150,28 +142,6 @@ export const AnnualTrendChart: React.FC<AnnualTrendChartProps> = ({ data, cityNa
       ],
     };
   }, [data, cityName, standard, onlyPm25]);
-
-  if (!mounted) {
-    return (
-      <div className="w-full h-72 sm:h-80 rounded-xl bg-slate-50/70 border border-slate-100 p-4 flex flex-col justify-between animate-pulse">
-        <div className="flex justify-center gap-4">
-          <div className="h-3 w-20 bg-slate-200 rounded" />
-          <div className="h-3 w-20 bg-slate-100 rounded" />
-          <div className="h-3 w-20 bg-slate-100 rounded" />
-        </div>
-        <div className="flex items-end justify-between gap-3 flex-1 pt-6 pb-2 px-4">
-          {[55, 62, 68, 74, 78, 82, 85, 88].map((h, i) => (
-            <div key={i} className="flex-1 rounded-t-md bg-slate-200/70" style={{ height: `${h}%` }} />
-          ))}
-        </div>
-        <div className="flex justify-between px-4">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-            <div key={i} className="h-2.5 w-7 bg-slate-200/70 rounded" />
-          ))}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <ResponsiveEChart

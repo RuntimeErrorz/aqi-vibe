@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Heart, X } from 'lucide-react';
 import { findCity } from '@/lib/constants/cities';

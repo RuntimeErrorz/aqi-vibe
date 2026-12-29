@@ -1,6 +1,4 @@
-'use client';
-
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ResponsiveEChart } from './ResponsiveEChart';
 import { Activity } from 'lucide-react';
 import { HourlyTrendPoint } from '@/lib/services/realtime-trend';
@@ -37,34 +35,32 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   timezoneOffset,
 }) => {
   const { standard, onlyPm25 } = useStandard();
-  const [mounted, setMounted] = useState(false);
-  const [selectedHours, setSelectedHours] = useState<number>(24);
-  const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>(DEFAULT_SELECTED_MAP);
-
-  useEffect(() => {
-    setMounted(true);
+  const [selectedHours, setSelectedHours] = useState<number>(() => {
+    if (typeof window === 'undefined') return 24;
     try {
       const savedHours = localStorage.getItem('aqi_trend_hours_selected');
       if (savedHours) {
         const num = parseInt(savedHours, 10);
-        if ([24, 48, 72].includes(num)) {
-          setSelectedHours(num);
-        }
+        if ([24, 48, 72].includes(num)) return num;
       }
     } catch {}
-
+    return 24;
+  });
+  const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>(() => {
+    if (typeof window === 'undefined') return DEFAULT_SELECTED_MAP;
     try {
       const saved = localStorage.getItem('aqi_trend_legend_selected_v3');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') {
-          setSelectedMap((prev) => ({ ...prev, ...parsed }));
+          return { ...DEFAULT_SELECTED_MAP, ...parsed };
         }
       }
     } catch {
       // 忽略存储读取异常
     }
-  }, []);
+    return DEFAULT_SELECTED_MAP;
+  });
 
   const handleRangeChange = (h: number) => {
     setSelectedHours(h);
@@ -348,7 +344,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     []
   );
 
-  if (!mounted || loading) {
+  if (loading) {
     return (
       <div className="w-full space-y-3 animate-pulse">
         <div className="flex items-center justify-between pt-0.5">

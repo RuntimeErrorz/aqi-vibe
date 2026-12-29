@@ -25,11 +25,9 @@ import { encodeWaqiTarget, extractCleanStationName, getDistanceKm } from '../uti
 
 export { extractCleanStationName, getDistanceKm };
 
-// 零源码硬编码 Token：本地 dev 读取 .env.local，线上静态产物自动走 Cloudflare Worker /api/waqi/* 零 Token 代理
+// 零源码硬编码 Token：浏览器端统一走同源 Cloudflare Worker /api/waqi/* 零 Token 代理；Node 单测环境可读 process.env.WAQI_TOKENS
 const WAQI_TOKENS: string[] = (
-  process.env.WAQI_TOKENS ||
-  process.env.NEXT_PUBLIC_WAQI_TOKEN ||
-  ''
+  typeof process !== 'undefined' && process.env ? process.env.WAQI_TOKENS || '' : ''
 )
   .split(/[,\s]+/)
   .map((t) => t.trim())
@@ -258,7 +256,7 @@ function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T
 
 /**
  * 优先请求 Cloudflare Worker 边缘加速聚合接口 (/api/city-realtime?city=...)
- * 命中 5 分钟 Edge Cache 时 < 100ms 秒开；在本地 next dev 或纯静态托管下返回 null，自动回落前端并发通道。
+ * 命中 5 分钟 Edge Cache 时 < 100ms 秒开；Worker 暂不可用时自动回落前端并发通道。
  * 并发去重池不绑定单个调用方的 AbortSignal，避免调用方 A 取消请求时误杀复用的调用方 B。
  */
 export async function fetchEdgeCityRealtime(

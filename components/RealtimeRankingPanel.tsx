@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useStandard } from '@/components/StandardContext';
 import { getCNEvaluation, getUSEvaluation, evaluateAQI } from '@/lib/aqi-calculator';
@@ -19,7 +17,7 @@ import {
   type PopulationTier,
 } from '@/lib/constants/cities';
 import { getCountryInfo } from '@/lib/constants/countries';
-import type { RankedCityItem, RankingApiResponse } from '@/lib/services/realtime-ranking';
+import type { RankedCityItem, RankingApiResponse } from '@/lib/types';
 import { PaginationJumper } from './PaginationJumper';
 import { AqiBadge, PageSizeSelect, RankNumber, RankingListShell, SegmentedControl } from './ui';
 
@@ -112,26 +110,6 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             }, 8000);
           }
           throw new Error('全球实时排行快照正在初始化，稍后将自动刷新...');
-        }
-        if (apiRes.status === 404 && process.env.NEXT_PUBLIC_WAQI_TOKEN) {
-          // 仅在本地开发环境配置了前端 Token 且无 Worker 路由时回落前端拉取
-          const { getRealtimeRanking } = await import('@/lib/services/realtime-ranking');
-          const clientData = await getRealtimeRanking(false);
-          if (clientData && clientData.success && clientData.totalCities > 0) {
-            setData(clientData);
-            if (clientData.global?.cleanest?.length) {
-              reportRankingCities(clientData.global.cleanest);
-            }
-            if (clientData.isRefreshing && isMountedRef.current) {
-              if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-              refreshTimerRef.current = setTimeout(() => {
-                if (isMountedRef.current) {
-                  fetchRankings(true);
-                }
-              }, 5000);
-            }
-            return;
-          }
         }
         throw new Error(`排行榜服务响应异常 (${apiRes.status})`);
       }

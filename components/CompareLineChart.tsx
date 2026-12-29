@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveEChart } from './ResponsiveEChart';
 import { getAnnualTrends, isHistorySummaryLoaded, loadHistorySummary } from '@/lib/services/history-data';
@@ -9,11 +7,9 @@ interface CompareLineChartProps {
 }
 
 export const CompareLineChart: React.FC<CompareLineChartProps> = ({ cities }) => {
-  const [mounted, setMounted] = useState(false);
   const [summaryReady, setSummaryReady] = useState(() => isHistorySummaryLoaded());
 
   useEffect(() => {
-    setMounted(true);
     let active = true;
     if (!isHistorySummaryLoaded()) {
       loadHistorySummary().then(() => {
@@ -97,7 +93,7 @@ export const CompareLineChart: React.FC<CompareLineChartProps> = ({ cities }) =>
     };
   }, [cities, summaryReady]);
 
-  if (!mounted || !summaryReady || !option) {
+  if (!summaryReady || !option) {
     return (
       <div className="w-full h-80 sm:h-[360px] rounded-xl bg-slate-50/70 border border-slate-100 p-4 flex flex-col justify-between animate-pulse">
         <div className="flex justify-center gap-3">

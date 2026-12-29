@@ -151,7 +151,6 @@ export class ProviderRegistry {
 
 export interface RawEnvBag {
   WAQI_TOKENS?: string;
-  NEXT_PUBLIC_WAQI_TOKEN?: string;
   QWEATHER_API_HOST?: string;
   QWEATHER_API_KEY?: string;
   QWEATHER_JWT?: string;
@@ -179,7 +178,7 @@ export function resolveProviderSecrets(rawEnv?: RawEnvBag): ProviderSecrets {
     return typeof fromProc === 'string' && fromProc.trim().length > 0 ? fromProc : undefined;
   };
 
-  const waqiRaw = pick('WAQI_TOKENS') || pick('NEXT_PUBLIC_WAQI_TOKEN');
+  const waqiRaw = pick('WAQI_TOKENS');
   const waqiTokens = waqiRaw ? parseWaqiTokens(waqiRaw) : [...DEFAULT_WAQI_TOKENS];
 
   const clean = (v?: string): string | undefined => {

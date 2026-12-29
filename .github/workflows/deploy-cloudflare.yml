@@ -25,7 +25,7 @@ jobs:
       - name: 设置 Node.js 环境
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: 安装依赖
@@ -38,7 +38,7 @@ jobs:
           python3 -m unittest tests/test_aqi_standards.py -v
           npm test
 
-      - name: 构建静态资源 (Static HTML Export，零前端密钥，统一经 Worker 代理)
+      - name: 构建 Vite SPA 与 Worker 产物（零前端密钥，统一经 Worker 代理）
         run: npm run build
 
       - name: 检查 Cloudflare 部署密钥

@@ -1,6 +1,4 @@
-'use client';
-
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useStandard } from './StandardContext';
 import {
   getAllCitiesRanking,
@@ -10,7 +8,7 @@ import {
   loadHistorySummary,
 } from '@/lib/services/history-data';
 import { PaginationJumper } from './PaginationJumper';
-import { AqiBadge, PageSizeSelect, RankNumber, SegmentedControl } from './ui';
+import { PageSizeSelect, SegmentedControl } from './ui';
 import {
   CityRankingMobileCards,
   CountryRankingMobileCards,
@@ -20,7 +18,6 @@ import {
   CountryRankingDesktopTable,
 } from './ranking/GlobalRankingTables';
 import { COUNTRIES_META } from '@/lib/constants/countries';
-import { getCNEvaluation, getUSEvaluation } from '@/lib/aqi-calculator';
 import {
   Trophy,
   Globe,
@@ -31,8 +28,6 @@ import {
   ArrowUpNarrowWide,
   ArrowDownWideNarrow,
   RotateCcw,
-  TrendingDown,
-  TrendingUp,
   Plus,
   Check,
   Building2,
@@ -48,8 +43,7 @@ import {
   DOMESTIC_CITY_COUNT,
   GLOBAL_CITY_COUNT,
 } from '@/lib/constants/cities';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router';
 
 interface GlobalRankingSandboxProps {
   selectedCityIds: string[];
@@ -68,8 +62,8 @@ export function GlobalRankingSandbox({
   onToggleCity,
   onAddCity,
 }: GlobalRankingSandboxProps) {
-  const { standard, onlyPm25, mounted } = useStandard();
-  const router = useRouter();
+  const { standard, onlyPm25 } = useStandard();
+  const navigate = useNavigate();
   const [summaryReady, setSummaryReady] = useState(() => isHistorySummaryLoaded());
 
   useEffect(() => {
@@ -820,7 +814,7 @@ export function GlobalRankingSandbox({
         <>
           <div className="lg:hidden">
             <CityRankingMobileCards
-              loading={!mounted || !summaryReady}
+              loading={!summaryReady}
               pageSize={pageSize}
               items={paginatedCities}
               standard={standard}
@@ -833,12 +827,12 @@ export function GlobalRankingSandbox({
                 setGeoScope('all');
                 setSelectedCountry('ALL');
               }}
-              onSelectCityHistory={(cityId, year) => router.push(`/history?city=${cityId}&year=${year}`)}
+              onSelectCityHistory={(cityId, year) => navigate(`/history?city=${cityId}&year=${year}`)}
               onToggleCity={onToggleCity}
             />
           </div>
           <CityRankingDesktopTable
-            loading={!mounted || !summaryReady}
+            loading={!summaryReady}
             pageSize={pageSize}
             items={paginatedCities}
             standard={standard}
@@ -852,7 +846,7 @@ export function GlobalRankingSandbox({
               setSelectedCountry('ALL');
               setCurrentPage(1);
             }}
-            onSelectCityHistory={(cityId, year) => router.push(`/history?city=${cityId}&year=${year}`)}
+            onSelectCityHistory={(cityId, year) => navigate(`/history?city=${cityId}&year=${year}`)}
             onToggleCity={onToggleCity}
           />
         </>
@@ -861,7 +855,7 @@ export function GlobalRankingSandbox({
         <>
           <div className="lg:hidden">
             <CountryRankingMobileCards
-              loading={!mounted || !summaryReady}
+              loading={!summaryReady}
               pageSize={pageSize}
               items={paginatedCountries}
               standard={standard}
@@ -872,7 +866,7 @@ export function GlobalRankingSandbox({
             />
           </div>
           <CountryRankingDesktopTable
-            loading={!mounted || !summaryReady}
+            loading={!summaryReady}
             pageSize={pageSize}
             items={paginatedCountries}
             standard={standard}
