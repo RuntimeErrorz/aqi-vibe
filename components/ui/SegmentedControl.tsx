@@ -13,6 +13,8 @@ export interface SegmentedControlProps<T extends string> {
   options: Array<SegmentedOption<T>>;
   onChange: (value: T) => void;
   fullWidthOnMobile?: boolean;
+  /** 始终占满父容器宽度并均分列宽（适用于容器查询控制的单栏切换或等宽网格） */
+  fullWidth?: boolean;
   className?: string;
 }
 
@@ -24,9 +26,13 @@ export function SegmentedControl<T extends string>({
   options,
   onChange,
   fullWidthOnMobile = false,
+  fullWidth = false,
   className = '',
 }: SegmentedControlProps<T>) {
-  const containerLayout = fullWidthOnMobile
+  const isGrid = fullWidth || fullWidthOnMobile;
+  const containerLayout = fullWidth
+    ? 'w-full grid'
+    : fullWidthOnMobile
     ? 'w-full sm:w-auto grid sm:inline-flex'
     : 'inline-flex';
 
@@ -34,7 +40,7 @@ export function SegmentedControl<T extends string>({
     <div
       className={`${containerLayout} items-center h-8 p-0.5 rounded-xl bg-slate-100/85 border border-slate-200/70 shrink-0 ${className}`}
       style={
-        fullWidthOnMobile
+        isGrid
           ? { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }
           : undefined
       }

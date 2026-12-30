@@ -9,6 +9,8 @@ export interface RankingListShellProps {
   children: React.ReactNode;
   className?: string;
   bodyClassName?: string;
+  /** 控制头部显隐与 display 类名，默认 "flex"；单栏 Tab 模式下可传 "hidden @[560px]:flex" 避免重复标题 */
+  headerVisibilityClass?: string;
 }
 
 /**
@@ -24,6 +26,7 @@ export const RankingListShell: React.FC<RankingListShellProps> = ({
   children,
   className = '',
   bodyClassName = '',
+  headerVisibilityClass,
 }) => {
   const headerToneClass =
     tone === 'good'
@@ -37,7 +40,9 @@ export const RankingListShell: React.FC<RankingListShellProps> = ({
       className={`flex flex-col rounded-xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs ${className}`}
     >
       {header && (
-        <div className={`px-3 py-2.5 border-b flex items-center justify-between gap-2 ${headerToneClass}`}>
+        <div
+          className={`${headerVisibilityClass || 'flex'} px-3 py-2.5 border-b items-center justify-between gap-2 ${headerToneClass}`}
+        >
           {header}
         </div>
       )}

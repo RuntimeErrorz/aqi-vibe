@@ -368,11 +368,11 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
     );
   };
 
-  const metricModeToggle = (
+  const renderMetricModeToggle = (fullWidth = false) => (
     <SegmentedControl
       value={metricMode}
       onChange={setMetricMode}
-      fullWidthOnMobile
+      fullWidth={fullWidth}
       options={[
         {
           value: 'avg',
@@ -397,28 +397,31 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
   );
 
   return (
-    <div id="realtime-ranking-section" className={`glass-panel rounded-2xl p-3 sm:p-4 flex flex-col ${className || 'space-y-3'}`}>
-      {/* 头部区域：第一行（标题 + 更新时间 + 桌面端快捷控制），第二行（搜索 + 范围Tab + 人口筛选 + 移动端控制） */}
-      <div className="space-y-3 pb-3 border-b border-slate-100 shrink-0">
+    <div
+      id="realtime-ranking-section"
+      className={`@container glass-panel rounded-2xl p-3 sm:p-4 flex flex-col min-w-0 ${className || 'space-y-3'}`}
+    >
+      {/* 头部区域：基于容器自身宽度 (@container) 自适应排版，确保任意屏宽零溢出、零残行 */}
+      <div className="space-y-2.5 sm:space-y-3 pb-3 border-b border-slate-100 shrink-0">
         {/* 第一行：标题与更新时间 */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-start space-x-2.5">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-start space-x-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
               <Trophy className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap shrink-0">
                   实时排行
                 </h2>
                 <span
-                  className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap"
+                  className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap shrink-0"
                   title="全球排行榜实时观测来源：WAQI"
                 >
                   WAQI
                 </span>
                 {data && (
-                  <span className="hidden xs:inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap">
+                  <span className="hidden @[420px]:inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80 text-[11px] font-medium leading-tight whitespace-nowrap truncate min-w-0">
                     {metricMode === 'rep'
                       ? (populationTier !== 'all' || searchQuery.trim()
                           ? `筛选 ${filteredCleanest.length} 官方代表站`
@@ -430,26 +433,26 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
                 )}
               </div>
               {data?.updatedAt && (
-                <p className="text-[11px] text-slate-400 font-normal">
+                <p className="text-[11px] text-slate-400 font-normal truncate">
                   更新于 {new Date(data.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · 每30分钟同步
                 </p>
               )}
             </div>
           </div>
 
-          {/* 顶部右侧控制区：移动端放每页条数与标题齐平，桌面端放口径切换 + 每页条数 */}
+          {/* 顶部右侧控制区：窄容器 (< 580px) 仅放每页条数与标题齐平，宽容器 (>= 580px) 放口径切换 + 每页条数 */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:block">{metricModeToggle}</div>
+            <div className="hidden @[580px]:block">{renderMetricModeToggle(false)}</div>
             {pageSizeSelect}
           </div>
         </div>
 
-        {/* 第二行：操作筛选工具栏（移动端严格双行满宽网格，杜绝半空残行；桌面端自然流式单行） */}
-        <div className="space-y-2 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-          {/* 移动端第 1 行：搜索框 (flex-1) + 全球/国内切换 */}
-          <div className="flex items-center gap-2 sm:contents">
+        {/* 第二行：操作筛选工具栏（窄容器 < 580px 严格双行满宽网格杜绝残行；宽容器 >= 580px 单行齐平） */}
+        <div className="space-y-2 @[580px]:space-y-0 @[580px]:flex @[580px]:flex-nowrap @[580px]:items-center @[580px]:gap-2">
+          {/* 窄容器第 1 行：搜索框 (flex-1) + 全球/国内切换 */}
+          <div className="flex items-center gap-2 @[580px]:contents">
             {/* 即时搜索框与智能下拉预览面板 */}
-            <div ref={searchContainerRef} className="relative flex-1 min-w-0 sm:min-w-[180px]">
+            <div ref={searchContainerRef} className="relative flex-1 min-w-0 @[580px]:min-w-[140px]">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
               <input
                 type="text"
@@ -583,17 +586,17 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             />
           </div>
 
-          {/* 移动端第 2 行：人口规模 + 统计口径等宽 2 列铺满 100% */}
-          <div className="grid grid-cols-2 gap-2 sm:contents">
+          {/* 窄容器第 2 行：人口规模 + 统计口径等宽 2 列铺满 100% */}
+          <div className="grid grid-cols-2 gap-2 @[580px]:contents">
             {/* 人口规模手动筛选（未恢复本地档位前保留不可见原生 select 占位，1:1 锁定真实宽度零位移） */}
-            <div className="relative flex items-center min-w-0 sm:shrink-0">
+            <div className="relative flex items-center min-w-0 @[580px]:shrink-0">
               <Users className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 z-10 pointer-events-none" />
               <select
                 value={populationTier}
                 onChange={(e) => handlePopulationTierChange(e.target.value as PopulationTier)}
                 aria-hidden={!tierReady}
                 tabIndex={tierReady ? 0 : -1}
-                className={`w-full sm:w-auto h-8 pl-7 pr-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer transition-colors truncate ${
+                className={`w-full @[580px]:w-auto h-8 pl-7 pr-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-700 font-semibold focus:outline-none focus:border-slate-300 shadow-2xs cursor-pointer transition-colors truncate ${
                   tierReady ? '' : 'invisible pointer-events-none'
                 }`}
                 title="按人口规模筛选（国内采用统计公报/普查市域常住人口，海外采用 GeoNames 官方库；核心区偏小的欧美日澳名城采用官方都会区口径）"
@@ -614,9 +617,9 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
               )}
             </div>
 
-            {/* 移动端口径切换（占满右侧 50% 列宽，与人口下拉等高齐平） */}
-            <div className="sm:hidden min-w-0">
-              {metricModeToggle}
+            {/* 窄容器口径切换（占满右侧 50% 列宽，与人口下拉等高齐平） */}
+            <div className="@[580px]:hidden min-w-0">
+              {renderMetricModeToggle(true)}
             </div>
           </div>
         </div>
@@ -625,18 +628,18 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
 
       {/* 内容区域 (支持在大屏下 flex-1 独立平滑纵向滚动) */}
       {loading && !data ? (
-        <div className="flex flex-col flex-1 min-h-0 mt-3 space-y-2.5 xl:space-y-0">
-          {/* 移动端/中屏 (< xl) 顶部双榜切换栏 1:1 骨架占位 */}
-          <div className="xl:hidden h-9 rounded-xl bg-slate-100/90 border border-slate-200/60 animate-pulse shrink-0" />
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 sm:gap-3 flex-1 min-h-0 overflow-y-auto">
+        <div className="flex flex-col flex-1 min-h-0 mt-3 space-y-2.5 @[560px]:space-y-0">
+          {/* 窄容器 (< 560px) 顶部双榜切换栏 1:1 骨架占位 */}
+          <div className="@[560px]:hidden h-8 rounded-xl bg-slate-100/90 border border-slate-200/60 animate-pulse shrink-0" />
+          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-2.5 sm:gap-3 flex-1 min-h-0 overflow-y-auto">
             {[1, 2].map((i) => (
               <div
                 key={i}
                 className={`${
-                  i === 2 ? 'hidden xl:block' : 'block'
+                  i === 2 ? 'hidden @[560px]:block' : 'block'
                 } rounded-2xl bg-slate-50/70 border border-slate-100 px-1 py-2 space-y-2`}
               >
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 px-1">
+                <div className="hidden @[560px]:flex items-center justify-between pb-2 border-b border-slate-100 px-1">
                   <div className="h-4 w-32 bg-slate-200/80 rounded animate-pulse" />
                   <div className="h-3.5 w-12 bg-slate-100 rounded animate-pulse" />
                 </div>
@@ -660,15 +663,14 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
           </button>
         </div>
       ) : (
-        /* ========= 移动端/中屏单栏切换 + 超大屏双榜并列 ========= */
-        <div className="flex flex-col flex-1 min-h-0 mt-3 space-y-2.5 xl:space-y-0">
-          {/* 移动端/中屏 (< xl) 空气质量最好 / 最差 切换栏 */}
-          <div className="xl:hidden shrink-0">
+        /* ========= 窄容器 (< 560px) 单栏切换 + 宽容器 (>= 560px) 双榜并列 ========= */
+        <div className="flex flex-col flex-1 min-h-0 mt-3 space-y-2.5 @[560px]:space-y-0">
+          {/* 窄容器 (< 560px) 空气质量最好 / 最差 全宽切换栏（此时隐藏列表内重复标题） */}
+          <div className="@[560px]:hidden shrink-0">
             <SegmentedControl
               value={mobileBoardTab}
               onChange={setMobileBoardTab}
-              fullWidthOnMobile
-              className="w-full"
+              fullWidth
               options={[
                 {
                   value: 'clean',
@@ -686,11 +688,12 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+          <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
             {/* 左半区：空气质量最好 */}
             <RankingListShell
               tone="good"
-              className={mobileBoardTab === 'clean' ? 'flex' : 'hidden xl:flex'}
+              className={mobileBoardTab === 'clean' ? 'flex' : 'hidden @[560px]:flex'}
+              headerVisibilityClass="hidden @[560px]:flex"
               header={
                 <div className="flex items-center space-x-1.5">
                   <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -720,7 +723,8 @@ export const RealtimeRankingPanel: React.FC<RealtimeRankingPanelProps> = ({ onSe
             {/* 右半区：空气质量最差 */}
             <RankingListShell
               tone="bad"
-              className={mobileBoardTab === 'polluted' ? 'flex' : 'hidden xl:flex'}
+              className={mobileBoardTab === 'polluted' ? 'flex' : 'hidden @[560px]:flex'}
+              headerVisibilityClass="hidden @[560px]:flex"
               header={
                 <div className="flex items-center space-x-1.5">
                   <Flame className="w-4 h-4 text-rose-600 shrink-0" />
