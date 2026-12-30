@@ -42,6 +42,7 @@ export function createRuntimeContext(options?: {
   maxStations?: number;
   concurrency?: number;
   isServer?: boolean;
+  enrichWeather?: boolean;
   origin?: string;
 }): ProviderRuntimeContext {
   const isServer = options?.isServer ?? typeof window === 'undefined';
@@ -66,7 +67,7 @@ export function createRuntimeContext(options?: {
     maxStations: options?.maxStations,
     concurrency: options?.concurrency,
     isServer,
-    enrichWeather: !options?.fetchImpl || options.fetchImpl === fetch,
+    enrichWeather: options?.enrichWeather ?? (!options?.fetchImpl || options.fetchImpl === fetch),
     origin:
       options?.origin ??
       (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : undefined),

@@ -111,6 +111,7 @@ export async function fetchEdgeCityRealtimePayload(
     secrets,
     fetchImpl,
     isServer: true,
+    enrichWeather: true,
     concurrency: EDGE_CONCURRENCY,
     maxStations: MAX_SAMPLED_STATIONS,
     timeoutMs: FETCH_TIMEOUT_MS,

@@ -11,6 +11,7 @@ import {
   KVNamespaceLike,
 } from '@/lib/services/cf-ranking-engine';
 import { getHotPackKey, readHotCityFromKV, runHotCitiesCronPack } from '@/lib/services/cf-hot-cities';
+import { fetchEdgeCityRealtimePayload } from '@/lib/services/cf-city-realtime';
 import {
   buildHourlyRingPointFromStations,
   composeHourlyTrendWithRing,
@@ -1665,5 +1666,96 @@ describe('Codebase Audit Regression Guards', () => {
     const summary = await runRankingCronBatch(flakyKv, ['tok-1'], 0, Date.now(), mockFetch);
     expect(putCalls).toBe(0);
     expect(summary.published).toBe(false);
+  });
+
+  it('enriches weather for QWeather edge snapshots via Open-Meteo and falls back to official aux station weather without mixing pollutants', async () => {
+    const chengdu = findCity('cn-chengdu')!;
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('/airquality/v1/current/')) {
+        return new Response(
+          JSON.stringify({
+            updateTime: new Date().toISOString(),
+            indexes: [{ code: 'us-epa', aqi: 120 }],
+            pollutants: [
+              { code: 'pm2p5', concentration: { value: 44, unit: 'μg/m³' } },
+              { code: 'pm10', concentration: { value: 68, unit: 'μg/m³' } },
+            ],
+            stations: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.open-meteo.com/v1/forecast')) {
+        return new Response(
+          JSON.stringify({
+            current: {
+              temperature_2m: 14.6,
+              relative_humidity_2m: 72,
+              wind_speed_10m: 2.3,
+              surface_pressure: 1015.4,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('api.waqi.info/v2/map/bounds')) {
+        return new Response(JSON.stringify({ status: 'ok', data: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'error' }), { status: 404 });
+    };
+
+    const edgeRes = await fetchEdgeCityRealtimePayload('cn-chengdu', ['tok-1'], mockFetch, {
+      QWEATHER_API_HOST: 'https://test.qweatherapi.com',
+      QWEATHER_API_KEY: 'test-key',
+    });
+    expect(edgeRes?.provenance?.providerId).toBe('qweather');
+    expect(edgeRes?.compositeRecord.weather).toEqual({
+      temp: 14.6,
+      humidity: 72,
+      windSpeed: 2.3,
+      pressure: 1015.4,
+    });
+
+    // When baseRecord lacks weather (e.g. reused KV snapshot), official WAQI aux stations backfill weather while keeping pollutants strictly isolated
+    const qweatherWithoutWeather: AirQualityRecord = {
+      ...edgeRes!.baseRecord,
+      weather: undefined,
+    };
+    const comp = aggregateCompositeRecord(
+      qweatherWithoutWeather,
+      [
+        {
+          uid: 1451,
+          providerId: 'waqi',
+          lat: chengdu.latitude,
+          lon: chengdu.longitude,
+          aqi: '198',
+          station: { name: '金泉两河', time: new Date().toISOString() },
+          pollutants: { pm25: 150 },
+          weather: { temp: 13.0, humidity: 78, windSpeed: 1.8, pressure: 1012.2 },
+        },
+        {
+          uid: 1452,
+          providerId: 'waqi',
+          lat: chengdu.latitude,
+          lon: chengdu.longitude,
+          aqi: '180',
+          station: { name: '三瓦窑', time: new Date().toISOString() },
+          pollutants: { pm25: 130 },
+          weather: { temp: 15.0, humidity: 74, windSpeed: 2.2, pressure: 1013.8 },
+        },
+      ],
+      chengdu,
+      'CN',
+      false
+    );
+    expect(comp.pollutants.pm25).toBe(44); // QWeather pollutant strictly preserved
+    expect(comp.weather).toEqual({
+      temp: 14,
+      humidity: 76,
+      windSpeed: 2,
+      pressure: 1013,
+    });
   });
 });

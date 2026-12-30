@@ -408,7 +408,7 @@ async function fetchOpenMeteoCurrentWeather(
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure&wind_speed_unit=ms`;
     const res = await ctx.fetchImpl(url, {
-      signal: createTimeoutSignal(1200, ctx.signal),
+      signal: createTimeoutSignal(2500, ctx.signal),
     });
     if (!res.ok) return undefined;
     const json = (await res.json()) as any;
@@ -676,10 +676,16 @@ export class DataSourceOrchestrator {
     }
 
     // 3. Best-effort free meteorological weather enrichment when AQI provider omits temp/humidity/wind/pressure
+    const hasMissingWeatherField =
+      compositeRecord.weather?.temp === undefined ||
+      compositeRecord.weather?.humidity === undefined ||
+      compositeRecord.weather?.windSpeed === undefined ||
+      compositeRecord.weather?.pressure === undefined;
     const shouldEnrichWeather =
       allowWeatherEnrich &&
-      compositeRecord.weather?.temp === undefined &&
-      !ctx.signal?.aborted;
+      !ctx.signal?.aborted &&
+      (compositeRecord.weather?.temp === undefined ||
+        (Boolean(weatherPromise) && hasMissingWeatherField));
 
     if (shouldEnrichWeather) {
       const liveWeather = await (weatherPromise ??

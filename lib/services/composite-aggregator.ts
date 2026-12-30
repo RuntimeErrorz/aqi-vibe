@@ -19,7 +19,7 @@ import {
   extractUtcOffsetLabel,
   parseObservedTimeMs,
 } from '../datasources/freshness';
-import { filterSpatialOutliersByValue, getDistanceKm } from '../utils/common';
+import { filterSpatialOutliersByValue, getDistanceKm, mergeWeatherInfo } from '../utils/common';
 
 export interface StationCompositeSample {
   uid: number;
@@ -114,6 +114,28 @@ function averageFinite(values: Array<number | undefined>, decimals = 1): number 
 }
 
 /**
+ * 聚合一组监测站的气象四项实测均值（优先官方参考站，缺项跳过、绝不填 0）
+ */
+export function aggregateWeatherFromStations(
+  stations: StationCompositeSample[]
+): WeatherInfo | undefined {
+  if (!stations || stations.length === 0) return undefined;
+  const official = preferOfficialStations(stations);
+  const weather: WeatherInfo = {
+    temp: averageFinite(official.map((s) => s.weather?.temp), 1),
+    humidity: averageFinite(official.map((s) => s.weather?.humidity), 0),
+    windSpeed: averageFinite(official.map((s) => s.weather?.windSpeed), 1),
+    pressure: averageFinite(official.map((s) => s.weather?.pressure), 1),
+  };
+  return weather.temp !== undefined ||
+    weather.humidity !== undefined ||
+    weather.windSpeed !== undefined ||
+    weather.pressure !== undefined
+    ? weather
+    : undefined;
+}
+
+/**
  * 全城多站全项均值聚合器（单一事实源 SSOT）：
  * - 对已采样的全部有效站点分别计算 PM2.5 / PM10 / O3 / NO2 / SO2 / CO 空间算术均值（缺项跳过、绝不填 0）
  * - 对气温 / 湿度 / 风速 / 气压同样做多站空间均值，彻底消除因单站缺某项导致全城显示 `--` 的问题
@@ -156,12 +178,23 @@ export function aggregateCompositeRecord(
       baseRecord.pollutants.co,
   };
 
-  const weather: WeatherInfo = {
-    temp: averageFinite(pool.map((s) => s.weather?.temp), 1) ?? baseRecord.weather?.temp,
-    humidity: averageFinite(pool.map((s) => s.weather?.humidity), 0) ?? baseRecord.weather?.humidity,
-    windSpeed: averageFinite(pool.map((s) => s.weather?.windSpeed), 1) ?? baseRecord.weather?.windSpeed,
-    pressure: averageFinite(pool.map((s) => s.weather?.pressure), 1) ?? baseRecord.weather?.pressure,
+  const sameSourceWeather: WeatherInfo = {
+    temp: averageFinite(pool.map((s) => s.weather?.temp), 1),
+    humidity: averageFinite(pool.map((s) => s.weather?.humidity), 0),
+    windSpeed: averageFinite(pool.map((s) => s.weather?.windSpeed), 1),
+    pressure: averageFinite(pool.map((s) => s.weather?.pressure), 1),
   };
+  // 气象四项与污染物独立：若主源为无气象字段的空气质量源（如和风空气质量/OpenAQ），
+  // 允许用同城官方辅助站的气象实测均值补齐缺失的气温/湿度/风速/气压，绝不触碰污染物均值
+  const auxOfficialWeather =
+    sameSourceStations.length < stations.length
+      ? aggregateWeatherFromStations(stations)
+      : undefined;
+  const weather: WeatherInfo =
+    mergeWeatherInfo(
+      auxOfficialWeather,
+      mergeWeatherInfo(baseRecord.weather, sameSourceWeather)
+    ) || {};
 
   let evalCN = evaluateAQI(pollutants, 'CN', onlyPm25);
   let evalUS = evaluateAQI(pollutants, 'US', onlyPm25);

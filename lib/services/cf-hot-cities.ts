@@ -5,9 +5,11 @@ import type { AirQualityRecord, CityMeta } from '../types';
 import { calculateCNIAQI, evaluateAQI } from '../aqi-calculator';
 import {
   aggregateCompositeRecord,
+  aggregateWeatherFromStations,
   extractStationMetricsFromIaqi,
   StationCompositeSample,
 } from './composite-aggregator';
+import { mergeWeatherInfo } from '../utils/common';
 import {
   DEFAULT_WAQI_TOKENS,
   KVNamespaceLike,
@@ -375,6 +377,7 @@ export async function runHotCitiesCronPack(
             fetchImpl: budgetFetch,
             nowMs,
             isServer: true,
+            enrichWeather: true,
             maxStations: 8,
             concurrency: EDGE_CONCURRENCY,
             timeoutMs: FETCH_TIMEOUT_MS,
@@ -498,6 +501,17 @@ export async function runHotCitiesCronPack(
         res.stations = prevCity.stations;
         res.totalOfficialStations = prevCity.stations.length;
         res.multiStationSampledAtMs = prevCity.multiStationSampledAtMs;
+        const auxWeather = aggregateWeatherFromStations(prevCity.stations);
+        if (auxWeather) {
+          res.baseRecord = {
+            ...res.baseRecord,
+            weather: mergeWeatherInfo(auxWeather, res.baseRecord.weather),
+          };
+          res.compositeRecord = {
+            ...res.compositeRecord,
+            weather: mergeWeatherInfo(auxWeather, res.compositeRecord.weather),
+          };
+        }
         continue;
       }
 
@@ -575,11 +589,22 @@ export async function runHotCitiesCronPack(
         activeContexts.push(ctx);
         demandSoFar += cap;
       } else if (ctx.mode === 'qweather-aux' && ctx.prevCity?.stations?.length) {
-        // 顺延至半小时后的另一轮前，平滑保留上一小时已富化的国控站分项
+        // 顺延至半小时后的另一轮前，平滑保留上一小时已富化的国控站分项与气象均值
         const target = multiSourceResults[ctx.city.id];
         if (target) {
           target.stations = ctx.prevCity.stations;
           target.totalOfficialStations = ctx.prevCity.stations.length;
+          const auxWeather = aggregateWeatherFromStations(ctx.prevCity.stations);
+          if (auxWeather) {
+            target.baseRecord = {
+              ...target.baseRecord,
+              weather: mergeWeatherInfo(auxWeather, target.baseRecord.weather),
+            };
+            target.compositeRecord = {
+              ...target.compositeRecord,
+              weather: mergeWeatherInfo(auxWeather, target.compositeRecord.weather),
+            };
+          }
         }
       }
     }
@@ -743,6 +768,17 @@ export async function runHotCitiesCronPack(
         target.totalOfficialStations = enriched.length;
         target.multiStationSampledAtMs = nowMs;
         sampledThisRun.add(ctx.city.id);
+        const auxWeather = aggregateWeatherFromStations(enriched);
+        if (auxWeather) {
+          target.baseRecord = {
+            ...target.baseRecord,
+            weather: mergeWeatherInfo(auxWeather, target.baseRecord.weather),
+          };
+          target.compositeRecord = {
+            ...target.compositeRecord,
+            weather: mergeWeatherInfo(auxWeather, target.compositeRecord.weather),
+          };
+        }
       }
       const inlineFc = auxForecastByCity[cityIdx];
       if (inlineFc) {
