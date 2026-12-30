@@ -23,6 +23,8 @@ import { ProviderRegistry } from '@/lib/datasources/registry';
 import { fetch24HourHourlyTrend } from '@/lib/services/realtime-trend';
 import {
   clearQWeatherTagTracker,
+  clearQWeatherWeatherCooldown,
+  isQWeatherWeatherCoolingDown,
   qweatherProvider,
   seedQWeatherContentTag,
   trackQWeatherContentTag,
@@ -1668,9 +1670,13 @@ describe('Codebase Audit Regression Guards', () => {
     expect(summary.published).toBe(false);
   });
 
-  it('enriches weather for QWeather edge snapshots via Open-Meteo and falls back to official aux station weather without mixing pollutants', async () => {
+  it('uses QWeather /v7/weather/now as SOTA Tier-1 weather for CN cities (lon,lat + km/h->m/s), cools down cleanly on 402 to Open-Meteo, and backfills from official aux stations without mixing pollutants', async () => {
+    clearQWeatherWeatherCooldown();
     const chengdu = findCity('cn-chengdu')!;
-    const mockFetch: typeof fetch = async (input) => {
+    let openMeteoCalls = 0;
+    let qweatherNowUrl = '';
+
+    const mockFetchPrimary: typeof fetch = async (input) => {
       const url = String(input);
       if (url.includes('/airquality/v1/current/')) {
         return new Response(
@@ -1686,7 +1692,67 @@ describe('Codebase Audit Regression Guards', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
+      if (url.includes('/v7/weather/now')) {
+        qweatherNowUrl = url;
+        return new Response(
+          JSON.stringify({
+            code: '200',
+            now: {
+              temp: '12',
+              humidity: '68',
+              windSpeed: '10.8', // km/h -> 3.0 m/s
+              pressure: '1016',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
       if (url.includes('api.open-meteo.com/v1/forecast')) {
+        openMeteoCalls++;
+        return new Response(JSON.stringify({ current: { temperature_2m: 99 } }), { status: 200 });
+      }
+      if (url.includes('api.waqi.info/v2/map/bounds')) {
+        return new Response(JSON.stringify({ status: 'ok', data: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'error' }), { status: 404 });
+    };
+
+    // 1. Primary path: QWeather /v7/weather/now succeeds -> exact lon,lat order, km/h->m/s, 0 Open-Meteo calls!
+    const edgeRes = await fetchEdgeCityRealtimePayload('cn-chengdu', ['tok-1'], mockFetchPrimary, {
+      QWEATHER_API_HOST: 'https://test.qweatherapi.com',
+      QWEATHER_API_KEY: 'test-key',
+    });
+    expect(edgeRes?.provenance?.providerId).toBe('qweather');
+    expect(qweatherNowUrl).toContain(
+      `location=${encodeURIComponent(`${chengdu.longitude.toFixed(2)},${chengdu.latitude.toFixed(2)}`)}`
+    );
+    expect(edgeRes?.compositeRecord.weather).toEqual({
+      temp: 12,
+      humidity: 68,
+      windSpeed: 3,
+      pressure: 1016,
+    });
+    expect(openMeteoCalls).toBe(0);
+
+    // 2. Quota/402 failover path: /v7/weather/now hits 402 -> engages 30m weather cooldown without breaking AQ, falls back to Open-Meteo
+    const mockFetchQuota402: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('/airquality/v1/current/')) {
+        return new Response(
+          JSON.stringify({
+            updateTime: new Date().toISOString(),
+            indexes: [{ code: 'us-epa', aqi: 120 }],
+            pollutants: [{ code: 'pm2p5', concentration: { value: 44, unit: 'μg/m³' } }],
+            stations: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes('/v7/weather/now')) {
+        return new Response(JSON.stringify({ code: '402' }), { status: 200 });
+      }
+      if (url.includes('api.open-meteo.com/v1/forecast')) {
+        openMeteoCalls++;
         return new Response(
           JSON.stringify({
             current: {
@@ -1705,19 +1771,22 @@ describe('Codebase Audit Regression Guards', () => {
       return new Response(JSON.stringify({ status: 'error' }), { status: 404 });
     };
 
-    const edgeRes = await fetchEdgeCityRealtimePayload('cn-chengdu', ['tok-1'], mockFetch, {
+    const fallbackRes = await fetchEdgeCityRealtimePayload('cn-chengdu', ['tok-1'], mockFetchQuota402, {
       QWEATHER_API_HOST: 'https://test.qweatherapi.com',
       QWEATHER_API_KEY: 'test-key',
     });
-    expect(edgeRes?.provenance?.providerId).toBe('qweather');
-    expect(edgeRes?.compositeRecord.weather).toEqual({
+    expect(fallbackRes?.provenance?.providerId).toBe('qweather');
+    expect(isQWeatherWeatherCoolingDown(Date.now())).toBe(true);
+    expect(openMeteoCalls).toBe(1);
+    expect(fallbackRes?.compositeRecord.weather).toEqual({
       temp: 14.6,
       humidity: 72,
       windSpeed: 2.3,
       pressure: 1015.4,
     });
+    clearQWeatherWeatherCooldown();
 
-    // When baseRecord lacks weather (e.g. reused KV snapshot), official WAQI aux stations backfill weather while keeping pollutants strictly isolated
+    // 3. When baseRecord lacks weather (e.g. reused KV snapshot), official WAQI aux stations backfill weather while keeping pollutants strictly isolated
     const qweatherWithoutWeather: AirQualityRecord = {
       ...edgeRes!.baseRecord,
       weather: undefined,

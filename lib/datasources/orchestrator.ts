@@ -20,6 +20,7 @@ import {
 } from '../aqi-calculator';
 import {
   aggregateCompositeRecord,
+  aggregateWeatherFromStations,
   StationCompositeSample,
 } from '../services/composite-aggregator';
 import type { HourlyTrendResult } from '../services/realtime-trend';
@@ -518,13 +519,16 @@ export class DataSourceOrchestrator {
       | undefined;
 
     // 1. Primary attempt (hint if backup providers exist so primary can fast-fail when already stale)
-    // For weatherless primaries (QWeather / OpenAQ / HK EPD), kick off free Open-Meteo weather in parallel (0ms added RTT)
+    // Speculatively pre-fire free Open-Meteo weather in parallel ONLY for weatherless primaries (OpenAQ in US/CA);
+    // QWeather fetches its own CMA-fused `/v7/weather/now` in parallel and WAQI already bundles station weather.
     const primary = candidates[0];
     const primaryCtx: ProviderRuntimeContext =
       candidates.length > 1 ? { ...ctx, hasBackupCandidate: true } : ctx;
     const allowWeatherEnrich = ctx.enrichWeather ?? !ctx.isServer;
+    const shouldPreFireOpenMeteo =
+      allowWeatherEnrich && primary.id !== 'waqi' && primary.id !== 'qweather';
     const weatherAbortController =
-      allowWeatherEnrich && primary.id !== 'waqi' && typeof AbortController !== 'undefined'
+      shouldPreFireOpenMeteo && typeof AbortController !== 'undefined'
         ? new AbortController()
         : null;
     const onParentWeatherAbort = () => weatherAbortController?.abort();
@@ -535,13 +539,12 @@ export class DataSourceOrchestrator {
         ctx.signal.addEventListener('abort', onParentWeatherAbort, { once: true });
       }
     }
-    const weatherPromise: Promise<WeatherInfo | undefined> | null =
-      allowWeatherEnrich && primary.id !== 'waqi'
-        ? fetchOpenMeteoCurrentWeather(city.latitude, city.longitude, {
-            ...ctx,
-            signal: weatherAbortController?.signal ?? ctx.signal,
-          })
-        : null;
+    const weatherPromise: Promise<WeatherInfo | undefined> | null = shouldPreFireOpenMeteo
+      ? fetchOpenMeteoCurrentWeather(city.latitude, city.longitude, {
+          ...ctx,
+          signal: weatherAbortController?.signal ?? ctx.signal,
+        })
+      : null;
     try {
     const primaryOutcome = await this.querySingleProvider(primary, city, primaryCtx);
 
@@ -675,7 +678,22 @@ export class DataSourceOrchestrator {
       }
     }
 
-    // 3. Best-effort free meteorological weather enrichment when AQI provider omits temp/humidity/wind/pressure
+    // 3. SOTA tiered meteorological enrichment (NEVER touches pollutants/AQI):
+    //    Tier 1: Same-source official weather (QWeather `/v7/weather/now` CMA-fused or WAQI multi-station)
+    //    Tier 2: Official auxiliary ground station weather in the same city (real observations > numerical model)
+    //    Tier 3: Free keyless Open-Meteo Weather API (universal safety net, primary for North America OpenAQ)
+    const auxGroundWeather =
+      finalStations.length > 0 && compositeRecord.weather?.temp === undefined
+        ? aggregateWeatherFromStations(finalStations)
+        : undefined;
+    if (auxGroundWeather) {
+      baseRecord.weather = mergeWeatherInfo(auxGroundWeather, baseRecord.weather);
+      compositeRecord = {
+        ...compositeRecord,
+        weather: mergeWeatherInfo(auxGroundWeather, compositeRecord.weather),
+      };
+    }
+
     const hasMissingWeatherField =
       compositeRecord.weather?.temp === undefined ||
       compositeRecord.weather?.humidity === undefined ||

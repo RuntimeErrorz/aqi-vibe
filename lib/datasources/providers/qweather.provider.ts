@@ -1,4 +1,4 @@
-import type { CityMeta, ForecastDay, PollutantValues } from '../../types';
+import type { CityMeta, ForecastDay, PollutantValues, WeatherInfo } from '../../types';
 import { calculateCNIAQI, calculateUSIAQI, evaluateAQI } from '../../aqi-calculator';
 import {
   computeFreshness,
@@ -154,6 +154,19 @@ const MAX_QWEATHER_TAG_ENTRIES = 500;
 const qweatherTagTracker = new Map<string, QWeatherTagRecord>();
 export const QWEATHER_STALL_THRESHOLD_MIN = 180; // 3 hours unchanged tag -> suspected upstream stall
 
+// Dedicated cooldown for `/v7/weather/now` when quota (402/429) or endpoint auth (401/403) fails,
+// preventing weather errors from disrupting the primary Air Quality feed.
+const QWEATHER_WEATHER_COOLDOWN_MS = 30 * 60 * 1000;
+let qweatherWeatherCooldownUntilMs = 0;
+
+export function clearQWeatherWeatherCooldown(): void {
+  qweatherWeatherCooldownUntilMs = 0;
+}
+
+export function isQWeatherWeatherCoolingDown(nowMs: number): boolean {
+  return nowMs < qweatherWeatherCooldownUntilMs;
+}
+
 function setQWeatherTagBounded(cityId: string, record: QWeatherTagRecord): void {
   if (qweatherTagTracker.has(cityId)) {
     qweatherTagTracker.delete(cityId);
@@ -251,6 +264,90 @@ function getBaseHost(ctx: ProviderRuntimeContext): string {
   return raw.startsWith('http') ? raw.replace(/\/+$/, '') : `https://${raw.replace(/\/+$/, '')}`;
 }
 
+/**
+ * QWeather Real-Time Weather API (`/v7/weather/now`):
+ * - Uses official CMA-fused ground meteorological observations in China/HK/MO.
+ * - `location` MUST be `longitude,latitude` (max 2 decimals per QWeather spec).
+ * - Under `unit=m`, `windSpeed` is returned in km/h -> converted to m/s (`kmh / 3.6`).
+ * - Shares the 50,000 req/month free quota with Air Quality; gracefully enters 30m cooldown on 402/403/429
+ *   so weather falls back to WAQI official ground stations -> Open-Meteo without affecting AQ.
+ */
+async function fetchQWeatherCurrentWeather(
+  city: CityMeta,
+  host: string,
+  headers: Record<string, string>,
+  ctx: ProviderRuntimeContext,
+  timeoutMs: number
+): Promise<WeatherInfo | undefined> {
+  if (!ctx.enrichWeather || isQWeatherWeatherCoolingDown(ctx.nowMs) || ctx.signal?.aborted) {
+    return undefined;
+  }
+
+  const location = `${city.longitude.toFixed(2)},${city.latitude.toFixed(2)}`;
+  const url = `${host}/v7/weather/now?location=${encodeURIComponent(location)}&lang=zh&unit=m`;
+
+  try {
+    const res = await ctx.fetchImpl(url, {
+      headers,
+      signal: createTimeoutSignal(Math.min(timeoutMs, 3000), ctx.signal),
+    });
+
+    if (res.status === 401 || res.status === 402 || res.status === 403 || res.status === 429) {
+      qweatherWeatherCooldownUntilMs = ctx.nowMs + QWEATHER_WEATHER_COOLDOWN_MS;
+      return undefined;
+    }
+    if (!res.ok) return undefined;
+
+    const json = (await res.json()) as any;
+    const code = String(json?.code || '');
+    if (code === '401' || code === '402' || code === '403' || code === '429') {
+      qweatherWeatherCooldownUntilMs = ctx.nowMs + QWEATHER_WEATHER_COOLDOWN_MS;
+      return undefined;
+    }
+    if (code !== '200' || !json?.now || typeof json.now !== 'object') {
+      return undefined;
+    }
+
+    const now = json.now;
+    const parseFinite = (raw: unknown): number | undefined => {
+      if (raw === null || raw === undefined || raw === '') return undefined;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : undefined;
+    };
+
+    const tempRaw = parseFinite(now.temp);
+    const humidityRaw = parseFinite(now.humidity);
+    const windKmhRaw = parseFinite(now.windSpeed);
+    const pressureRaw = parseFinite(now.pressure);
+
+    const weather: WeatherInfo = {
+      temp: tempRaw !== undefined ? Math.round(tempRaw * 10) / 10 : undefined,
+      humidity:
+        humidityRaw !== undefined && humidityRaw >= 0 && humidityRaw <= 100
+          ? Math.round(humidityRaw)
+          : undefined,
+      // QWeather metric windSpeed is km/h; platform displays m/s
+      windSpeed:
+        windKmhRaw !== undefined && windKmhRaw >= 0
+          ? Math.round((windKmhRaw / 3.6) * 10) / 10
+          : undefined,
+      pressure:
+        pressureRaw !== undefined && pressureRaw > 0
+          ? Math.round(pressureRaw * 10) / 10
+          : undefined,
+    };
+
+    return weather.temp !== undefined ||
+      weather.humidity !== undefined ||
+      weather.windSpeed !== undefined ||
+      weather.pressure !== undefined
+      ? weather
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function extractPollutantsFromQWeather(rawList: any[]): PollutantValues {
   const pollutants: PollutantValues = {};
   if (!Array.isArray(rawList)) return pollutants;
@@ -319,20 +416,59 @@ export const qweatherProvider: AirQualityProvider = {
       const lon = city.longitude.toFixed(4);
       const url = `${host}/airquality/v1/current/${lat}/${lon}?lang=zh`;
 
-      subrequestsUsed++;
-      const res = await ctx.fetchImpl(url, {
-        headers,
-        signal: createTimeoutSignal(timeoutMs, ctx.signal),
-      });
-
-      if (res.status === 401 || res.status === 403 || res.status === 429) {
-        throw createHttpError(res.status, `QWeather HTTP ${res.status}`);
+      // Launch official CMA-fused weather (`/v7/weather/now`) in parallel with Air Quality (0ms added RTT)
+      const shouldFetchWeather = Boolean(
+        ctx.enrichWeather && !isQWeatherWeatherCoolingDown(ctx.nowMs) && !ctx.signal?.aborted
+      );
+      const weatherCtrl =
+        shouldFetchWeather && typeof AbortController !== 'undefined'
+          ? new AbortController()
+          : null;
+      const onParentAbort = () => weatherCtrl?.abort();
+      if (weatherCtrl && ctx.signal) {
+        if (ctx.signal.aborted) {
+          weatherCtrl.abort();
+        } else {
+          ctx.signal.addEventListener('abort', onParentAbort, { once: true });
+        }
       }
-      if (!res.ok) return null;
+      if (shouldFetchWeather) subrequestsUsed++;
+      const weatherPromise = shouldFetchWeather
+        ? fetchQWeatherCurrentWeather(
+            city,
+            host,
+            headers,
+            weatherCtrl ? { ...ctx, signal: weatherCtrl.signal } : ctx,
+            timeoutMs
+          )
+        : Promise.resolve(undefined);
 
-      const json = (await res.json()) as any;
-      const pollutants = extractPollutantsFromQWeather(json?.pollutants);
-      if (!hasValidPollutants(pollutants)) return null;
+      let json: any;
+      let pollutants: PollutantValues;
+      let currentWeather: WeatherInfo | undefined;
+      try {
+        subrequestsUsed++;
+        const res = await ctx.fetchImpl(url, {
+          headers,
+          signal: createTimeoutSignal(timeoutMs, ctx.signal),
+        });
+
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          throw createHttpError(res.status, `QWeather HTTP ${res.status}`);
+        }
+        if (!res.ok) return null;
+
+        json = (await res.json()) as any;
+        pollutants = extractPollutantsFromQWeather(json?.pollutants);
+        if (!hasValidPollutants(pollutants)) return null;
+
+        currentWeather = await weatherPromise;
+      } finally {
+        if (weatherCtrl && ctx.signal) {
+          ctx.signal.removeEventListener('abort', onParentAbort);
+        }
+        weatherCtrl?.abort();
+      }
 
       const explicitObsMs = parseObservedTimeMs(json?.updateTime || json?.metadata?.updateTime);
       const isEstimatedTime = !explicitObsMs;
@@ -378,6 +514,7 @@ export const qweatherProvider: AirQualityProvider = {
         isOfficial: true,
         freshness,
         pollutants,
+        ...(currentWeather ? { weather: currentWeather } : {}),
         rawUsAqi,
         pm25IaqiUS: calculateUSIAQI(pollutants).pm25,
         pm25IaqiCN: calculateCNIAQI(pollutants).pm25,
