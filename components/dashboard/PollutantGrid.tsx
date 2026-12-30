@@ -30,24 +30,23 @@ export const PollutantGrid: React.FC<PollutantGridProps> = ({
   standard,
 }) => {
   return (
-    <div className="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
-      <div className="min-w-0">
-        <div className="flex items-center justify-between gap-2 mb-3.5 sm:mb-4">
-          <div className="flex items-center space-x-2 min-w-0">
-            <Activity className="w-4 h-4 text-sky-600 shrink-0" />
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-              六大主要空气污染物浓度
-            </h3>
-          </div>
-          <Link
-            to={`/history?city=${cityId}`}
-            className="text-xs text-sky-600 hover:text-sky-700 hover:underline font-semibold shrink-0 whitespace-nowrap"
-          >
-            历史数据
-          </Link>
+    <div className="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col min-w-0">
+      <div className="flex items-center justify-between gap-2 mb-3.5 sm:mb-4 shrink-0">
+        <div className="flex items-center space-x-2 min-w-0">
+          <Activity className="w-4 h-4 text-sky-600 shrink-0" />
+          <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+            六大主要空气污染物浓度
+          </h3>
         </div>
+        <Link
+          to={`/history?city=${cityId}`}
+          className="text-xs text-sky-600 hover:text-sky-700 hover:underline font-semibold shrink-0 whitespace-nowrap"
+        >
+          历史数据
+        </Link>
+      </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 flex-1 auto-rows-fr">
           {pollutantCards.map((item) => {
             const val = typeof item.val === 'number' && Number.isFinite(item.val) ? item.val : 0;
             const percent = Math.min(100, Math.round((val / item.max) * 100));
@@ -130,7 +129,6 @@ export const PollutantGrid: React.FC<PollutantGridProps> = ({
               </div>
             );
           })}
-        </div>
       </div>
     </div>
   );

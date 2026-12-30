@@ -1367,28 +1367,24 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-h-[380px] animate-pulse">
-            <div>
-              <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
-                <div className="h-5 w-40 bg-slate-200 rounded" />
-                <div className="h-4 w-32 bg-slate-100 rounded" />
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 mt-4">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                  <div key={i} className="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-3">
+          <div className="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col min-h-[380px] animate-pulse">
+            <div className="flex items-center justify-between mb-3.5 sm:mb-4 shrink-0">
+              <div className="h-5 w-40 bg-slate-200 rounded" />
+              <div className="h-4 w-16 bg-slate-100 rounded" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 flex-1 auto-rows-fr">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div key={i} className="p-3 sm:p-4 rounded-xl bg-slate-50 border border-slate-100 flex flex-col justify-between space-y-3">
+                  <div className="space-y-3">
                     <div className="flex justify-between items-center">
                       <div className="h-3.5 w-14 bg-slate-200 rounded" />
                       <div className="h-3 w-10 bg-slate-100 rounded" />
                     </div>
                     <div className="h-7 w-16 bg-slate-200 rounded" />
-                    <div className="h-1.5 w-full bg-slate-200 rounded-full" />
                   </div>
-                ))}
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center">
-              <div className="h-3 w-36 bg-slate-100 rounded" />
-              <div className="h-3 w-32 bg-slate-100 rounded" />
+                  <div className="h-1.5 w-full bg-slate-200 rounded-full" />
+                </div>
+              ))}
             </div>
           </div>
         </div>
