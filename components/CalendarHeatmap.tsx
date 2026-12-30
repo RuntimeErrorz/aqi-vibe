@@ -12,7 +12,7 @@ import { StandardType, CalendarHeatmapDay } from '@/lib/types';
 import { escapeHtml } from '@/lib/utils/common';
 import { PaginationJumper } from './PaginationJumper';
 import { MobileCalendarHeatmap } from './MobileCalendarHeatmap';
-import { AqiBadge, PageSizeSelect, RankNumber, RankingListShell } from './ui';
+import { AqiBadge, PageSizeSelect, RankNumber, RankingListShell, SegmentedControl } from './ui';
 
 interface CalendarHeatmapProps {
   data: CalendarHeatmapDay[];
@@ -65,6 +65,7 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
   const [pageSize, setPageSize] = useState<number>(5);
   const [bestPage, setBestPage] = useState<number>(1);
   const [worstPage, setWorstPage] = useState<number>(1);
+  const [narrowRankTab, setNarrowRankTab] = useState<'best' | 'worst'>('best');
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -805,14 +806,14 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
         </div>
       )}
 
-      {/* 3. 年度空气质量极值天气排行：最好与最差天数并列对比与翻页控制 */}
+      {/* 3. 年度空气质量极值天气排行：窄容器全宽 Tab 切换 + 宽容器双栏并列对比（与实时排行交互统一） */}
       {totalDays > 0 && (
-        <div className="mt-3 pt-3 border-t border-slate-200/80 space-y-4">
+        <div className="@container mt-3 pt-3 border-t border-slate-200/80 space-y-3">
           {/* 排行模块控制头部：标题与每页条数选择 */}
-          <div className="flex items-center justify-between gap-3 pb-1">
-            <div className="flex items-center space-x-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center space-x-2 min-w-0">
               <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-              <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">
                 年度空气质量排行
               </h4>
             </div>
@@ -826,11 +827,52 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             />
           </div>
 
-          {/* 并列对比视图 (左右两栏统一白底分割线列表) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+          {/* 窄容器 (< 600px) 最好 / 最差 全宽切换栏（内置极值 AQI，此时隐藏列表内重复标题） */}
+          <div className="@[600px]:hidden">
+            <SegmentedControl
+              value={narrowRankTab}
+              onChange={setNarrowRankTab}
+              fullWidth
+              options={[
+                {
+                  value: 'best',
+                  icon: <Leaf className="w-3.5 h-3.5 shrink-0" />,
+                  activeTone: 'good',
+                  label: (
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <span className="hidden @[400px]:inline">空气质量最好</span>
+                      <span className="@[400px]:hidden">最好</span>
+                      <span className="opacity-75 font-semibold">
+                        · {bestDays[0]?.aqi ?? '--'}
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  value: 'worst',
+                  icon: <Flame className="w-3.5 h-3.5 shrink-0" />,
+                  activeTone: 'bad',
+                  label: (
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <span className="hidden @[400px]:inline">空气质量最差</span>
+                      <span className="@[400px]:hidden">最差</span>
+                      <span className="opacity-75 font-semibold">
+                        · {worstDays[0]?.aqi ?? '--'}
+                      </span>
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </div>
+
+          {/* 并列对比视图 (宽容器 >= 600px 双栏并列；窄容器按上方 Tab 展示单栏) */}
+          <div className="grid grid-cols-1 @[600px]:grid-cols-2 gap-4 lg:gap-6">
             {/* 左栏：空气质量最好 */}
             <RankingListShell
               tone="good"
+              className={narrowRankTab === 'best' ? 'flex' : 'hidden @[600px]:flex'}
+              headerVisibilityClass="hidden @[600px]:flex"
               header={
                 <div className="flex items-center space-x-1.5 min-w-0">
                   <Leaf className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -859,6 +901,8 @@ export const CalendarHeatmap: React.FC<CalendarHeatmapProps> = ({
             {/* 右栏：空气质量最差 */}
             <RankingListShell
               tone="bad"
+              className={narrowRankTab === 'worst' ? 'flex' : 'hidden @[600px]:flex'}
+              headerVisibilityClass="hidden @[600px]:flex"
               header={
                 <div className="flex items-center space-x-1.5 min-w-0">
                   <Flame className="w-4 h-4 text-rose-500 shrink-0" />
