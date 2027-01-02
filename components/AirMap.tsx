@@ -10,7 +10,7 @@ import {
   fetchWAQIStationByUid,
   enrichStationsWithPM25,
 } from '@/lib/services/waqi';
-import { filterStationsForCity, getDistanceKm } from '@/lib/services/geo-filter';
+import { filterStationsForCity, getDistanceKm } from '@/lib/services/geo-filter-client';
 import {
   formatBrowserLocalChartTime,
   parseObservedTimeMs,

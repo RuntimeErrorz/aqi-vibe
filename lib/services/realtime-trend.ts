@@ -352,11 +352,14 @@ export async function fetch5DayForecast(
     }
   }
 
-  try {
-    // 仅在本地开发无 Worker 代理时按需动态导入多源编排，避免把 server-only provider 与 country-coder 打进首页客户端包
-    const { fetch5DayForecastMultiSource } = await import('../datasources');
-    return await fetch5DayForecastMultiSource(lat, lng, undefined, city);
-  } catch {
-    return { list: [], source: '官方预报暂未发布' };
+  if (import.meta.env?.DEV) {
+    try {
+      // 仅在本地开发无 Worker 代理时按需动态导入多源编排，生产构建通过 import.meta.env.DEV 静态裁剪彻底剥离服务端代码与 country-coder
+      const { fetch5DayForecastMultiSource } = await import('../datasources');
+      return await fetch5DayForecastMultiSource(lat, lng, undefined, city);
+    } catch {
+      return { list: [], source: '官方预报暂未发布' };
+    }
   }
+  return { list: [], source: '官方预报暂未发布' };
 }

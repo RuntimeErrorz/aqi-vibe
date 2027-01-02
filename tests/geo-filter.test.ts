@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { filterStationsForCity, getDistanceKm } from '@/lib/services/geo-filter';
+import { filterStationsForCity as filterStationsForCityClient } from '@/lib/services/geo-filter-client';
 import type { WaqiBoundStation } from '@/lib/services/waqi';
 import { findCity } from '@/lib/constants/cities';
 
@@ -33,6 +34,15 @@ describe('Geometric Voronoi & Sovereign Exclusion Station Filter', () => {
     const myStation = makeStation(11, 1.4927, 103.7414); // Johor Bahru, Malaysia (~17km away, within 35km!)
 
     const filtered = filterStationsForCity([sgStation, myStation], singapore);
+    expect(filtered.map((s) => s.uid)).toEqual([10]);
+  });
+
+  it('client geo-filter enforces sovereign exclusion using edge-annotated station.cc without country-coder', () => {
+    const singapore = findCity('gl-singapore')!;
+    const sgStation = { ...makeStation(10, 1.3521, 103.8198), cc: 'SG' };
+    const myStation = { ...makeStation(11, 1.4927, 103.7414), cc: 'MY' };
+
+    const filtered = filterStationsForCityClient([sgStation, myStation], singapore);
     expect(filtered.map((s) => s.uid)).toEqual([10]);
   });
 });

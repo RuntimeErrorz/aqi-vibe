@@ -36,3 +36,9 @@ yarn-error.log*
 /public/data/history_summary.json
 __pycache__/
 *.pyc
+
+.dev.vars*
+!.dev.vars.example
+!.env.example
+.cloudflare/
+node_modules/

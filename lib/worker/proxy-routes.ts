@@ -1,3 +1,4 @@
+import { iso1A2Code } from '@rapideditor/country-coder';
 import { parseWaqiTokens, encodeWaqiTarget } from '../utils/common';
 import { createTimeoutSignal } from '../datasources/units';
 import { extractWaqiObsFromJson, fetchWaqiHourlyRawText } from '../services/waqi-decoder';
@@ -81,7 +82,29 @@ export async function handleEdgeProxyRoute(
           `https://api.waqi.info/v2/map/bounds?latlng=${normalizedBounds}&token=${encodeURIComponent(token)}`,
           { signal: createTimeoutSignal(8000) }
         );
-        const body = await upstream.text();
+        const rawBody = await upstream.text();
+        let body = rawBody;
+        if (upstream.ok && isWaqiOkPayload(rawBody)) {
+          try {
+            const parsed = JSON.parse(rawBody) as { status?: string; data?: unknown };
+            if (parsed?.status === 'ok' && Array.isArray(parsed.data)) {
+              for (const item of parsed.data) {
+                if (
+                  item &&
+                  typeof item === 'object' &&
+                  Number.isFinite((item as { lat?: number }).lat) &&
+                  Number.isFinite((item as { lon?: number }).lon)
+                ) {
+                  const st = item as { lat: number; lon: number; cc?: string | null };
+                  st.cc = iso1A2Code([st.lon, st.lat]) || null;
+                }
+              }
+              body = JSON.stringify(parsed);
+            }
+          } catch {
+            // Preserve original body if JSON annotation fails
+          }
+        }
         return formatUpstreamWaqiResponse(upstream.status, upstream.ok, body, 60);
       } catch (err: any) {
         return {

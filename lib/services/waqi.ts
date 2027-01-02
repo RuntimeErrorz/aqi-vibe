@@ -179,6 +179,7 @@ export interface WaqiBoundStation {
   pm25IaqiCN?: number; // 实测国标 PM2.5 分指数
   pollutants?: PollutantValues; // 完整 6 项实测物理浓度
   weather?: WeatherInfo; // 完整 4 项气象实测
+  cc?: string | null; // 边缘端预标注的主权国家 ISO-2（避免客户端打包 country-coder）
 }
 
 export interface EdgeCityRealtimePayload {
@@ -429,7 +430,7 @@ export async function fetchWAQIMapBounds(
 
 /**
  * 获取特定城市在册的全部官方与国控微站列表（自动过滤跨城污染源与邻城测站）
- * 按需动态加载 geo-filter (@rapideditor/country-coder)，不污染首页首屏 JS 包体积
+ * 复用边缘端 `/api/waqi/bounds` 预标注的 ISO-2 国家码，零 country-coder 客户端体积
  */
 export async function fetchWAQICityStations(city: CityMeta): Promise<WaqiBoundStation[]> {
   const existing = cityStationsInFlight.get(city.id);
@@ -443,7 +444,7 @@ export async function fetchWAQICityStations(city: CityMeta): Promise<WaqiBoundSt
         city.latitude + 0.35,
         city.longitude + 0.35
       ),
-      import('./geo-filter'),
+      import('./geo-filter-client'),
     ]);
 
     const valid = stations.filter((s) => {

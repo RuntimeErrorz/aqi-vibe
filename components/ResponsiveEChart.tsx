@@ -5,7 +5,35 @@ import React, {
   useMemo,
   useRef,
 } from 'react';
-import * as echarts from 'echarts';
+import * as echarts from 'echarts/core';
+import { LineChart, BarChart, HeatmapChart, RadarChart } from 'echarts/charts';
+import {
+  TooltipComponent,
+  LegendComponent,
+  LegendScrollComponent,
+  GridComponent,
+  CalendarComponent,
+  VisualMapContinuousComponent,
+  RadarComponent,
+  AxisPointerComponent,
+} from 'echarts/components';
+import { CanvasRenderer } from 'echarts/renderers';
+
+echarts.use([
+  LineChart,
+  BarChart,
+  HeatmapChart,
+  RadarChart,
+  TooltipComponent,
+  LegendComponent,
+  LegendScrollComponent,
+  GridComponent,
+  CalendarComponent,
+  VisualMapContinuousComponent,
+  RadarComponent,
+  AxisPointerComponent,
+  CanvasRenderer,
+]);
 
 export interface TouchClickDismissCheck {
   wasOpen: boolean;
